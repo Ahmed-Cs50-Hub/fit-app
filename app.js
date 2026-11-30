@@ -24,12 +24,28 @@ async function showWeights() {
   const all = await db.weights.orderBy("date").reverse().toArray();
 
   listEl.innerHTML = "";
-  for (const w of all) {
+    for (const w of all) {
     const li = document.createElement("li");
     let text = w.date + " — " + w.value + " كجم";
     if (w.condition) text += " (" + w.condition + ")";
     if (w.notes) text += " — " + w.notes;
-    li.textContent = text;
+
+    const span = document.createElement("span");
+    span.textContent = text;
+
+    const del = document.createElement("button");
+    del.type = "button";
+    del.className = "delete-btn";
+    del.textContent = "مسح";
+    del.addEventListener("click", async function () {
+      if (confirm("تمسح الوزن ده؟\n" + text)) {
+        await db.weights.delete(w.id);
+        await showWeights();
+      }
+    });
+
+    li.appendChild(span);
+    li.appendChild(del);
     listEl.appendChild(li);
   }
 

@@ -109,3 +109,17 @@ button:active {
   margin-top: 4px;
   font-size: 0.9rem;
 }
+/* زرار مسح الوزن */
+#weight-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.delete-btn {
+  width: auto;
+  padding: 6px 14px;
+  font-size: 0.9rem;
+  background: #b91c1c;
+}
