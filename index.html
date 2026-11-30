@@ -7,7 +7,6 @@
   <link rel="stylesheet" href="style.css">
   <link rel="manifest" href="manifest.json">
 </head>
-<link rel="stylesheet" href="style.css">
 <body>
 
   <header>
@@ -16,59 +15,106 @@
 
   <main>
 
-    <!-- ملخص الوزن -->
-    <section id="summary">
-      <p>آخر وزن: <strong id="last-weight">—</strong></p>
-      <p>الهدف: <strong>80 كجم</strong></p>
-      <p>الفرق عن الهدف: <strong id="diff-to-goal">—</strong></p>
-    </section>
+    <!-- تاب: الرئيسية -->
+    <div class="tab-page" id="tab-home">
 
-    <!-- إضافة وزن جديد -->
-    <section id="add-weight">
-      <h2>تسجيل وزن</h2>
-      <form id="weight-form">
-        <label>التاريخ
-          <input type="date" id="weight-date" required>
-        </label>
-        <label>الوزن (كجم)
-          <input type="number" id="weight-value" step="0.1" min="20" max="300" required>
-        </label>
-        <label>ظروف القياس (اختياري)
-          <select id="weight-condition">
-            <option value="">غير محدد</option>
-            <option value="الصبح على الريق">الصبح على الريق</option>
-            <option value="بعد الأكل">بعد الأكل</option>
-            <option value="بعد التمرين">بعد التمرين</option>
-          </select>
-        </label>
-        <label>ملاحظات (اختياري)
-          <input type="text" id="weight-notes">
-        </label>
-        <button type="submit">حفظ</button>
-      </form>
-    </section>
+      <section id="summary">
+        <p>آخر وزن: <strong id="last-weight">—</strong></p>
+        <p>الهدف: <strong>80 كجم</strong></p>
+        <p>الفرق عن الهدف: <strong id="diff-to-goal">—</strong></p>
+      </section>
 
-    <!-- سجل الأوزان -->
-    <section id="weight-list-section">
-      <h2>سجل الوزن</h2>
-      <ul id="weight-list"></ul>
-    </section>
+      <section id="add-weight">
+        <h2>تسجيل وزن</h2>
+        <form id="weight-form">
+          <label>التاريخ
+            <input type="date" id="weight-date" required>
+          </label>
+          <label>الوزن (كجم)
+            <input type="number" id="weight-value" step="0.1" min="20" max="300" required>
+          </label>
+          <label>ظروف القياس (اختياري)
+            <select id="weight-condition">
+              <option value="">غير محدد</option>
+              <option value="الصبح على الريق">الصبح على الريق</option>
+              <option value="بعد الأكل">بعد الأكل</option>
+              <option value="بعد التمرين">بعد التمرين</option>
+            </select>
+          </label>
+          <label>ملاحظات (اختياري)
+            <input type="text" id="weight-notes">
+          </label>
+          <button type="submit">حفظ</button>
+        </form>
+      </section>
 
-    <!-- النسخة الاحتياطية -->
-    <section id="backup">
-      <h2>النسخة الاحتياطية</h2>
-      <button type="button" id="export-btn">حفظ نسخة احتياطية</button>
-      <label>استرجاع من نسخة
-        <input type="file" id="import-file" accept=".json">
-      </label>
-      <p>آخر نسخة: <span id="last-backup">لسه ما اتعملتش</span></p>
-    </section>
+      <section id="weight-list-section">
+        <h2>سجل الوزن</h2>
+        <ul id="weight-list"></ul>
+      </section>
+
+    </div>
+
+    <!-- تاب: الأكل -->
+    <div class="tab-page" id="tab-food">
+
+      <section id="categories-section">
+        <h2>أقسام الأكل</h2>
+        <form id="category-form">
+          <label>اسم القسم
+            <input type="text" id="category-name" required>
+          </label>
+          <button type="submit">إضافة قسم</button>
+        </form>
+        <ul id="category-list"></ul>
+      </section>
+
+    </div>
+
+    <!-- تاب: التمارين -->
+    <div class="tab-page" id="tab-workouts">
+      <section>
+        <h2>التمارين</h2>
+        <p>الشاشة دي هتتبني في الشريحة 3.</p>
+      </section>
+    </div>
+
+    <!-- تاب: التقرير -->
+    <div class="tab-page" id="tab-report">
+      <section>
+        <h2>التقرير الأسبوعي</h2>
+        <p>الشاشة دي هتتبني في الشريحة 4.</p>
+      </section>
+    </div>
+
+    <!-- تاب: الإعدادات -->
+    <div class="tab-page" id="tab-settings">
+      <section id="backup">
+        <h2>النسخة الاحتياطية</h2>
+        <button type="button" id="export-btn">حفظ نسخة احتياطية</button>
+        <label>استرجاع من نسخة
+          <input type="file" id="import-file" accept=".json">
+        </label>
+        <p>آخر نسخة: <span id="last-backup">لسه ما اتعملتش</span></p>
+      </section>
+    </div>
 
   </main>
+
+  <!-- الشريط السفلي -->
+  <nav id="bottom-nav">
+    <button type="button" data-tab="home">🏠<span>الرئيسية</span></button>
+    <button type="button" data-tab="food">🍽️<span>الأكل</span></button>
+    <button type="button" data-tab="workouts">🏋️<span>التمارين</span></button>
+    <button type="button" data-tab="report">📊<span>التقرير</span></button>
+    <button type="button" data-tab="settings">⚙️<span>الإعدادات</span></button>
+  </nav>
 
   <script src="dexie.min.js"></script>
   <script src="db.js"></script>
   <script src="backup.js"></script>
   <script src="app.js"></script>
+  <script src="food.js"></script>
+  <script src="nav.js"></script>
 </body>
 </html>
