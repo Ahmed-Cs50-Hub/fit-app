@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My Fitness System</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="manifest" href="manifest.json">
+</head>
+<link rel="stylesheet" href="style.css">
+<body>
+
+  <header>
+    <h1>My Fitness System</h1>
+  </header>
+
+  <main>
+
+    <!-- ملخص الوزن -->
+    <section id="summary">
+      <p>آخر وزن: <strong id="last-weight">—</strong></p>
+      <p>الهدف: <strong>80 كجم</strong></p>
+      <p>الفرق عن الهدف: <strong id="diff-to-goal">—</strong></p>
+    </section>
+
+    <!-- إضافة وزن جديد -->
+    <section id="add-weight">
+      <h2>تسجيل وزن</h2>
+      <form id="weight-form">
+        <label>التاريخ
+          <input type="date" id="weight-date" required>
+        </label>
+        <label>الوزن (كجم)
+          <input type="number" id="weight-value" step="0.1" min="20" max="300" required>
+        </label>
+        <label>ظروف القياس (اختياري)
+          <select id="weight-condition">
+            <option value="">غير محدد</option>
+            <option value="الصبح على الريق">الصبح على الريق</option>
+            <option value="بعد الأكل">بعد الأكل</option>
+            <option value="بعد التمرين">بعد التمرين</option>
+          </select>
+        </label>
+        <label>ملاحظات (اختياري)
+          <input type="text" id="weight-notes">
+        </label>
+        <button type="submit">حفظ</button>
+      </form>
+    </section>
+
+    <!-- سجل الأوزان -->
+    <section id="weight-list-section">
+      <h2>سجل الوزن</h2>
+      <ul id="weight-list"></ul>
+    </section>
+
+    <!-- النسخة الاحتياطية -->
+    <section id="backup">
+      <h2>النسخة الاحتياطية</h2>
+      <button type="button" id="export-btn">حفظ نسخة احتياطية</button>
+      <label>استرجاع من نسخة
+        <input type="file" id="import-file" accept=".json">
+      </label>
+      <p>آخر نسخة: <span id="last-backup">لسه ما اتعملتش</span></p>
+    </section>
+
+  </main>
+
+  <script src="dexie.min.js"></script>
+  <script src="db.js"></script>
+  <script src="backup.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
