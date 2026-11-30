@@ -13,3 +13,13 @@ db.version(2).stores({
   categories: "++id, name",
   dishes: "++id, name, categoryId"
 });
+
+// النسخة 3: جداول شريحة الأكل (الوجبات، الأصناف، الوجبات المحفوظة)
+db.version(3).stores({
+  weights: "++id, date",
+  categories: "++id, name",
+  dishes: "++id, name, categoryId",
+  eatingOccasions: "++id, date",
+  occasionItems: "++id, occasionId, dishId",
+  savedMeals: "++id, name"
+});

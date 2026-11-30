@@ -1,0 +1,133 @@
+# AGENTS.md — My Fitness System (fit-app)
+
+Read this file fully at the start of every session, before touching any file.
+
+## 1. What this project is
+
+"My Fitness System" is a personal, single-user Progressive Web App (PWA) for tracking workouts, nutrition and body weight.
+
+- Arabic UI, right-to-left (RTL), `lang="ar"`, `dir="rtl"`.
+- Offline-first: it must work with no internet after the first load.
+- Mobile-first: the phone is the primary device. The desktop browser is only for testing.
+- All data lives on the device (IndexedDB via Dexie). There is no server, no account, no sync, no analytics.
+- Hosted on GitHub Pages from the repository `fit-app` (public). The user's data is never in the repo.
+
+## 2. The user (important)
+
+- Complete beginner in programming. Law student, not a developer. Writes Egyptian Arabic.
+- He copies and pastes code and uploads files to GitHub by hand, so every change you make costs him effort. Keep changes small, tidy and easy to review.
+- **Talk to him in simple Egyptian Arabic** (as if explaining to a small child), keep code, file names and technical terms in English.
+- **One step at a time.** Never build a whole slice in one go. Never move to the next phase without his explicit approval.
+- Explain every technical term the first time you use it, in plain words.
+- Keep answers short. He has said repeatedly that steps feel too long and that "put this under that line" instructions are confusing. Prefer giving complete files over partial snippets.
+- Never invent data. Never fill missing information yourself. If something is unclear, ask him.
+- Separate clearly: confirmed facts, guesses, and suggestions.
+- Do not touch anything outside the current step. If you notice a problem elsewhere, report it and wait.
+
+## 3. Technical rules
+
+- Plain HTML + CSS + vanilla JavaScript. **No frameworks, no build tools, no npm, no bundlers, no TypeScript.**
+- Only one external library: Dexie (`dexie.min.js`, stored locally in the repo). Do not add others.
+- Scripts are loaded with plain `<script src="...">` tags in this order: `dexie.min.js`, `db.js`, `backup.js`, `app.js`, `food.js`, `nav.js`. Files share global variables (for example `db`, `showWeights`). Do not convert to ES modules.
+- Keep each file short and commented in simple English (and Arabic UI text).
+- Wrap `localStorage` reads and writes in `try/catch`. Use it only for light conveniences such as the last opened tab and the last backup date. Real data goes in IndexedDB.
+- Test on both a desktop browser and a mobile viewport. The page is opened locally from `file:///` during development. Because of that, the `manifest.json` CORS message in the console is expected and harmless, and the service worker does not run on `file://`.
+
+## 4. Files
+
+| File | Purpose |
+|---|---|
+| `index.html` | One page, five tab sections and a fixed bottom navigation bar |
+| `style.css` | Styling (basic on purpose; the real design pass is phase 5) |
+| `db.js` | Dexie database `MyFitnessSystem` and its versions |
+| `app.js` | Weight logging, weight list with delete buttons, summary, registers the service worker |
+| `backup.js` | Export and import of a JSON backup (button + file input) |
+| `food.js` | Food categories screen (dishes next) |
+| `nav.js` | Tab switching, remembers the last tab |
+| `sw.js` | Service worker (offline cache) |
+| `manifest.json` | PWA manifest |
+| `icon-192.png`, `icon-512.png` | App icons (temporary, simple dumbbell) |
+| `dexie.min.js` | Local copy of Dexie |
+
+Element ids are referenced from JavaScript. Do not rename an id without updating every file that uses it.
+
+## 5. Database rules (critical)
+
+- Database name: `MyFitnessSystem`.
+- Current schema is **version 3**:
+  - version 1: `weights: "++id, date"`
+  - version 2: `weights`, `categories: "++id, name"`, `dishes: "++id, name, categoryId"`
+  - version 3: `weights`, `categories`, `dishes`, `eatingOccasions: "++id, date"`, `occasionItems: "++id, occasionId, dishId"`, `savedMeals: "++id, name"`
+- **Never edit or delete an existing `db.version(n)` block.** To change the schema, add a new `db.version(n+1)` block that repeats all existing tables plus the change. This keeps the user's existing data safe.
+- Never write code that clears or overwrites user data, except the explicit restore-from-backup flow, which asks for confirmation.
+- Every delete button must ask for confirmation first.
+- If you add tables, also update `backup.js` so the backup includes them (it exports `weights`, `categories`, `dishes`, `eatingOccasions`, `occasionItems`, `savedMeals`). Keep the backup file backward compatible.
+
+Weight record: `{ id, date: "YYYY-MM-DD", value: number (kg), condition: string, notes: string }`.
+
+## 6. Offline cache rules (critical)
+
+`sw.js` caches the app files listed in its `FILES` array under `CACHE_NAME` (currently `fit-app-v8`).
+
+Every time you add, rename or change any app file:
+1. Add new files to the `FILES` array.
+2. Bump `CACHE_NAME` (`fit-app-v4`, `v5`, ...).
+
+Without the bump, the phone keeps showing the old version. Tell the user when you bump it.
+
+## 7. Product decisions already approved (do not re-open)
+
+General
+- Goal: lose fat, keep muscle. Current weight about 87 kg, goal 80 kg, height 169 cm.
+- Weight only (kg), measured on a home scale about once a week, optional, never forced. No waist measurement for now.
+- Week starts on Saturday. Friday is the gym's day off.
+- Verdicts and limits (calories, weekly verdict) only appear after two weeks of logging. Reserve placeholders in the design but do not activate them earlier.
+- Gym logging must be very fast on a phone.
+
+Navigation (approved 2026-11-30)
+- Bottom navigation bar with five tabs: الرئيسية (home), الأكل (food), التمارين (workouts), التقرير (report), الإعدادات (settings).
+- Floating "+" quick-add button: done (log weight, log meal, log workout).
+- Search and tags on food screens: done.
+- Swipe left/right between tabs is postponed until the main screens exist.
+- Home dashboard, app shortcuts and the full visual design are phase 5. Home-screen widgets are not possible in a PWA, so they are excluded.
+- Settings tab wishlist (later, not now): language, notifications, email. Notes: email linking is not possible without a server; notifications are limited on iOS; language switching is a big job and belongs to phase 5.
+
+Food (slice 2, approved design: 6 tables — DONE)
+- Tables in DB version 3: categories, dishes, eatingOccasions, occasionItems, savedMeals.
+- Nutrition values live inside the `dishes` table. (Reminder: user may later ask to split them into their own table).
+- Fields approved for `dishes`: name, categoryId, usual-portion unit, calories per unit, reliability level (confirmed / estimate), optional sugar, optional sodium.
+- The term for the user's usual portion is **"طبقي"** (never "حصتي").
+- Every dish is its own row with its real Egyptian name (ملوخية, بامية, صينية بطاطس are separate). Words like "طبيخ" are categories only.
+- Home units: small/medium/large plate, loaf, half loaf, piece, spoon, cup, unit, plus custom unit. Multipliers from ¼ to 3 of the usual portion.
+- Meal builder: date picker (default today), name with quick tags, time, notes, dish picker with frequent dishes, multiplier buttons, optional grams, live calculation, quick estimate items, saved meals.
+- Daily log with prev/next day navigation, daily total with reliability badge.
+- Weekly view starting Saturday through Friday, daily breakdown, week average, and 14-day verdict placeholder.
+- Home tab shows today's calories summary under weight summary.
+
+Workouts (slice 3)
+- Design approved as 6 tables: gyms, machines, plate conversion, exercises, sessions, sets. Support several gyms from the start.
+- Right/left reps are separate columns in the same set row. A play-order column is optional and must never slow quick logging.
+- The old workout log goes into one undated session called "سجل سابق". Squat (1)/(2) and Leg Extension (1)/(2) stay as separate exercises. The two "Low to High" exercises (chest fly vs forearm) stay separate.
+- Machine and cable "plates" are not kilograms and differ between machines and gyms. The system must store plates and allow a per-machine, per-gym conversion that the user fills in later at the gym.
+- Health constraints: knee ligament problem (avoid front-leg machines until treated), shoulder problems (light on shoulder press), and the floor pulldown/row machine for the upper back causes lower-back pain. Do not recommend or schedule exercises. The app only records.
+
+Slice 4: weekly verdict screen linking food, workouts and weight.
+
+The full approved design is a 14-table design kept in the user's Claude project documents. Do not redesign it on your own. If you need details that are not in this file, ask the user.
+
+## 8. Phases
+
+1. Slice 1 — weight + backup + install. **Done**, plus delete buttons and bottom navigation.
+2. Slice 2 — food. **Done.** Categories, dishes (with edit, search, sorting, custom units, sugar, sodium), meal builder (multipliers, snapshotting, quick estimate, saved meals), daily log with day navigation, weekly totals view (starting Saturday), floating "+" quick-add button, and full backup/restore for all 6 tables.
+3. Slice 3 — workouts. Next.
+4. Slice 4 — weekly verdict.
+5. Phase 5 — look and feel, home dashboard, shortcuts, settings extras.
+
+## 9. How to work with the user
+
+- Before changing anything, say in one or two simple Arabic sentences what you will do.
+- Make the smallest change that finishes the current step.
+- After changing, tell him exactly which files changed and what to check in the browser.
+- Do not commit or push unless he asks you to. When he asks, use a short clear commit message.
+- Another assistant (Claude, in a separate chat) also helps him on the same folder. Before starting, check what changed recently, never overwrite files you did not need to touch, and tell him which files you changed so he can tell the other assistant.
+- If you are not sure about something, ask. A wrong guess costs him more time than a question.

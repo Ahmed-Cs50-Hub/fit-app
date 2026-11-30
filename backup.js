@@ -1,4 +1,4 @@
-// backup.js — حفظ واسترجاع نسخة احتياطية
+// backup.js — حفظ واسترجاع نسخة احتياطية لكافة بيانات التطبيق
 
 const exportBtn = document.getElementById("export-btn");
 const importFile = document.getElementById("import-file");
@@ -15,7 +15,21 @@ function showLastBackup() {
 // حفظ نسخة احتياطية (ملف JSON بينزل على جهازك)
 exportBtn.addEventListener("click", async function () {
   const weights = await db.weights.toArray();
-  const data = { app: "MyFitnessSystem", weights: weights };
+  const categories = await db.categories.toArray();
+  const dishes = await db.dishes.toArray();
+  const eatingOccasions = await db.eatingOccasions.toArray();
+  const occasionItems = await db.occasionItems.toArray();
+  const savedMeals = await db.savedMeals.toArray();
+
+  const data = {
+    app: "MyFitnessSystem",
+    weights: weights,
+    categories: categories,
+    dishes: dishes,
+    eatingOccasions: eatingOccasions,
+    occasionItems: occasionItems,
+    savedMeals: savedMeals
+  };
 
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
@@ -52,18 +66,56 @@ importFile.addEventListener("change", async function () {
       return;
     }
 
-    const ok = confirm("الاسترجاع هيمسح الأوزان الحالية ويحط اللي في النسخة. تكمل؟");
+    const ok = confirm("الاسترجاع هيمسح البيانات الحالية ويحط اللي في النسخة. تكمل؟");
     if (!ok) {
       importFile.value = "";
       return;
     }
 
-    await db.weights.clear();
-    await db.weights.bulkAdd(data.weights);
-    await showWeights();
-    alert("تم الاسترجاع");
+    // الاسترجاع بالكامل داخل Transaction واحدة لحماية البيانات
+    await db.transaction(
+      "rw",
+      [db.weights, db.categories, db.dishes, db.eatingOccasions, db.occasionItems, db.savedMeals],
+      async function () {
+        // استرجاع الأوزان
+        await db.weights.clear();
+        await db.weights.bulkAdd(data.weights);
+
+        // الجداول التي قد تنقص في نسخ الباك آب القديمة لا نمسحها إن لم تكن في الملف
+        if (Array.isArray(data.categories)) {
+          await db.categories.clear();
+          await db.categories.bulkAdd(data.categories);
+        }
+        if (Array.isArray(data.dishes)) {
+          await db.dishes.clear();
+          await db.dishes.bulkAdd(data.dishes);
+        }
+        if (Array.isArray(data.eatingOccasions)) {
+          await db.eatingOccasions.clear();
+          await db.eatingOccasions.bulkAdd(data.eatingOccasions);
+        }
+        if (Array.isArray(data.occasionItems)) {
+          await db.occasionItems.clear();
+          await db.occasionItems.bulkAdd(data.occasionItems);
+        }
+        if (Array.isArray(data.savedMeals)) {
+          await db.savedMeals.clear();
+          await db.savedMeals.bulkAdd(data.savedMeals);
+        }
+      }
+    );
+
+    // تحديث كل شاشات العرض بعد الاسترجاع
+    if (typeof showWeights === "function") await showWeights();
+    if (typeof showCategories === "function") await showCategories();
+    if (typeof showDishes === "function") await showDishes();
+    if (typeof showSavedMeals === "function") await showSavedMeals();
+    if (typeof showLoggedMeals === "function") await showLoggedMeals();
+    if (typeof updateHomeCaloriesSummary === "function") await updateHomeCaloriesSummary();
+
+    alert("تم الاسترجاع بنجاح");
   } catch (e) {
-    alert("حصل خطأ في قراءة الملف");
+    alert("حصل خطأ في قراءة ملف النسخة الاحتياطية");
   }
   importFile.value = "";
 });

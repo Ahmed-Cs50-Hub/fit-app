@@ -123,14 +123,47 @@ button:active {
   font-size: 0.9rem;
   background: #b91c1c;
 }
-/* قايمة أقسام الأكل */
-#category-list {
+
+.edit-btn {
+  width: auto;
+  padding: 6px 14px;
+  font-size: 0.9rem;
+  background: #0284c7;
+}
+
+.edit-btn:active {
+  background: #0369a1;
+}
+
+.cancel-btn {
+  background: #6b7280;
+}
+
+.cancel-btn:active {
+  background: #4b5563;
+}
+
+.dish-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.empty-msg {
+  color: #6b7280;
+  text-align: center;
+  padding: 16px 8px;
+  font-size: 0.95rem;
+}
+/* قايمة أقسام الأكل والأطباق */
+#category-list,
+#dish-list {
   list-style: none;
   margin: 12px 0 0;
   padding: 0;
 }
 
-#category-list li {
+#category-list li,
+#dish-list li {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -139,8 +172,18 @@ button:active {
   border-bottom: 1px solid #e5e7eb;
 }
 
-#category-list li:last-child {
+#category-list li:last-child,
+#dish-list li:last-child {
   border-bottom: none;
+}
+
+.dish-info strong {
+  display: block;
+}
+
+.dish-sub {
+  font-size: 0.85rem;
+  color: #6b7280;
 }
 /* التابات */
 .tab-page {
@@ -194,3 +237,370 @@ main {
 #bottom-nav button:active {
   background: #f3f4f6;
 }
+
+/* تنقل فرعي داخل التاب */
+.sub-nav {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.sub-nav-btn {
+  flex: 1;
+  background: #e5e7eb;
+  color: #374151;
+  padding: 10px;
+  font-size: 0.95rem;
+  border-radius: 8px;
+  font-weight: 500;
+}
+
+.sub-nav-btn.active {
+  background: #0f766e;
+  color: white;
+  font-weight: bold;
+}
+
+/* تاجات سريعة لأسماء الوجبات */
+.quick-tags {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+.tag-btn {
+  width: auto;
+  padding: 4px 12px;
+  font-size: 0.85rem;
+  background: #e0f2fe;
+  color: #0369a1;
+  border-radius: 16px;
+}
+
+.tag-btn:active {
+  background: #bae6fd;
+}
+
+/* أزرار مضاعف الحصة */
+.multiplier-btn-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+  margin-bottom: 8px;
+}
+
+.mult-btn {
+  width: auto;
+  flex: 1 1 20%;
+  padding: 8px 4px;
+  font-size: 0.9rem;
+  background: #f1f5f9;
+  color: #334155;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+}
+
+.mult-btn.active {
+  background: #0f766e;
+  color: white;
+  border-color: #0f766e;
+  font-weight: bold;
+}
+
+/* زرار ثانوي */
+.secondary-btn {
+  background: #475569;
+  color: white;
+}
+
+.secondary-btn:active {
+  background: #334155;
+}
+
+/* معاينة الحسبة */
+.calc-preview {
+  margin-top: 8px;
+  padding: 8px 12px;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  border-radius: 6px;
+  color: #166534;
+  font-size: 0.9rem;
+}
+
+.portion-info-text {
+  font-size: 0.85rem;
+  color: #64748b;
+  margin-top: 2px;
+  margin-bottom: 6px;
+}
+
+/* أصناف الوجبة الحالية */
+.staged-list {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #f8fafc;
+}
+
+.staged-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.staged-list li:last-child {
+  border-bottom: none;
+}
+
+/* ملخص الوجبة */
+.meal-totals-box {
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  border-radius: 8px;
+  padding: 12px;
+  margin-top: 8px;
+  font-size: 0.95rem;
+  color: #065f46;
+}
+
+/* كارت الوجبة في السجل */
+.occasion-card {
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  padding: 12px;
+  margin-bottom: 10px;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+}
+
+.occasion-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid #f3f4f6;
+  padding-bottom: 6px;
+  margin-bottom: 8px;
+}
+
+.occasion-items-list {
+  list-style: none;
+  padding: 0;
+  margin: 6px 0;
+  font-size: 0.9rem;
+}
+
+.occasion-items-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 4px 0;
+  border-bottom: 1px dashed #f1f5f9;
+}
+
+.occasion-items-list li:last-child {
+  border-bottom: none;
+}
+
+.pill-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.pill-btn {
+  width: auto;
+  padding: 4px 10px;
+  font-size: 0.8rem;
+  background: #f0fdf4;
+  color: #166534;
+  border: 1px solid #bbf7d0;
+  border-radius: 12px;
+}
+
+.pill-btn:active {
+  background: #dcfce7;
+}
+
+.badge {
+  display: inline-block;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.badge-estimate {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.badge-confirmed {
+  background: #d1fae5;
+  color: #065f46;
+}
+
+/* شريط التنقل بين الأيام */
+.day-nav-bar, .week-nav-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+
+.day-nav-btn {
+  width: auto;
+  padding: 6px 10px;
+  font-size: 0.85rem;
+  background: #f1f5f9;
+  color: #334155;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+}
+
+.day-nav-btn:active {
+  background: #e2e8f0;
+}
+
+.day-nav-center {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.day-nav-center input[type="date"] {
+  width: auto;
+  padding: 6px 8px;
+  font-size: 0.9rem;
+  margin: 0;
+}
+
+.today-shortcut-btn {
+  width: auto;
+  padding: 6px 10px;
+  font-size: 0.85rem;
+  background: #0f766e;
+  color: white;
+  border-radius: 6px;
+}
+
+.day-summary-card {
+  background: #f0fdfa;
+  border: 1px solid #ccfbf1;
+  border-radius: 8px;
+  padding: 10px 14px;
+}
+
+/* جدول أيام الأسبوع */
+.weekly-day-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 10px;
+  border-bottom: 1px solid #f1f5f9;
+  border-radius: 6px;
+}
+
+.weekly-day-row:nth-child(even) {
+  background: #f8fafc;
+}
+
+.weekly-day-row.is-today {
+  background: #f0fdfa;
+  font-weight: bold;
+  border: 1px solid #99f6e4;
+}
+
+/* زرار الإضافة السريعة العائم (+) */
+#floating-add-btn {
+  position: fixed;
+  bottom: 74px;
+  left: 20px;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: #0f766e;
+  color: white;
+  font-size: 2.2rem;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
+  z-index: 20;
+  border: 2px solid white;
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+
+#floating-add-btn:active {
+  background: #115e59;
+  transform: scale(0.92);
+}
+
+/* الشيت المنبثق للإضافة السريعة */
+.quick-add-modal {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 30;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.quick-add-backdrop {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.quick-add-sheet {
+  position: relative;
+  background: white;
+  width: 100%;
+  max-width: 500px;
+  border-radius: 16px 16px 0 0;
+  padding: 20px 16px;
+  box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.18);
+  z-index: 31;
+}
+
+.quick-add-opt {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding: 14px;
+  font-size: 1.05rem;
+  background: #f8fafc;
+  color: #1e293b;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+}
+
+.quick-add-opt:active {
+  background: #f1f5f9;
+}
+
+.quick-add-opt.disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  background: #f3f4f6;
+  color: #9ca3af;
+}
+
