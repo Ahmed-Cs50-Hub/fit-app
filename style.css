@@ -604,3 +604,284 @@ main {
   color: #9ca3af;
 }
 
+/* شيت تسجيل الأكل السريع (Bottom Sheet) */
+.bottom-sheet-modal {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 40;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.bottom-sheet-backdrop {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.bottom-sheet-content {
+  position: relative;
+  background: white;
+  width: 100%;
+  max-width: 600px;
+  max-height: 85vh;
+  overflow-y: auto;
+  border-radius: 20px 20px 0 0;
+  padding: 14px 16px 24px;
+  box-shadow: 0 -6px 25px rgba(0, 0, 0, 0.2);
+  z-index: 41;
+}
+
+.sheet-handle {
+  width: 44px;
+  height: 5px;
+  background: #cbd5e1;
+  border-radius: 3px;
+  margin: 0 auto 10px;
+}
+
+.sheet-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.sheet-close-btn {
+  width: auto;
+  background: none;
+  border: none;
+  color: #64748b;
+  font-size: 1.2rem;
+  padding: 4px 8px;
+  cursor: pointer;
+}
+
+.sheet-close-btn:active {
+  background: #f1f5f9;
+  border-radius: 50%;
+}
+
+/* شرائح الأكلات السريعة (Chips) */
+.fast-dish-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 220px;
+  overflow-y: auto;
+  padding: 4px 0;
+}
+
+.fast-dish-chip {
+  width: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 12px;
+  font-size: 0.85rem;
+  background: #f8fafc;
+  color: #1e293b;
+  border: 1px solid #cbd5e1;
+  border-radius: 16px;
+  cursor: pointer;
+}
+
+.fast-dish-chip:active {
+  background: #e2e8f0;
+  transform: scale(0.96);
+}
+
+/* سلة الأصناف المضافة */
+.basket-row {
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 10px;
+  margin-bottom: 8px;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+}
+
+.basket-row-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.basket-qty-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.qty-btn {
+  width: auto;
+  padding: 5px 9px;
+  font-size: 0.85rem;
+  background: #f1f5f9;
+  color: #334155;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.qty-btn.active {
+  background: #0f766e;
+  color: white;
+  border-color: #0f766e;
+  font-weight: bold;
+}
+
+.custom-qty-input {
+  width: 60px !important;
+  display: inline-block !important;
+  padding: 4px 6px !important;
+  font-size: 0.85rem !important;
+  margin: 0 !important;
+  text-align: center;
+}
+
+/* التوست (Toast) */
+.toast-bar {
+  position: fixed;
+  bottom: 80px;
+  left: 16px;
+  right: 16px;
+  max-width: 500px;
+  margin: 0 auto;
+  background: #0f172a;
+  color: white;
+  padding: 12px 16px;
+  border-radius: 10px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  z-index: 50;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.25);
+  animation: slideUp 0.25s ease-out;
+}
+
+@keyframes slideUp {
+  from {
+    transform: translateY(20px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.toast-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.toast-btn {
+  width: auto;
+  padding: 5px 12px;
+  font-size: 0.85rem;
+  background: #334155;
+  color: #38bdf8;
+  border: 1px solid #475569;
+  border-radius: 6px;
+  cursor: pointer;
+  font-weight: bold;
+}
+
+.toast-btn.toast-undo {
+  color: #fca5a5;
+  border-color: #7f1d1d;
+}
+
+.toast-btn:active {
+  opacity: 0.8;
+}
+
+/* شارة ناقص رقم */
+.badge-missing {
+  background: #fee2e2;
+  color: #991b1b;
+  font-size: 0.75rem;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-weight: 500;
+}
+
+.basket-extra-inputs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed #e2e8f0;
+}
+
+.basket-input-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.8rem;
+  color: #475569;
+  margin: 0;
+}
+
+.basket-sub-input {
+  width: 65px !important;
+  display: inline-block !important;
+  padding: 3px 6px !important;
+  font-size: 0.85rem !important;
+  margin: 0 !important;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  text-align: center;
+}
+
+.chip-section-title {
+  width: 100%;
+  font-size: 0.8rem;
+  color: #475569;
+  font-weight: bold;
+  margin-top: 6px;
+  margin-bottom: 2px;
+}
+
+.saved-meal-chip {
+  width: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 12px;
+  font-size: 0.85rem;
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #fde68a;
+  border-radius: 16px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.saved-meal-chip:active {
+  background: #fde68a;
+  transform: scale(0.96);
+}
+
+.chip-recent {
+  background: #f0fdfa !important;
+  border-color: #99f6e4 !important;
+  color: #0f766e !important;
+}
+
+.chip-frequent {
+  background: #f8fafc !important;
+  border-color: #cbd5e1 !important;
+}
