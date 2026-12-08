@@ -59,11 +59,15 @@
     <!-- تاب: الأكل -->
     <div class="tab-page" id="tab-food">
 
+      <!-- ملخص اليوم السريع أعلى شاشة الأكل -->
+      <div id="food-top-summary" class="food-top-summary-bar">لسه ما سجلتش أكل النهاردة</div>
+
       <!-- تنقل فرعي داخل الأكل -->
       <div class="sub-nav">
         <button type="button" class="sub-nav-btn active" id="subnav-meals-btn">🍽️ اليوم والوجبات</button>
         <button type="button" class="sub-nav-btn" id="subnav-weekly-btn">📊 الأسبوع</button>
         <button type="button" class="sub-nav-btn" id="subnav-dishes-btn">📋 الأطباق والأقسام</button>
+        <button type="button" class="sub-nav-btn" id="subnav-needs-btn">❓ محتاجة أرقام <span id="needs-numbers-badge" class="count-badge" style="display: none;">0</span></button>
       </div>
 
       <!-- الواجهة 1: تسجيل وبناء الوجبات -->
@@ -164,17 +168,24 @@
 
             <button type="button" id="add-item-to-meal-btn" style="margin-top: 10px;">+ إضافة الصنف ده للوجبة</button>
 
-            <!-- صنف تقديري سريع -->
+            <!-- صنف تقديري سريع / أكلت حاجة تانية -->
             <details style="margin-top: 12px; background: #fafafa; padding: 8px; border-radius: 6px; border: 1px solid #e5e7eb;">
-              <summary style="cursor: pointer; font-size: 0.9rem; color: #4b5563; font-weight: bold;">أو ضيف صنف تقديري سريع (مش مسجل في أطباقك)</summary>
+              <summary style="cursor: pointer; font-size: 0.9rem; color: #4b5563; font-weight: bold;">أكلت حاجة تانية (صنف مش في أطباقك)</summary>
               <div style="margin-top: 8px;">
                 <label>اسم الصنف
-                  <input type="text" id="quick-item-label" placeholder="مثلاً: تفاحة، كيزر...">
+                  <input type="text" id="quick-item-label" placeholder="مثلاً: فطيرة، كريب، آيس كريم...">
                 </label>
-                <label>السعرات التقديرية
-                  <input type="number" id="quick-item-calories" placeholder="مثلاً: 120">
+                <label style="margin-bottom: 6px;">الحجم (لو مش عارف السعرات)
+                  <div class="size-btn-group" id="builder-temp-size-group">
+                    <button type="button" class="size-btn" data-temp-size="طبق صغير">صغير</button>
+                    <button type="button" class="size-btn active" data-temp-size="طبق وسط">متوسط</button>
+                    <button type="button" class="size-btn" data-temp-size="طبق كبير">كبير</button>
+                  </div>
                 </label>
-                <button type="button" id="add-quick-estimate-btn" class="secondary-btn" style="margin-top: 6px;">+ إضافة الصنف التقديري</button>
+                <label>أو السعرات التقريبية (اختياري)
+                  <input type="number" id="quick-item-calories" placeholder="لو عارفها اكتبها، أو سيبها فاضية">
+                </label>
+                <button type="button" id="add-quick-estimate-btn" class="secondary-btn" style="margin-top: 6px;">+ إضافة وحفظه كصنف مؤقت</button>
               </div>
             </details>
           </fieldset>
@@ -231,8 +242,8 @@
               <input type="text" id="dish-name" placeholder="مثلاً: ملوخية، رز بالشعرية" required>
             </label>
             <label>القسم
-              <select id="dish-category" required>
-                <option value="">اختر القسم...</option>
+              <select id="dish-category">
+                <option value="">بدون قسم (اختياري)...</option>
               </select>
             </label>
             <label>وحدة "طبقي" المعتادة
@@ -261,10 +272,11 @@
             <label>الصوديوم بالمليجرام (اختياري)
               <input type="number" id="dish-sodium" step="1" placeholder="اختياري، مثلاً: 150">
             </label>
-            <label>مستوى الدقة
+            <label>مستوى الموثوقية
               <select id="dish-reliability">
-                <option value="estimate">تقديري</option>
-                <option value="confirmed">مؤكد</option>
+                <option value="medium">متوسطة (تقدير معقول)</option>
+                <option value="high">عالية (مؤكد من الملصق)</option>
+                <option value="low">منخفضة (تقدير تقريبي)</option>
               </select>
             </label>
             <button type="submit" id="dish-submit-btn">إضافة طبق</button>
@@ -304,6 +316,18 @@
         </section>
       </div>
 
+      <!-- الواجهة 3: أطباق محتاجة أرقام -->
+      <div id="food-needs-numbers-view" style="display: none;">
+        <section id="needs-numbers-section">
+          <h2>أكلات محتاجة أرقام</h2>
+          <p style="font-size: 0.9rem; color: #475569; margin: 0 0 12px;">
+            الأكلات دي لسه من غير سعرات أو اتسجلت كأصناف مؤقتة. تقدر تنسخ القائمة وتبعتها لـ Claude يجيب لك أرقامها، أو تضغط على أي أكلة وتدخل أرقامها.
+          </p>
+          <button type="button" id="copy-needs-numbers-btn" style="margin-bottom: 12px;">📋 نسخ القائمة</button>
+          <ul id="needs-numbers-list"></ul>
+        </section>
+      </div>
+
     </div>
 
     <!-- تاب: التمارين -->
@@ -324,6 +348,28 @@
 
     <!-- تاب: الإعدادات -->
     <div class="tab-page" id="tab-settings">
+      <section id="food-reminders-section">
+        <h2>تذكير تسجيل الأكل</h2>
+        <p style="font-size: 0.85rem; color: #475569; margin: 0 0 10px;">
+          لو عدى ميعاد من المواعيد دي ولسه ما سجلتش أكل من الفترة اللي قبلها، هتظهر نقطة صغيرة على تاب "الأكل" (جوه التطبيق فقط).
+        </p>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <label style="flex: 1; min-width: 90px;">التذكير 1
+            <input type="time" id="reminder-time-1" value="10:00">
+          </label>
+          <label style="flex: 1; min-width: 90px;">التذكير 2
+            <input type="time" id="reminder-time-2" value="15:00">
+          </label>
+          <label style="flex: 1; min-width: 90px;">التذكير 3
+            <input type="time" id="reminder-time-3" value="21:00">
+          </label>
+        </div>
+        <div style="display: flex; gap: 8px; margin-top: 4px;">
+          <button type="button" id="save-reminders-btn" style="flex: 2;">حفظ مواعيد التذكير</button>
+          <button type="button" id="reset-reminders-btn" class="cancel-btn" style="flex: 1;">الافتراضي</button>
+        </div>
+      </section>
+
       <section id="backup">
         <h2>النسخة الاحتياطية</h2>
         <button type="button" id="export-btn">حفظ نسخة احتياطية</button>
@@ -339,7 +385,7 @@
   <!-- الشريط السفلي -->
   <nav id="bottom-nav">
     <button type="button" data-tab="home">🏠<span>الرئيسية</span></button>
-    <button type="button" data-tab="food">🍽️<span>الأكل</span></button>
+    <button type="button" data-tab="food">🍽️<span>الأكل</span><span id="food-reminder-dot" class="tab-dot" style="display: none;"></span></button>
     <button type="button" data-tab="workouts">🏋️<span>التمارين</span></button>
     <button type="button" data-tab="report">📊<span>التقرير</span></button>
     <button type="button" data-tab="settings">⚙️<span>الإعدادات</span></button>
@@ -357,6 +403,83 @@
       <button type="button" id="qa-meal-btn" class="quick-add-opt">🍽️ تسجيل وجبة</button>
       <button type="button" id="qa-workout-btn" class="quick-add-opt disabled" disabled>🏋️ تسجيل تمرين <small>(قريباً في الشريحة 3)</small></button>
       <button type="button" id="qa-close-btn" class="cancel-btn" style="margin-top: 8px;">إلغاء</button>
+    </div>
+  </div>
+
+  <!-- شيت تسجيل الأكل السريع (Fast Food Logging Bottom Sheet) -->
+  <div id="fast-log-modal" class="bottom-sheet-modal" style="display: none;">
+    <div id="fast-log-backdrop" class="bottom-sheet-backdrop"></div>
+    <div class="bottom-sheet-content">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <h3 id="fast-log-title" style="margin: 0; font-size: 1.1rem; color: #0f766e;">تسجيل وجبة سريعة</h3>
+        <button type="button" id="fast-log-close" class="sheet-close-btn" aria-label="إغلاق">✕</button>
+      </div>
+
+      <div class="sheet-meta-row" style="display: flex; gap: 8px; margin: 10px 0;">
+        <label style="flex: 1; margin: 0; font-size: 0.85rem;">التاريخ
+          <input type="date" id="fast-log-date">
+        </label>
+        <label style="flex: 1; margin: 0; font-size: 0.85rem;">الوقت
+          <input type="time" id="fast-log-time">
+        </label>
+      </div>
+
+      <!-- صف الوجبات المحفوظة السريع -->
+      <div id="fast-saved-meals-box" style="margin-bottom: 10px; display: none;">
+        <div style="font-size: 0.85rem; color: #0f766e; font-weight: bold; margin-bottom: 4px;">⭐ وجباتي المحفوظة (ضغطة واحدة):</div>
+        <div id="fast-saved-meals-row" style="display: flex; gap: 6px; overflow-x: auto; padding: 2px 0;"></div>
+      </div>
+
+      <!-- خانة اختيار الأطباق السريع -->
+      <div style="margin-bottom: 8px;">
+        <input type="text" id="fast-dish-search" placeholder="🔍 اضغط أو ابحث لاختيار الأكل..." style="margin-bottom: 6px;">
+        <div id="fast-dish-picker-chips" class="fast-dish-chips"></div>
+      </div>
+
+      <!-- خانة "أكلت حاجة تانية" (غير مسجل في الأطباق) -->
+      <details id="fast-other-food-details" style="margin-bottom: 12px; background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 8px; padding: 6px 10px;">
+        <summary style="cursor: pointer; font-size: 0.85rem; color: #0f766e; font-weight: bold;">+ أكلت حاجة تانية (مش في أطباقك)</summary>
+        <div style="margin-top: 8px; display: flex; flex-direction: column; gap: 6px;">
+          <input type="text" id="fast-custom-label" placeholder="اسم الأكلة (مثلاً: فطيرة، كريب)" style="margin: 0; padding: 7px 8px; font-size: 0.9rem;">
+          <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
+            <span style="font-size: 0.8rem; color: #475569;">الحجم:</span>
+            <div class="size-btn-group" id="fast-temp-size-group" style="flex: 1;">
+              <button type="button" class="size-btn" data-fast-size="طبق صغير">صغير</button>
+              <button type="button" class="size-btn active" data-fast-size="طبق وسط">متوسط</button>
+              <button type="button" class="size-btn" data-fast-size="طبق كبير">كبير</button>
+            </div>
+            <input type="number" id="fast-custom-calories" placeholder="أو سعرات تقريبية" style="width: 120px; margin: 0; padding: 6px 8px; font-size: 0.85rem;">
+          </div>
+          <button type="button" id="fast-custom-add-btn" class="secondary-btn" style="padding: 7px 10px; font-size: 0.85rem; margin: 0;">إضافة كصنف مؤقت</button>
+        </div>
+      </details>
+
+      <!-- سلة أصناف الوجبة -->
+      <div class="basket-container">
+        <div style="font-weight: bold; font-size: 0.95rem; margin-bottom: 6px; color: #1e293b;">الأصناف المختارة:</div>
+        <div id="basket-empty-msg" class="empty-msg" style="padding: 10px; background: #f8fafc; border-radius: 8px;">اضغط على أي أكلة فوق لإضافتها فوراً</div>
+        <div id="fast-basket-list"></div>
+        <div id="fast-basket-total" class="meal-totals-box" style="display: none; margin-top: 8px; padding: 8px 12px; font-size: 0.9rem;"></div>
+      </div>
+
+      <!-- أزرار الحفظ والإجراءات -->
+      <div style="margin-top: 14px;">
+        <button type="button" id="fast-save-btn" style="width: 100%; padding: 12px; font-size: 1.05rem; background: #0f766e; color: white; border-radius: 8px; border: none; font-weight: bold; cursor: pointer;">حفظ</button>
+        <div id="fast-edit-actions" style="display: none; gap: 8px; margin-top: 8px;">
+          <button type="button" id="fast-delete-occasion-btn" class="delete-btn" style="flex: 1;">مسح الوجبة</button>
+          <button type="button" id="fast-cancel-edit-btn" class="cancel-btn" style="flex: 1;">إلغاء</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- توست التأكيد مع التراجع والتعديل (Toast) -->
+  <div id="fast-toast" class="toast-bar" style="display: none;">
+    <span id="toast-text">تم حفظ الوجبة</span>
+    <div class="toast-actions">
+      <button type="button" id="toast-edit-btn" class="toast-btn">تعديل</button>
+      <button type="button" id="toast-undo-btn" class="toast-btn toast-undo">تراجع</button>
     </div>
   </div>
 

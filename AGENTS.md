@@ -67,7 +67,7 @@ Weight record: `{ id, date: "YYYY-MM-DD", value: number (kg), condition: string,
 
 ## 6. Offline cache rules (critical)
 
-`sw.js` caches the app files listed in its `FILES` array under `CACHE_NAME` (currently `fit-app-v8`).
+`sw.js` caches the app files listed in its `FILES` array under `CACHE_NAME` (currently `fit-app-v13`).
 
 Every time you add, rename or change any app file:
 1. Add new files to the `FILES` array.
@@ -118,7 +118,7 @@ The full approved design is a 14-table design kept in the user's Claude project 
 ## 8. Phases
 
 1. Slice 1 — weight + backup + install. **Done**, plus delete buttons and bottom navigation.
-2. Slice 2 — food. **Done.** Categories, dishes (with edit, search, sorting, custom units, sugar, sodium), meal builder (multipliers, snapshotting, quick estimate, saved meals), daily log with day navigation, weekly totals view (starting Saturday), floating "+" quick-add button, and full backup/restore for all 6 tables.
+2. Slice 2 & 2B — food. **Done.** Categories, dishes (starter Egyptian food list, edit, Arabic-normalized search, sorting, custom units, sugar, sodium, reliability levels عالية/متوسطة/منخفضة), fast logging bottom sheet (3-tap flow, smart picker with recents & frequent dishes, saved meals row, "أكلت حاجة تانية" temporary dishes with auto-promotion after 2 uses, manual calories/grams override, 8s toast with edit & undo), full meal builder, "محتاجة أرقام" screen with clipboard export, daily log with day navigation & top summary line, weekly totals view (starting Saturday), in-app food reminders (3 editable times + tab dot), floating "+" quick-add button, and full backup/restore.
 3. Slice 3 — workouts. Next.
 4. Slice 4 — weekly verdict.
 5. Phase 5 — look and feel, home dashboard, shortcuts, settings extras.

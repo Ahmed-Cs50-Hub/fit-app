@@ -28,7 +28,8 @@ exportBtn.addEventListener("click", async function () {
     dishes: dishes,
     eatingOccasions: eatingOccasions,
     occasionItems: occasionItems,
-    savedMeals: savedMeals
+    savedMeals: savedMeals,
+    reminderTimes: (typeof loadReminderTimes === "function") ? loadReminderTimes() : undefined
   };
 
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
@@ -105,13 +106,23 @@ importFile.addEventListener("change", async function () {
       }
     );
 
+    // تحديث مواعيد التذكير إن وجدت في ملف النسخة (متوافق مع النسخ القديمة)
+    if (Array.isArray(data.reminderTimes) && data.reminderTimes.length === 3 && typeof saveReminderTimes === "function") {
+      saveReminderTimes(data.reminderTimes);
+      if (typeof initRemindersUI === "function") initRemindersUI();
+    }
+
     // تحديث كل شاشات العرض بعد الاسترجاع
     if (typeof showWeights === "function") await showWeights();
     if (typeof showCategories === "function") await showCategories();
-    if (typeof showDishes === "function") await showDishes();
-    if (typeof showSavedMeals === "function") await showSavedMeals();
-    if (typeof showLoggedMeals === "function") await showLoggedMeals();
-    if (typeof updateHomeCaloriesSummary === "function") await updateHomeCaloriesSummary();
+    if (typeof refreshAllFoodViews === "function") {
+      await refreshAllFoodViews();
+    } else {
+      if (typeof showDishes === "function") await showDishes();
+      if (typeof showSavedMeals === "function") await showSavedMeals();
+      if (typeof showLoggedMeals === "function") await showLoggedMeals();
+      if (typeof updateHomeCaloriesSummary === "function") await updateHomeCaloriesSummary();
+    }
 
     alert("تم الاسترجاع بنجاح");
   } catch (e) {

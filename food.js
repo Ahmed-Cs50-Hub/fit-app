@@ -1,26 +1,95 @@
 // food.js — أقسام الأكل، الأطباق، بناء الوجبات، وسجل اليوم والأسبوع
 
 // ==========================================
+// 0. دوال مساعدة مشتركة (البحث العربي، الموثوقية، الأعداد)
+// ==========================================
+function normalizeArabic(text) {
+  return String(text || "")
+    .toLowerCase()
+    .replace(/[ً-ٰٟـ]/g, "")
+    .replace(/[أإآٱ]/g, "ا")
+    .replace(/ى/g, "ي")
+    .replace(/ة/g, "ه")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function hasCaloriesValue(val) {
+  return val !== null && val !== undefined && val !== "" && !Number.isNaN(Number(val));
+}
+
+function normalizeReliability(val) {
+  if (val === "high" || val === "confirmed" || val === "عالية") return "high";
+  if (val === "medium" || val === "متوسطة") return "medium";
+  return "low";
+}
+
+function reliabilityText(val) {
+  const norm = normalizeReliability(val);
+  if (norm === "high") return "عالية";
+  if (norm === "medium") return "متوسطة";
+  return "منخفضة";
+}
+
+function reliabilityBadgeClass(val) {
+  const norm = normalizeReliability(val);
+  if (norm === "high") return "badge-rel-high";
+  if (norm === "medium") return "badge-rel-medium";
+  return "badge-rel-low";
+}
+
+function weakestReliability(items) {
+  if (!items || items.length === 0) return "low";
+  let rank = 3; // 3=high, 2=medium, 1=low
+  for (const it of items) {
+    const norm = normalizeReliability(it.reliability);
+    if (norm === "low") return "low";
+    if (norm === "medium" && rank > 2) rank = 2;
+  }
+  return rank === 2 ? "medium" : "high";
+}
+
+function formatMissingCountText(count) {
+  if (count === 1) return "ناقص رقم لصنف";
+  if (count === 2) return "ناقص رقم لصنفين";
+  return "ناقص رقم لـ " + count + " أصناف";
+}
+
+function formatItemCountText(count) {
+  if (count === 1) return "أكلة واحدة";
+  if (count === 2) return "أكلتين";
+  if (count >= 3 && count <= 10) return count + " أكلات";
+  return count + " أكلة";
+}
+
+// ==========================================
 // 1. التنقل الداخلي في تاب الأكل
 // ==========================================
 const subnavMealsBtn = document.getElementById("subnav-meals-btn");
 const subnavWeeklyBtn = document.getElementById("subnav-weekly-btn");
 const subnavDishesBtn = document.getElementById("subnav-dishes-btn");
+const subnavNeedsBtn = document.getElementById("subnav-needs-btn");
+const needsNumbersBadge = document.getElementById("needs-numbers-badge");
 const foodMealsView = document.getElementById("food-meals-view");
 const foodWeeklyView = document.getElementById("food-weekly-view");
 const foodDishesView = document.getElementById("food-dishes-view");
+const foodNeedsView = document.getElementById("food-needs-numbers-view");
 
 function switchFoodSubView(view) {
   subnavMealsBtn.classList.toggle("active", view === "meals");
   subnavWeeklyBtn.classList.toggle("active", view === "weekly");
   subnavDishesBtn.classList.toggle("active", view === "dishes");
+  if (subnavNeedsBtn) subnavNeedsBtn.classList.toggle("active", view === "needs");
 
   foodMealsView.style.display = (view === "meals") ? "block" : "none";
   foodWeeklyView.style.display = (view === "weekly") ? "block" : "none";
   foodDishesView.style.display = (view === "dishes") ? "block" : "none";
+  if (foodNeedsView) foodNeedsView.style.display = (view === "needs") ? "block" : "none";
 
   if (view === "weekly") {
     showWeeklyView();
+  } else if (view === "needs") {
+    renderNeedsNumbersView();
   }
 }
 
@@ -35,6 +104,12 @@ subnavWeeklyBtn.addEventListener("click", function () {
 subnavDishesBtn.addEventListener("click", function () {
   switchFoodSubView("dishes");
 });
+
+if (subnavNeedsBtn) {
+  subnavNeedsBtn.addEventListener("click", function () {
+    switchFoodSubView("needs");
+  });
+}
 
 // ==========================================
 // 2. إدارة الأقسام
@@ -168,6 +243,42 @@ dishCancelBtn.addEventListener("click", function () {
   resetDishForm();
 });
 
+// فتح فورم تعديل الطبق (تستخدم من قائمة الأطباق ومن شاشة "محتاجة أرقام")
+function openDishForEdit(d, focusCalories) {
+  editingDishId = d.id;
+  dishNameInput.value = d.name;
+  dishCategorySelect.value = d.categoryId || "";
+
+  if (STANDARD_UNITS.includes(d.unit)) {
+    dishUnitSelect.value = d.unit;
+    dishCustomUnitLabel.style.display = "none";
+    dishCustomUnitInput.value = "";
+  } else if (d.unit) {
+    dishUnitSelect.value = "__custom__";
+    dishCustomUnitLabel.style.display = "block";
+    dishCustomUnitInput.value = d.unit;
+  } else {
+    dishUnitSelect.value = "طبق وسط";
+    dishCustomUnitLabel.style.display = "none";
+    dishCustomUnitInput.value = "";
+  }
+
+  dishCaloriesInput.value = hasCaloriesValue(d.calories) ? d.calories : "";
+  dishSugarInput.value = (d.sugar !== null && d.sugar !== undefined) ? d.sugar : "";
+  dishSodiumInput.value = (d.sodium !== null && d.sodium !== undefined) ? d.sodium : "";
+  dishReliabilitySelect.value = normalizeReliability(d.reliability);
+
+  dishSubmitBtn.textContent = "حفظ التعديل";
+  dishCancelBtn.style.display = "block";
+
+  dishForm.scrollIntoView({ behavior: "smooth" });
+  if (focusCalories) {
+    dishCaloriesInput.focus();
+  } else {
+    dishNameInput.focus();
+  }
+}
+
 async function showDishes() {
   const dishes = await db.dishes.toArray();
   const categories = await db.categories.toArray();
@@ -176,16 +287,16 @@ async function showDishes() {
     catMap[c.id] = c.name;
   }
 
-  const filterText = dishSearchInput.value.trim().toLowerCase();
+  const filterText = normalizeArabic(dishSearchInput.value);
   let filtered = dishes;
   if (filterText) {
     filtered = dishes.filter(function (d) {
-      return d.name && d.name.toLowerCase().includes(filterText);
+      return d.name && normalizeArabic(d.name).indexOf(filterText) !== -1;
     });
   }
 
   filtered.sort(function (a, b) {
-    return a.name.localeCompare(b.name, "ar");
+    return (a.name || "").localeCompare(b.name || "", "ar");
   });
 
   dishListEl.innerHTML = "";
@@ -208,22 +319,25 @@ async function showDishes() {
       info.className = "dish-info";
 
       const title = document.createElement("strong");
-      title.textContent = d.name;
+      title.textContent = d.name + " ";
+      if (d.isTemporary) {
+        const tempBadge = document.createElement("span");
+        tempBadge.className = "badge-temp";
+        tempBadge.textContent = "مؤقت";
+        title.appendChild(tempBadge);
+      }
       info.appendChild(title);
 
       const sub = document.createElement("div");
       sub.className = "dish-sub";
 
       const catName = catMap[d.categoryId] || "بدون قسم";
-      const relText = (d.reliability === "confirmed") ? "مؤكد" : "تقديري";
-
-      let calText = (d.calories !== null && d.calories !== undefined && d.calories !== "")
-        ? d.calories + " سعر"
-        : "بدون سعرات";
+      const relText = reliabilityText(d.reliability);
+      const calText = hasCaloriesValue(d.calories) ? (d.calories + " سعر") : "ناقص رقم";
 
       let desc = "القسم: " + catName;
       desc += " | طبقي: " + (d.unit || "طبق وسط");
-      desc += " (" + calText + " - " + relText + ")";
+      desc += " (" + calText + " - موثوقية " + relText + ")";
 
       if (d.sugar !== null && d.sugar !== undefined && d.sugar !== "") {
         desc += " | سكر: " + d.sugar + " جم";
@@ -238,39 +352,25 @@ async function showDishes() {
       const actions = document.createElement("div");
       actions.className = "dish-actions";
 
+      if (d.isTemporary) {
+        const permBtn = document.createElement("button");
+        permBtn.type = "button";
+        permBtn.className = "pill-btn";
+        permBtn.textContent = "اجعله دائم";
+        permBtn.addEventListener("click", async function () {
+          await db.dishes.update(d.id, { isTemporary: false });
+          await showDishes();
+          await renderNeedsNumbersView();
+        });
+        actions.appendChild(permBtn);
+      }
+
       const editBtn = document.createElement("button");
       editBtn.type = "button";
       editBtn.className = "edit-btn";
       editBtn.textContent = "تعديل";
       editBtn.addEventListener("click", function () {
-        editingDishId = d.id;
-        dishNameInput.value = d.name;
-        dishCategorySelect.value = d.categoryId || "";
-
-        if (STANDARD_UNITS.includes(d.unit)) {
-          dishUnitSelect.value = d.unit;
-          dishCustomUnitLabel.style.display = "none";
-          dishCustomUnitInput.value = "";
-        } else if (d.unit) {
-          dishUnitSelect.value = "__custom__";
-          dishCustomUnitLabel.style.display = "block";
-          dishCustomUnitInput.value = d.unit;
-        } else {
-          dishUnitSelect.value = "طبق وسط";
-          dishCustomUnitLabel.style.display = "none";
-          dishCustomUnitInput.value = "";
-        }
-
-        dishCaloriesInput.value = (d.calories !== null && d.calories !== undefined) ? d.calories : "";
-        dishSugarInput.value = (d.sugar !== null && d.sugar !== undefined) ? d.sugar : "";
-        dishSodiumInput.value = (d.sodium !== null && d.sodium !== undefined) ? d.sodium : "";
-        dishReliabilitySelect.value = d.reliability || "estimate";
-
-        dishSubmitBtn.textContent = "حفظ التعديل";
-        dishCancelBtn.style.display = "block";
-
-        dishForm.scrollIntoView({ behavior: "smooth" });
-        dishNameInput.focus();
+        openDishForEdit(d, false);
       });
 
       const del = document.createElement("button");
@@ -284,7 +384,6 @@ async function showDishes() {
             resetDishForm();
           }
           await showDishes();
-          await updateMealDishPicker();
         }
       });
 
@@ -298,6 +397,7 @@ async function showDishes() {
   }
 
   await updateMealDishPicker();
+  await updateNeedsNumbersBadge();
 }
 
 dishSearchInput.addEventListener("input", function () {
@@ -308,7 +408,7 @@ dishForm.addEventListener("submit", async function (event) {
   event.preventDefault();
 
   const name = dishNameInput.value.trim();
-  const categoryId = Number(dishCategorySelect.value);
+  const categoryId = dishCategorySelect.value ? Number(dishCategorySelect.value) : null;
 
   let unit = dishUnitSelect.value;
   if (unit === "__custom__") {
@@ -318,10 +418,10 @@ dishForm.addEventListener("submit", async function (event) {
   const calories = dishCaloriesInput.value !== "" ? Number(dishCaloriesInput.value) : null;
   const sugar = dishSugarInput.value !== "" ? Number(dishSugarInput.value) : null;
   const sodium = dishSodiumInput.value !== "" ? Number(dishSodiumInput.value) : null;
-  const reliability = dishReliabilitySelect.value;
+  const reliability = normalizeReliability(dishReliabilitySelect.value);
 
-  if (!name || !categoryId) {
-    alert("من فضلك اكتب اسم الطبق واختار القسم");
+  if (!name) {
+    alert("من فضلك اكتب اسم الطبق");
     return;
   }
 
@@ -348,11 +448,15 @@ dishForm.addEventListener("submit", async function (event) {
   if (editingDishId !== null) {
     await db.dishes.update(editingDishId, dishData);
   } else {
+    dishData.isTemporary = false;
     await db.dishes.add(dishData);
   }
 
   resetDishForm();
   await showDishes();
+  if (foodNeedsView && foodNeedsView.style.display === "block") {
+    await renderNeedsNumbersView();
+  }
 });
 
 // ==========================================
@@ -399,10 +503,85 @@ const itemGramsInput = document.getElementById("item-grams");
 const itemCalcPreviewEl = document.getElementById("item-calc-preview");
 const addItemToMealBtn = document.getElementById("add-item-to-meal-btn");
 
-// الصنف التقديري السريع
+// الصنف التقديري المؤقت ("أكلت حاجة تانية")
 const quickItemLabelInput = document.getElementById("quick-item-label");
 const quickItemCaloriesInput = document.getElementById("quick-item-calories");
 const addQuickEstimateBtn = document.getElementById("add-quick-estimate-btn");
+let builderTempSize = "طبق وسط";
+document.querySelectorAll("#builder-temp-size-group .size-btn").forEach(function (btn) {
+  btn.addEventListener("click", function () {
+    document.querySelectorAll("#builder-temp-size-group .size-btn").forEach(function (b) {
+      b.classList.remove("active");
+    });
+    btn.classList.add("active");
+    builderTempSize = btn.getAttribute("data-temp-size") || "طبق وسط";
+  });
+});
+
+// إنشاء أو إيجاد صنف مؤقت عند اختيار "أكلت حاجة تانية"
+async function createOrGetTempDish(name, unit, approxCalories) {
+  const trimmed = name.trim();
+  const norm = normalizeArabic(trimmed);
+  const allDishes = await db.dishes.toArray();
+  const existing = allDishes.find(function (d) {
+    return normalizeArabic(d.name) === norm;
+  });
+  if (existing) {
+    return existing;
+  }
+
+  const newDish = {
+    name: trimmed,
+    categoryId: null,
+    unit: unit || "طبق وسط",
+    calories: hasCaloriesValue(approxCalories) ? Number(approxCalories) : null,
+    sugar: null,
+    sodium: null,
+    reliability: "low",
+    isTemporary: true
+  };
+  const id = await db.dishes.add(newDish);
+  newDish.id = id;
+  return newDish;
+}
+
+// ترقية الصنف المؤقت إلى صنف دائم تلقائياً لو اتسجل مرتين أو أكتر
+async function promoteEligibleTemporaryDishes(dishIds) {
+  const uniqueIds = Array.from(new Set((dishIds || []).filter(function (id) {
+    return id !== null && id !== undefined;
+  })));
+  const promotedNames = [];
+
+  for (const id of uniqueIds) {
+    const dish = await db.dishes.get(id);
+    if (dish && dish.isTemporary) {
+      const count = await db.occasionItems.where("dishId").equals(id).count();
+      if (count >= 2) {
+        await db.dishes.update(id, { isTemporary: false });
+        promotedNames.push(dish.name);
+      }
+    }
+  }
+
+  return promotedNames;
+}
+
+// تحديث كل شاشات وشارات الأكل بعد أي تغيير
+async function refreshAllFoodViews() {
+  await showDishes();
+  await showSavedMeals();
+  await showLoggedMeals();
+  await updateTopDaySummary();
+  await updateHomeCaloriesSummary();
+  await updateNeedsNumbersBadge();
+  await updateFoodReminderDot();
+  if (foodWeeklyView && foodWeeklyView.style.display === "block") {
+    await showWeeklyView();
+  }
+  if (foodNeedsView && foodNeedsView.style.display === "block") {
+    await renderNeedsNumbersView();
+  }
+}
 
 // قائمة الأصناف الحالية والملخص
 const stagedItemsListEl = document.getElementById("staged-items-list");
@@ -480,17 +659,17 @@ itemGramsInput.addEventListener("input", function () {
 // تحديث قائمة الأطباق والأكثر استخداماً
 async function updateMealDishPicker() {
   const dishes = await db.dishes.toArray();
-  const filter = mealDishSearchInput.value.trim().toLowerCase();
+  const filter = normalizeArabic(mealDishSearchInput.value);
 
   let filtered = dishes;
   if (filter) {
     filtered = dishes.filter(function (d) {
-      return d.name && d.name.toLowerCase().includes(filter);
+      return d.name && normalizeArabic(d.name).indexOf(filter) !== -1;
     });
   }
 
   filtered.sort(function (a, b) {
-    return a.name.localeCompare(b.name, "ar");
+    return (a.name || "").localeCompare(b.name || "", "ar");
   });
 
   const currentVal = mealDishSelect.value;
@@ -498,8 +677,8 @@ async function updateMealDishPicker() {
   for (const d of filtered) {
     const opt = document.createElement("option");
     opt.value = d.id;
-    const relStr = d.reliability === "confirmed" ? "مؤكد" : "تقديري";
-    const calStr = (d.calories !== null && d.calories !== undefined) ? (d.calories + " سعر") : "بدون سعرات";
+    const relStr = reliabilityText(d.reliability);
+    const calStr = hasCaloriesValue(d.calories) ? (d.calories + " سعر") : "ناقص رقم";
     opt.textContent = d.name + " (" + (d.unit || "طبق وسط") + " - " + calStr + " - " + relStr + ")";
     mealDishSelect.appendChild(opt);
   }
@@ -573,22 +752,22 @@ async function updateItemCalcPreview() {
   }
 
   const unit = dish.unit || "طبق وسط";
-  const relStr = dish.reliability === "confirmed" ? "مؤكد" : "تقديري";
+  const relStr = reliabilityText(dish.reliability);
 
   let portionText = 'وحدة "طبقي": ' + unit;
-  if (dish.calories !== null && dish.calories !== undefined) {
-    portionText += " (" + dish.calories + " سعر للطبق الواحد - " + relStr + ")";
+  if (hasCaloriesValue(dish.calories)) {
+    portionText += " (" + dish.calories + " سعر للطبق الواحد - موثوقية " + relStr + ")";
   } else {
-    portionText += " (بدون سعرات - " + relStr + ")";
+    portionText += " (ناقص رقم - موثوقية " + relStr + ")";
   }
   dishPortionInfoEl.textContent = portionText;
 
   let preview = "";
-  if (dish.calories !== null && dish.calories !== undefined) {
+  if (hasCaloriesValue(dish.calories)) {
     const calcCal = Math.round(dish.calories * currentMultiplier);
     preview = "الحسبة: " + dish.calories + " × " + currentMultiplier + " = " + calcCal + " سعر (" + relStr + ")";
   } else {
-    preview = "الحسبة: بدون سعرات (" + relStr + ")";
+    preview = "الحسبة: ناقص رقم (" + relStr + ")";
   }
 
   if (dish.sugar !== null && dish.sugar !== undefined) {
@@ -625,7 +804,7 @@ addItemToMealBtn.addEventListener("click", async function () {
   const dish = await db.dishes.get(dishId);
   if (!dish) return;
 
-  const cal = (dish.calories !== null && dish.calories !== undefined)
+  const cal = hasCaloriesValue(dish.calories)
     ? Math.round(dish.calories * currentMultiplier)
     : null;
   const sug = (dish.sugar !== null && dish.sugar !== undefined)
@@ -645,7 +824,7 @@ addItemToMealBtn.addEventListener("click", async function () {
     calories: cal,
     sugar: sug,
     sodium: sod,
-    reliability: dish.reliability || "estimate"
+    reliability: normalizeReliability(dish.reliability)
   });
 
   mealDishSelect.value = "";
@@ -659,7 +838,7 @@ addItemToMealBtn.addEventListener("click", async function () {
   renderStagedItems();
 });
 
-addQuickEstimateBtn.addEventListener("click", function () {
+addQuickEstimateBtn.addEventListener("click", async function () {
   const label = quickItemLabelInput.value.trim();
   const cals = quickItemCaloriesInput.value !== "" ? Number(quickItemCaloriesInput.value) : null;
 
@@ -668,21 +847,25 @@ addQuickEstimateBtn.addEventListener("click", function () {
     return;
   }
 
+  const tempDish = await createOrGetTempDish(label, builderTempSize, cals);
+
   currentStagedItems.push({
-    dishId: null,
-    label: label,
-    unit: "تقديري سريع",
+    dishId: tempDish.id,
+    label: tempDish.name,
+    unit: tempDish.unit,
     multiplier: 1,
     grams: null,
-    calories: cals,
+    calories: hasCaloriesValue(cals) ? Number(cals) : tempDish.calories,
     sugar: null,
     sodium: null,
-    reliability: "estimate"
+    reliability: "low"
   });
 
   quickItemLabelInput.value = "";
   quickItemCaloriesInput.value = "";
   renderStagedItems();
+  await showDishes();
+  await updateNeedsNumbersBadge();
 });
 
 function renderStagedItems() {
@@ -698,7 +881,7 @@ function renderStagedItems() {
   }
 
   let totalCal = 0;
-  let hasEstimate = false;
+  let missingCount = 0;
   let totalSugar = 0;
   let hasSugar = false;
   let totalSodium = 0;
@@ -728,16 +911,14 @@ function renderStagedItems() {
       desc += " [" + item.grams + " جم]";
     }
 
-    const relStr = item.reliability === "confirmed" ? "مؤكد" : "تقديري";
-    if (item.reliability === "estimate") {
-      hasEstimate = true;
-    }
+    const relStr = reliabilityText(item.reliability);
 
-    if (item.calories !== null && item.calories !== undefined) {
+    if (hasCaloriesValue(item.calories)) {
       desc += " | " + item.calories + " سعر (" + relStr + ")";
-      totalCal += item.calories;
+      totalCal += Number(item.calories);
     } else {
-      desc += " | بدون سعرات (" + relStr + ")";
+      missingCount++;
+      desc += " | ناقص رقم (" + relStr + ")";
     }
 
     if (item.sugar !== null && item.sugar !== undefined) {
@@ -769,9 +950,13 @@ function renderStagedItems() {
   });
 
   const roundedCal = Math.round(totalCal / 5) * 5;
-  const overallRel = hasEstimate ? "تقديري" : "مؤكد";
+  const overallRel = weakestReliability(currentStagedItems);
 
-  let summaryHtml = "<strong>إجمالي الوجبة:</strong> حوالي " + roundedCal + " سعر (" + overallRel + ")";
+  let summaryHtml = "<strong>إجمالي الوجبة:</strong> حوالي " + roundedCal + " سعر ";
+  summaryHtml += '<span class="badge ' + reliabilityBadgeClass(overallRel) + '">موثوقية ' + reliabilityText(overallRel) + '</span>';
+  if (missingCount > 0) {
+    summaryHtml += ' | <span class="badge-missing">' + formatMissingCountText(missingCount) + '</span>';
+  }
   if (hasSugar) {
     summaryHtml += " | إجمالي السكر: " + totalSugar.toFixed(1) + " جم";
   }
@@ -823,6 +1008,8 @@ saveMealBtn.addEventListener("click", async function () {
     note: note
   };
 
+  const usedDishIds = currentStagedItems.map(function (it) { return it.dishId; });
+
   if (editingOccasionId !== null) {
     await db.eatingOccasions.update(editingOccasionId, occasionData);
     await db.occasionItems.where("occasionId").equals(editingOccasionId).delete();
@@ -837,7 +1024,7 @@ saveMealBtn.addEventListener("click", async function () {
         calories: item.calories,
         sugar: item.sugar,
         sodium: item.sodium,
-        reliability: item.reliability
+        reliability: normalizeReliability(item.reliability)
       });
     }
     alert("تم حفظ تعديل الوجبة بنجاح");
@@ -854,18 +1041,21 @@ saveMealBtn.addEventListener("click", async function () {
         calories: item.calories,
         sugar: item.sugar,
         sodium: item.sodium,
-        reliability: item.reliability
+        reliability: normalizeReliability(item.reliability)
       });
     }
     alert("تم تسجيل الوجبة بنجاح");
   }
 
+  const promotedNames = await promoteEligibleTemporaryDishes(usedDishIds);
+  if (promotedNames.length > 0) {
+    alert("ملاحظة: الصنف (" + promotedNames.join("، ") + ") اتحول لصنف دائم تلقائياً لأنه اتسجل مرتين!");
+  }
+
   currentViewingDate = date;
   selectedDayInput.value = currentViewingDate;
   resetMealBuilder();
-  await showLoggedMeals();
-  await updateMealDishPicker();
-  await updateHomeCaloriesSummary();
+  await refreshAllFoodViews();
 });
 
 // ==========================================
@@ -1001,8 +1191,59 @@ loadSavedMealBtn.addEventListener("click", async function () {
 });
 
 // ==========================================
-// 6. عرض سجل وجبات اليوم المحدد وحساب إجمالي اليوم
+// 6. حساب ملخص اليوم وعرض سجل وجبات اليوم المحدد
 // ==========================================
+const foodTopSummaryEl = document.getElementById("food-top-summary");
+
+async function getDaySummary(dateStr) {
+  const occasions = await db.eatingOccasions.where("date").equals(dateStr).toArray();
+  let itemCount = 0;
+  let totalCal = 0;
+  let missingCount = 0;
+  const allItems = [];
+
+  for (const occ of occasions) {
+    const items = await db.occasionItems.where("occasionId").equals(occ.id).toArray();
+    for (const it of items) {
+      itemCount++;
+      allItems.push(it);
+      if (hasCaloriesValue(it.calories)) {
+        totalCal += Number(it.calories);
+      } else {
+        missingCount++;
+      }
+    }
+  }
+
+  return {
+    occasionCount: occasions.length,
+    itemCount: itemCount,
+    roundedCal: Math.round(totalCal / 5) * 5,
+    missingCount: missingCount,
+    weakestRel: weakestReliability(allItems)
+  };
+}
+
+function buildDaySummaryHtml(summary, isToday) {
+  if (summary.itemCount === 0) {
+    return isToday ? "لسه ما سجلتش أكل النهاردة" : "مفيش أكل مسجل في اليوم ده";
+  }
+
+  let html = "سجلت " + formatItemCountText(summary.itemCount) + " | سعرات حتى الآن ≈ " + summary.roundedCal;
+  if (summary.missingCount > 0) {
+    html += ' | <span class="badge-missing">' + formatMissingCountText(summary.missingCount) + "</span>";
+  }
+  html += ' <span class="badge ' + reliabilityBadgeClass(summary.weakestRel) + '">موثوقية ' + reliabilityText(summary.weakestRel) + "</span>";
+  return html;
+}
+
+async function updateTopDaySummary() {
+  if (!foodTopSummaryEl) return;
+  const todayStr = formatDateString(new Date());
+  const summary = await getDaySummary(todayStr);
+  foodTopSummaryEl.innerHTML = buildDaySummaryHtml(summary, true);
+}
+
 async function showLoggedMeals() {
   const occasions = await db.eatingOccasions.where("date").equals(currentViewingDate).toArray();
   occasions.sort(function (a, b) {
@@ -1011,8 +1252,8 @@ async function showLoggedMeals() {
 
   loggedMealsListEl.innerHTML = "";
 
-  let dayTotalCalories = 0;
-  let dayHasEstimate = false;
+  const isToday = (currentViewingDate === formatDateString(new Date()));
+  const daySummary = await getDaySummary(currentViewingDate);
 
   if (occasions.length === 0) {
     const empty = document.createElement("div");
@@ -1020,7 +1261,7 @@ async function showLoggedMeals() {
     empty.textContent = "مفيش وجبات مسجلة في اليوم ده (" + currentViewingDate + ")";
     loggedMealsListEl.appendChild(empty);
 
-    daySummaryCalories.textContent = "لسه ما سجلتش وجبات";
+    daySummaryCalories.innerHTML = isToday ? "لسه ما سجلتش وجبات" : "مفيش وجبات";
     daySummaryCalories.className = "badge badge-estimate";
     return;
   }
@@ -1029,20 +1270,17 @@ async function showLoggedMeals() {
     const items = await db.occasionItems.where("occasionId").equals(occ.id).toArray();
 
     let mealCal = 0;
-    let mealHasEstimate = false;
+    let mealMissing = 0;
     items.forEach(function (it) {
-      if (it.calories !== null && it.calories !== undefined) {
-        mealCal += it.calories;
-        dayTotalCalories += it.calories;
-      }
-      if (it.reliability === "estimate") {
-        mealHasEstimate = true;
-        dayHasEstimate = true;
+      if (hasCaloriesValue(it.calories)) {
+        mealCal += Number(it.calories);
+      } else {
+        mealMissing++;
       }
     });
 
     const roundedMealCal = Math.round(mealCal / 5) * 5;
-    const mealRelStr = mealHasEstimate ? "تقديري" : "مؤكد";
+    const mealRel = weakestReliability(items);
 
     const card = document.createElement("div");
     card.className = "occasion-card";
@@ -1055,12 +1293,25 @@ async function showLoggedMeals() {
     const timeStr = occ.time ? (" - " + occ.time) : "";
     titleDiv.innerHTML = "<strong>" + nameStr + "</strong> <small style='color:#64748b;'>(" + occ.date + timeStr + ")</small>";
 
-    const badge = document.createElement("span");
-    badge.className = "badge " + (mealHasEstimate ? "badge-estimate" : "badge-confirmed");
-    badge.textContent = "حوالي " + roundedMealCal + " سعر (" + mealRelStr + ")";
+    const badgeWrap = document.createElement("div");
+    badgeWrap.style.display = "flex";
+    badgeWrap.style.flexWrap = "wrap";
+    badgeWrap.style.gap = "4px";
+    badgeWrap.style.alignItems = "center";
+
+    const calBadge = document.createElement("span");
+    calBadge.className = "badge " + reliabilityBadgeClass(mealRel);
+    let badgeText = "≈ " + roundedMealCal + " سعر (" + reliabilityText(mealRel) + ")";
+    if (mealMissing > 0 && mealCal === 0) {
+      badgeText = formatMissingCountText(mealMissing) + " (" + reliabilityText(mealRel) + ")";
+    } else if (mealMissing > 0) {
+      badgeText = "≈ " + roundedMealCal + " سعر | " + formatMissingCountText(mealMissing) + " (" + reliabilityText(mealRel) + ")";
+    }
+    calBadge.textContent = badgeText;
+    badgeWrap.appendChild(calBadge);
 
     header.appendChild(titleDiv);
-    header.appendChild(badge);
+    header.appendChild(badgeWrap);
     card.appendChild(header);
 
     const ul = document.createElement("ul");
@@ -1072,10 +1323,24 @@ async function showLoggedMeals() {
       const itemInfo = document.createElement("span");
       let itemText = it.label + " × " + it.multiplier;
       if (it.grams) itemText += " [" + it.grams + " جم]";
-      if (it.calories !== null && it.calories !== undefined) {
-        itemText += " — " + it.calories + " سعر";
+      itemInfo.textContent = itemText + " — ";
+
+      if (hasCaloriesValue(it.calories)) {
+        const calSpan = document.createElement("span");
+        calSpan.textContent = it.calories + " سعر ";
+        itemInfo.appendChild(calSpan);
+      } else {
+        const missSpan = document.createElement("span");
+        missSpan.className = "badge-missing";
+        missSpan.textContent = "ناقص رقم";
+        itemInfo.appendChild(missSpan);
+        itemInfo.appendChild(document.createTextNode(" "));
       }
-      itemInfo.textContent = itemText;
+
+      const relTag = document.createElement("span");
+      relTag.className = "badge " + reliabilityBadgeClass(it.reliability);
+      relTag.textContent = reliabilityText(it.reliability);
+      itemInfo.appendChild(relTag);
 
       const itemDelBtn = document.createElement("button");
       itemDelBtn.type = "button";
@@ -1084,15 +1349,15 @@ async function showLoggedMeals() {
       itemDelBtn.style.fontSize = "0.75rem";
       itemDelBtn.textContent = "×";
       itemDelBtn.title = "مسح هذا الصنف من الوجبة";
-      itemDelBtn.addEventListener("click", async function () {
+      itemDelBtn.addEventListener("click", async function (e) {
+        e.stopPropagation();
         if (confirm('تمسح الصنف ده ("' + it.label + '") من الوجبة؟')) {
           await db.occasionItems.delete(it.id);
           const remaining = await db.occasionItems.where("occasionId").equals(occ.id).count();
           if (remaining === 0) {
             await db.eatingOccasions.delete(occ.id);
           }
-          await showLoggedMeals();
-          await updateHomeCaloriesSummary();
+          await refreshAllFoodViews();
         }
       });
 
@@ -1114,19 +1379,40 @@ async function showLoggedMeals() {
 
     const actions = document.createElement("div");
     actions.className = "dish-actions";
+    actions.style.flexWrap = "wrap";
     actions.style.marginTop = "10px";
 
-    // فتح شيت التعديل السريع عند الضغط على الكارت أو زرار التعديل
-    card.style.cursor = "pointer";
-    card.addEventListener("click", function () {
-      openFastLogSheet(occ.id);
-    });
-
+    // التعديل الكامل في صفحة اليوم والوجبات
     const editBtn = document.createElement("button");
     editBtn.type = "button";
     editBtn.className = "edit-btn";
     editBtn.textContent = "تعديل الوجبة";
     editBtn.addEventListener("click", function (e) {
+      e.stopPropagation();
+      editingOccasionId = occ.id;
+      mealDateInput.value = occ.date;
+      mealTimeInput.value = occ.time || "";
+      mealNameInput.value = occ.name || "";
+      mealNotesInput.value = occ.note || "";
+      currentStagedItems = items.map(function (it) {
+        return Object.assign({}, it);
+      });
+      renderStagedItems();
+      mealBuilderHeading.textContent = "تعديل الوجبة: " + (occ.name || "وجبة");
+      saveMealBtn.textContent = "حفظ تعديل الوجبة";
+      cancelEditMealBtn.style.display = "block";
+      mealBuilderHeading.scrollIntoView({ behavior: "smooth" });
+    });
+
+    // التعديل السريع في الشيت السفلي (اختياري)
+    const quickEditBtn = document.createElement("button");
+    quickEditBtn.type = "button";
+    quickEditBtn.className = "secondary-btn";
+    quickEditBtn.style.width = "auto";
+    quickEditBtn.style.padding = "6px 10px";
+    quickEditBtn.style.fontSize = "0.85rem";
+    quickEditBtn.textContent = "⚡ تعديل سريع";
+    quickEditBtn.addEventListener("click", function (e) {
       e.stopPropagation();
       openFastLogSheet(occ.id);
     });
@@ -1143,8 +1429,7 @@ async function showLoggedMeals() {
         if (editingOccasionId === occ.id) {
           resetMealBuilder();
         }
-        await showLoggedMeals();
-        await updateHomeCaloriesSummary();
+        await refreshAllFoodViews();
       }
     });
 
@@ -1181,7 +1466,7 @@ async function showLoggedMeals() {
             calories: it.calories,
             sugar: it.sugar,
             sodium: it.sodium,
-            reliability: it.reliability
+            reliability: normalizeReliability(it.reliability)
           };
         })
       });
@@ -1194,6 +1479,7 @@ async function showLoggedMeals() {
     });
 
     actions.appendChild(editBtn);
+    actions.appendChild(quickEditBtn);
     actions.appendChild(saveAsMealBtn);
     actions.appendChild(delBtn);
     card.appendChild(actions);
@@ -1201,41 +1487,17 @@ async function showLoggedMeals() {
     loggedMealsListEl.appendChild(card);
   }
 
-  // تحديث كارت ملخص اليوم
-  const roundedDayCal = Math.round(dayTotalCalories / 5) * 5;
-  const dayRelStr = dayHasEstimate ? "تقديري" : "مؤكد";
-  daySummaryCalories.textContent = "حوالي " + roundedDayCal + " سعر (" + dayRelStr + ")";
-  daySummaryCalories.className = "badge " + (dayHasEstimate ? "badge-estimate" : "badge-confirmed");
+  // تحديث كارت ملخص اليوم المحدد
+  daySummaryCalories.innerHTML = buildDaySummaryHtml(daySummary, isToday);
+  daySummaryCalories.className = "badge " + reliabilityBadgeClass(daySummary.weakestRel);
 }
 
 // تحديث سطر سعرات اليوم في تاب الرئيسية
 async function updateHomeCaloriesSummary() {
   if (!todayCaloriesSummaryEl) return;
   const todayStr = formatDateString(new Date());
-  const occasions = await db.eatingOccasions.where("date").equals(todayStr).toArray();
-
-  if (occasions.length === 0) {
-    todayCaloriesSummaryEl.textContent = "لسه ما سجلتش وجبات";
-    return;
-  }
-
-  let totalCal = 0;
-  let hasEstimate = false;
-  for (const occ of occasions) {
-    const items = await db.occasionItems.where("occasionId").equals(occ.id).toArray();
-    for (const it of items) {
-      if (it.calories !== null && it.calories !== undefined) {
-        totalCal += it.calories;
-      }
-      if (it.reliability === "estimate") {
-        hasEstimate = true;
-      }
-    }
-  }
-
-  const rounded = Math.round(totalCal / 5) * 5;
-  const relStr = hasEstimate ? "تقديري" : "مؤكد";
-  todayCaloriesSummaryEl.textContent = "حوالي " + rounded + " سعر (" + relStr + ")";
+  const summary = await getDaySummary(todayStr);
+  todayCaloriesSummaryEl.innerHTML = buildDaySummaryHtml(summary, true);
 }
 
 // ==========================================
@@ -1302,6 +1564,7 @@ async function showWeeklyView() {
   weeklyDaysListEl.innerHTML = "";
 
   let weekTotalCalories = 0;
+  let weekMissingCount = 0;
   let loggedDaysCount = 0;
   const todayStr = formatDateString(new Date());
 
@@ -1310,23 +1573,7 @@ async function showWeeklyView() {
     const dayStr = formatDateString(dayDate);
     const dayName = ARABIC_DAYS_OF_WEEK[i];
 
-    const occasions = await db.eatingOccasions.where("date").equals(dayStr).toArray();
-
-    let dayCal = 0;
-    let dayHasEstimate = false;
-    let hasMeals = occasions.length > 0;
-
-    for (const occ of occasions) {
-      const items = await db.occasionItems.where("occasionId").equals(occ.id).toArray();
-      for (const it of items) {
-        if (it.calories !== null && it.calories !== undefined) {
-          dayCal += it.calories;
-        }
-        if (it.reliability === "estimate") {
-          dayHasEstimate = true;
-        }
-      }
-    }
+    const summary = await getDaySummary(dayStr);
 
     const row = document.createElement("div");
     row.className = "weekly-day-row" + (dayStr === todayStr ? " is-today" : "");
@@ -1335,12 +1582,15 @@ async function showWeeklyView() {
     nameCol.textContent = dayName + " (" + dayStr + ")";
 
     const calCol = document.createElement("span");
-    if (hasMeals) {
-      const roundedDayCal = Math.round(dayCal / 5) * 5;
-      const relStr = dayHasEstimate ? "تقديري" : "مؤكد";
-      calCol.className = "badge " + (dayHasEstimate ? "badge-estimate" : "badge-confirmed");
-      calCol.textContent = "حوالي " + roundedDayCal + " سعر (" + relStr + ")";
-      weekTotalCalories += roundedDayCal;
+    if (summary.itemCount > 0) {
+      calCol.className = "badge " + reliabilityBadgeClass(summary.weakestRel);
+      let text = "حوالي " + summary.roundedCal + " سعر (" + reliabilityText(summary.weakestRel) + ")";
+      if (summary.missingCount > 0) {
+        text += " | " + formatMissingCountText(summary.missingCount);
+        weekMissingCount += summary.missingCount;
+      }
+      calCol.textContent = text;
+      weekTotalCalories += summary.roundedCal;
       loggedDaysCount++;
     } else {
       calCol.style.color = "#9ca3af";
@@ -1355,7 +1605,7 @@ async function showWeeklyView() {
 
   // تحديث إجمالي ومتوسط الأسبوع
   const roundedWeekTotal = Math.round(weekTotalCalories / 5) * 5;
-  weeklyTotalCalEl.textContent = roundedWeekTotal + " سعر";
+  weeklyTotalCalEl.textContent = roundedWeekTotal + " سعر" + (weekMissingCount > 0 ? " (" + formatMissingCountText(weekMissingCount) + ")" : "");
 
   const dailyAvg = (loggedDaysCount > 0)
     ? Math.round((weekTotalCalories / loggedDaysCount) / 5) * 5
@@ -1501,45 +1751,51 @@ fastLogClose.addEventListener("click", closeFastLogSheet);
 fastLogBackdrop.addEventListener("click", closeFastLogSheet);
 fastCancelEditBtn.addEventListener("click", closeFastLogSheet);
 
-// إضافة صنف مخصص سريع مش مسجل في الأطباق
+// إضافة صنف "أكلت حاجة تانية" كصنف مؤقت من الشيت السريع
+const fastOtherFoodDetails = document.getElementById("fast-other-food-details");
+let fastTempSize = "طبق وسط";
+document.querySelectorAll("#fast-temp-size-group .size-btn").forEach(function (btn) {
+  btn.addEventListener("click", function () {
+    document.querySelectorAll("#fast-temp-size-group .size-btn").forEach(function (b) {
+      b.classList.remove("active");
+    });
+    btn.classList.add("active");
+    fastTempSize = btn.getAttribute("data-fast-size") || "طبق وسط";
+  });
+});
+
 if (fastCustomAddBtn) {
-  fastCustomAddBtn.addEventListener("click", function () {
+  fastCustomAddBtn.addEventListener("click", async function () {
     const name = fastCustomLabel.value.trim();
     if (!name) {
       alert("من فضلك اكتب اسم الصنف");
       return;
     }
     const cals = fastCustomCalories.value !== "" ? Number(fastCustomCalories.value) : null;
+    const tempDish = await createOrGetTempDish(name, fastTempSize, cals);
+
     fastBasketItems.push({
-      dishId: null,
-      label: name,
-      unit: "صنف مخصص",
+      dishId: tempDish.id,
+      label: tempDish.name,
+      unit: tempDish.unit,
       multiplier: 1,
-      calories: cals,
-      manualCalories: cals,
+      calories: tempDish.calories,
+      manualCalories: hasCaloriesValue(cals) ? Number(cals) : undefined,
       grams: null,
       sugar: null,
       sodium: null,
-      reliability: "estimate"
+      reliability: "low"
     });
+
     fastCustomLabel.value = "";
     fastCustomCalories.value = "";
-    renderFastBasket();
-  });
-}
+    if (fastOtherFoodDetails) fastOtherFoodDetails.open = false;
 
-// ------------------------------------------
-// المرحلة B: توحيد الحروف العربية للبحث (ا/أ/إ/آ، ة/ه، ى/ي، وتجاهل التشكيل)
-// ------------------------------------------
-function normalizeArabic(text) {
-  return String(text || "")
-    .toLowerCase()
-    .replace(/[ً-ٰٟـ]/g, "")
-    .replace(/[أإآٱ]/g, "ا")
-    .replace(/ى/g, "ي")
-    .replace(/ة/g, "ه")
-    .replace(/\s+/g, " ")
-    .trim();
+    await renderFastDishChips();
+    renderFastBasket();
+    await showDishes();
+    await updateNeedsNumbersBadge();
+  });
 }
 
 async function getDishesById() {
@@ -1798,7 +2054,7 @@ fastDishSearch.addEventListener("input", function () {
 // إضافة طبق للسلة
 function addDishToFastBasket(dish) {
   const existing = fastBasketItems.find(function (it) {
-    return it.dishId === dish.id;
+    return it.dishId === dish.id && it.manualCalories === undefined;
   });
 
   if (existing) {
@@ -1809,12 +2065,12 @@ function addDishToFastBasket(dish) {
       label: dish.name,
       unit: dish.unit || "طبق وسط",
       multiplier: 1,
-      calories: (dish.calories !== null && dish.calories !== undefined) ? dish.calories : null,
+      calories: hasCaloriesValue(dish.calories) ? Number(dish.calories) : null,
       manualCalories: undefined,
       grams: null,
       sugar: dish.sugar,
       sodium: dish.sodium,
-      reliability: dish.reliability || "estimate"
+      reliability: normalizeReliability(dish.reliability)
     });
   }
 
@@ -1836,7 +2092,6 @@ function renderFastBasket() {
 
   let totalCal = 0;
   let missingCount = 0;
-  let hasEstimate = false;
 
   fastBasketItems.forEach(function (item, index) {
     const row = document.createElement("div");
@@ -1849,11 +2104,11 @@ function renderFastBasket() {
     const titleDiv = document.createElement("div");
 
     let itemCal = null;
-    if (item.manualCalories !== undefined && item.manualCalories !== null && item.manualCalories !== "") {
+    if (hasCaloriesValue(item.manualCalories)) {
       itemCal = Number(item.manualCalories);
       totalCal += itemCal;
-    } else if (item.calories !== null && item.calories !== undefined) {
-      itemCal = Math.round(item.calories * item.multiplier);
+    } else if (hasCaloriesValue(item.calories)) {
+      itemCal = Math.round(Number(item.calories) * item.multiplier);
       totalCal += itemCal;
     } else {
       missingCount++;
@@ -1866,11 +2121,8 @@ function renderFastBasket() {
       calSpan = " <span class='badge-missing'>ناقص رقم</span>";
     }
 
-    if (item.reliability === "estimate") {
-      hasEstimate = true;
-    }
-
-    titleDiv.innerHTML = "<strong>" + item.label + "</strong> <small style='color:#64748b;'>[" + (item.unit || "طبقي") + "]</small>" + calSpan;
+    const relBadge = ' <span class="badge ' + reliabilityBadgeClass(item.reliability) + '">' + reliabilityText(item.reliability) + "</span>";
+    titleDiv.innerHTML = "<strong>" + item.label + "</strong> <small style='color:#64748b;'>[" + (item.unit || "طبقي") + "]</small>" + calSpan + relBadge;
 
     const delBtn = document.createElement("button");
     delBtn.type = "button";
@@ -1946,7 +2198,7 @@ function renderFastBasket() {
     calsLabel.textContent = "سعرات بإيدك: ";
     const calsInput = document.createElement("input");
     calsInput.type = "number";
-    calsInput.placeholder = (item.calories !== null && item.calories !== undefined) ? Math.round(item.calories * item.multiplier) : "فاضي";
+    calsInput.placeholder = hasCaloriesValue(item.calories) ? Math.round(Number(item.calories) * item.multiplier) : "فاضي";
     calsInput.className = "basket-sub-input";
     calsInput.value = (item.manualCalories !== undefined) ? item.manualCalories : "";
     calsInput.title = "اكتب السعرات بنفسك لو أنت حاسبها";
@@ -1967,11 +2219,12 @@ function renderFastBasket() {
 
   // حساب الإجمالي
   const roundedCal = Math.round(totalCal / 5) * 5;
-  const relStr = hasEstimate ? "تقديري" : "مؤكد";
+  const overallRel = weakestReliability(fastBasketItems);
 
-  let totalText = "<strong>الإجمالي:</strong> حوالي " + roundedCal + " سعر (" + relStr + ")";
+  let totalText = "<strong>الإجمالي:</strong> حوالي " + roundedCal + " سعر ";
+  totalText += '<span class="badge ' + reliabilityBadgeClass(overallRel) + '">موثوقية ' + reliabilityText(overallRel) + "</span>";
   if (missingCount > 0) {
-    totalText += " | <span style='color:#b91c1c;font-weight:bold;'>ناقص رقم لـ " + missingCount + " أصناف</span>";
+    totalText += ' | <span class="badge-missing">' + formatMissingCountText(missingCount) + "</span>";
   }
 
   fastBasketTotal.innerHTML = totalText;
@@ -1986,6 +2239,7 @@ fastSaveBtn.addEventListener("click", async function () {
 
   const date = fastLogDate.value || formatDateString(new Date());
   const time = fastLogTime.value || "";
+  const usedDishIds = fastBasketItems.map(function (it) { return it.dishId; });
 
   if (fastEditingOccasionId) {
     await db.eatingOccasions.update(fastEditingOccasionId, { date: date, time: time });
@@ -1993,10 +2247,10 @@ fastSaveBtn.addEventListener("click", async function () {
 
     for (const it of fastBasketItems) {
       let finalCal = null;
-      if (it.manualCalories !== undefined && it.manualCalories !== null && it.manualCalories !== "") {
+      if (hasCaloriesValue(it.manualCalories)) {
         finalCal = Number(it.manualCalories);
-      } else if (it.calories !== null && it.calories !== undefined) {
-        finalCal = Math.round(it.calories * it.multiplier);
+      } else if (hasCaloriesValue(it.calories)) {
+        finalCal = Math.round(Number(it.calories) * it.multiplier);
       }
 
       await db.occasionItems.add({
@@ -2009,15 +2263,16 @@ fastSaveBtn.addEventListener("click", async function () {
         calories: finalCal,
         sugar: it.sugar ? Number((it.sugar * it.multiplier).toFixed(1)) : null,
         sodium: it.sodium ? Math.round(it.sodium * it.multiplier) : null,
-        reliability: it.reliability
+        reliability: normalizeReliability(it.reliability)
       });
     }
 
     const savedId = fastEditingOccasionId;
+    const promoted = await promoteEligibleTemporaryDishes(usedDishIds);
     closeFastLogSheet();
-    await showLoggedMeals();
-    await updateHomeCaloriesSummary();
-    showFastToast("تم تعديل الوجبة", true, savedId);
+    await refreshAllFoodViews();
+    const extraMsg = promoted.length > 0 ? (" — تم تثبيت: " + promoted.join("، ")) : "";
+    showFastToast("تم تعديل الوجبة" + extraMsg, true, savedId);
   } else {
     const occId = await db.eatingOccasions.add({
       date: date,
@@ -2028,10 +2283,10 @@ fastSaveBtn.addEventListener("click", async function () {
 
     for (const it of fastBasketItems) {
       let finalCal = null;
-      if (it.manualCalories !== undefined && it.manualCalories !== null && it.manualCalories !== "") {
+      if (hasCaloriesValue(it.manualCalories)) {
         finalCal = Number(it.manualCalories);
-      } else if (it.calories !== null && it.calories !== undefined) {
-        finalCal = Math.round(it.calories * it.multiplier);
+      } else if (hasCaloriesValue(it.calories)) {
+        finalCal = Math.round(Number(it.calories) * it.multiplier);
       }
 
       await db.occasionItems.add({
@@ -2044,14 +2299,15 @@ fastSaveBtn.addEventListener("click", async function () {
         calories: finalCal,
         sugar: it.sugar ? Number((it.sugar * it.multiplier).toFixed(1)) : null,
         sodium: it.sodium ? Math.round(it.sodium * it.multiplier) : null,
-        reliability: it.reliability
+        reliability: normalizeReliability(it.reliability)
       });
     }
 
+    const promoted = await promoteEligibleTemporaryDishes(usedDishIds);
     closeFastLogSheet();
-    await showLoggedMeals();
-    await updateHomeCaloriesSummary();
-    showFastToast("تم الحفظ", true, occId);
+    await refreshAllFoodViews();
+    const extraMsg = promoted.length > 0 ? (" — أصبح دائم: " + promoted.join("، ")) : "";
+    showFastToast("تم الحفظ" + extraMsg, true, occId);
   }
 });
 
@@ -2062,8 +2318,7 @@ fastDeleteOccasionBtn.addEventListener("click", async function () {
     await db.eatingOccasions.delete(fastEditingOccasionId);
     await db.occasionItems.where("occasionId").equals(fastEditingOccasionId).delete();
     closeFastLogSheet();
-    await showLoggedMeals();
-    await updateHomeCaloriesSummary();
+    await refreshAllFoodViews();
     showFastToast("تم مسح الوجبة", false, null);
   }
 });
@@ -2094,11 +2349,238 @@ toastUndoBtn.addEventListener("click", async function () {
   if (lastSavedOccasionId) {
     await db.eatingOccasions.delete(lastSavedOccasionId);
     await db.occasionItems.where("occasionId").equals(lastSavedOccasionId).delete();
-    await showLoggedMeals();
-    await updateHomeCaloriesSummary();
+    await refreshAllFoodViews();
     showFastToast("تم التراجع وحذف الوجبة", false, null);
   }
 });
+
+// ==========================================
+// 8ب. شاشة "محتاجة أرقام" (المرحلة C)
+// ==========================================
+const needsNumbersListEl = document.getElementById("needs-numbers-list");
+const copyNeedsNumbersBtn = document.getElementById("copy-needs-numbers-btn");
+
+async function getNeedsNumbersDishes() {
+  const all = await db.dishes.toArray();
+  return all.filter(function (d) {
+    return !hasCaloriesValue(d.calories) || d.isTemporary === true;
+  }).sort(function (a, b) {
+    return (a.name || "").localeCompare(b.name || "", "ar");
+  });
+}
+
+async function updateNeedsNumbersBadge() {
+  if (!needsNumbersBadge) return;
+  const list = await getNeedsNumbersDishes();
+  if (list.length > 0) {
+    needsNumbersBadge.textContent = String(list.length);
+    needsNumbersBadge.style.display = "inline-block";
+  } else {
+    needsNumbersBadge.style.display = "none";
+  }
+}
+
+async function renderNeedsNumbersView() {
+  if (!needsNumbersListEl) return;
+  const list = await getNeedsNumbersDishes();
+  needsNumbersListEl.innerHTML = "";
+
+  if (list.length === 0) {
+    const empty = document.createElement("li");
+    empty.className = "empty-msg";
+    empty.textContent = "ممتاز! كل أطباقك ليها سعرات ومفيش أصناف مؤقتة.";
+    needsNumbersListEl.appendChild(empty);
+    return;
+  }
+
+  for (const d of list) {
+    const li = document.createElement("li");
+
+    const info = document.createElement("div");
+    info.className = "dish-info";
+
+    const title = document.createElement("strong");
+    title.textContent = d.name + " ";
+    if (d.isTemporary) {
+      const tBadge = document.createElement("span");
+      tBadge.className = "badge-temp";
+      tBadge.textContent = "مؤقت";
+      title.appendChild(tBadge);
+    }
+    if (!hasCaloriesValue(d.calories)) {
+      const mBadge = document.createElement("span");
+      mBadge.className = "badge-missing";
+      mBadge.style.marginRight = "4px";
+      mBadge.textContent = "ناقص رقم";
+      title.appendChild(mBadge);
+    }
+    info.appendChild(title);
+
+    const sub = document.createElement("div");
+    sub.className = "dish-sub";
+    sub.textContent = "الوحدة: " + (d.unit || "طبق وسط") + (hasCaloriesValue(d.calories) ? (" | " + d.calories + " سعر") : "");
+    info.appendChild(sub);
+
+    const actions = document.createElement("div");
+    actions.className = "dish-actions";
+
+    const enterBtn = document.createElement("button");
+    enterBtn.type = "button";
+    enterBtn.className = "edit-btn";
+    enterBtn.textContent = "إدخال أرقام";
+    enterBtn.addEventListener("click", function () {
+      switchFoodSubView("dishes");
+      openDishForEdit(d, true);
+    });
+    actions.appendChild(enterBtn);
+
+    if (d.isTemporary) {
+      const permBtn = document.createElement("button");
+      permBtn.type = "button";
+      permBtn.className = "pill-btn";
+      permBtn.textContent = "اجعله صنف دائم";
+      permBtn.addEventListener("click", async function () {
+        await db.dishes.update(d.id, { isTemporary: false });
+        await refreshAllFoodViews();
+        showFastToast('تم تحويل "' + d.name + '" لصنف دائم', false, null);
+      });
+      actions.appendChild(permBtn);
+    }
+
+    li.appendChild(info);
+    li.appendChild(actions);
+    needsNumbersListEl.appendChild(li);
+  }
+}
+
+if (copyNeedsNumbersBtn) {
+  copyNeedsNumbersBtn.addEventListener("click", async function () {
+    const list = await getNeedsNumbersDishes();
+    if (list.length === 0) {
+      alert("مفيش أكلات محتاجة أرقام حالياً");
+      return;
+    }
+
+    const lines = list.map(function (d) {
+      return d.name + " — " + (d.unit || "طبق وسط");
+    }).join("\n");
+
+    let copied = false;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      try {
+        await navigator.clipboard.writeText(lines);
+        copied = true;
+      } catch (e) {}
+    }
+
+    if (!copied) {
+      const ta = document.createElement("textarea");
+      ta.value = lines;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        copied = document.execCommand("copy");
+      } catch (e) {}
+      document.body.removeChild(ta);
+    }
+
+    if (copied) {
+      showFastToast("تم نسخ القائمة (" + list.length + " صنف)", false, null);
+    } else {
+      prompt("انسخ القائمة يدوياً:", lines);
+    }
+  });
+}
+
+// ==========================================
+// 8ج. تذكير تسجيل الأكل داخل التطبيق (المرحلة D)
+// ==========================================
+const DEFAULT_REMINDER_TIMES = ["10:00", "15:00", "21:00"];
+const reminderTime1Input = document.getElementById("reminder-time-1");
+const reminderTime2Input = document.getElementById("reminder-time-2");
+const reminderTime3Input = document.getElementById("reminder-time-3");
+const saveRemindersBtn = document.getElementById("save-reminders-btn");
+const resetRemindersBtn = document.getElementById("reset-reminders-btn");
+const foodReminderDot = document.getElementById("food-reminder-dot");
+
+function loadReminderTimes() {
+  try {
+    const raw = localStorage.getItem("foodReminderTimes");
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length === 3) {
+        return parsed.map(function (t, idx) {
+          return (typeof t === "string" && /^\d{2}:\d{2}$/.test(t)) ? t : DEFAULT_REMINDER_TIMES[idx];
+        });
+      }
+    }
+  } catch (e) {}
+  return DEFAULT_REMINDER_TIMES.slice();
+}
+
+function saveReminderTimes(times) {
+  try {
+    localStorage.setItem("foodReminderTimes", JSON.stringify(times));
+  } catch (e) {}
+}
+
+function initRemindersUI() {
+  const times = loadReminderTimes();
+  if (reminderTime1Input) reminderTime1Input.value = times[0];
+  if (reminderTime2Input) reminderTime2Input.value = times[1];
+  if (reminderTime3Input) reminderTime3Input.value = times[2];
+}
+
+if (saveRemindersBtn) {
+  saveRemindersBtn.addEventListener("click", async function () {
+    const t1 = (reminderTime1Input && reminderTime1Input.value) || DEFAULT_REMINDER_TIMES[0];
+    const t2 = (reminderTime2Input && reminderTime2Input.value) || DEFAULT_REMINDER_TIMES[1];
+    const t3 = (reminderTime3Input && reminderTime3Input.value) || DEFAULT_REMINDER_TIMES[2];
+    saveReminderTimes([t1, t2, t3]);
+    await updateFoodReminderDot();
+    showFastToast("تم حفظ مواعيد التذكير", false, null);
+  });
+}
+
+if (resetRemindersBtn) {
+  resetRemindersBtn.addEventListener("click", async function () {
+    saveReminderTimes(DEFAULT_REMINDER_TIMES.slice());
+    initRemindersUI();
+    await updateFoodReminderDot();
+    showFastToast("تم استرجاع المواعيد الافتراضية", false, null);
+  });
+}
+
+async function updateFoodReminderDot() {
+  if (!foodReminderDot) return;
+  const times = loadReminderTimes().slice().sort();
+  const nowHHMM = getCurrentTimeString();
+
+  // نجد آخر ميعاد تذكير عدى النهاردة
+  let passedIndex = -1;
+  for (let i = 0; i < times.length; i++) {
+    if (times[i] <= nowHHMM) {
+      passedIndex = i;
+    }
+  }
+
+  if (passedIndex === -1) {
+    foodReminderDot.style.display = "none";
+    return;
+  }
+
+  const windowStart = (passedIndex === 0) ? "00:00" : times[passedIndex - 1];
+  const todayStr = formatDateString(new Date());
+  const todayOccasions = await db.eatingOccasions.where("date").equals(todayStr).toArray();
+
+  const loggedSinceWindow = todayOccasions.some(function (occ) {
+    return !occ.time || occ.time >= windowStart;
+  });
+
+  foodReminderDot.style.display = loggedSinceWindow ? "none" : "inline-block";
+}
 
 // ==========================================
 // 9. بيانات الأكلات والأقسام الأولية (STARTER_FOOD_DATA)
@@ -2117,79 +2599,79 @@ const STARTER_CATEGORIES = [
 
 const STARTER_DISHES = [
   // نشويات وخبز
-  { name: "عيش بلدي", category: "نشويات وخبز", unit: "رغيف", calories: 300, sugar: 1 },
-  { name: "عيش شامي", category: "نشويات وخبز", unit: "رغيف", calories: 190, sugar: 1 },
-  { name: "أرز أبيض", category: "نشويات وخبز", unit: "طبق وسط", calories: 300, sugar: 0 },
-  { name: "مكرونة بالصلصة", category: "نشويات وخبز", unit: "طبق وسط", calories: 380, sugar: 6 },
-  { name: "مكرونة بشاميل", category: "نشويات وخبز", unit: "طبق وسط", calories: 650, sugar: 6 },
+  { name: "عيش بلدي", category: "نشويات وخبز", unit: "رغيف", calories: 300, sugar: 1, reliability: "medium" },
+  { name: "عيش شامي", category: "نشويات وخبز", unit: "رغيف", calories: 190, sugar: 1, reliability: "medium" },
+  { name: "أرز أبيض", category: "نشويات وخبز", unit: "طبق وسط", calories: 300, sugar: 0, reliability: "medium" },
+  { name: "مكرونة بالصلصة", category: "نشويات وخبز", unit: "طبق وسط", calories: 380, sugar: 6, reliability: "medium" },
+  { name: "مكرونة بشاميل", category: "نشويات وخبز", unit: "طبق وسط", calories: 650, sugar: 6, reliability: "low" },
 
   // بقوليات وفطار
-  { name: "فول مدمس بزيت وليمون", category: "بقوليات وفطار", unit: "طبق وسط", calories: 320, sugar: 2 },
-  { name: "طعمية", category: "بقوليات وفطار", unit: "قطعة", calories: 70, sugar: 0.5 },
-  { name: "بيض مسلوق", category: "بقوليات وفطار", unit: "واحدة", calories: 75, sugar: 0.5 },
-  { name: "بيض مقلي", category: "بقوليات وفطار", unit: "واحدة", calories: 100, sugar: 0.5 },
-  { name: "جبنة قريش", category: "بقوليات وفطار", unit: "طبق صغير", calories: 90, sugar: 3 },
-  { name: "جبنة بيضاء", category: "بقوليات وفطار", unit: "قطعة", calories: 100, sugar: 1 },
-  { name: "زبادي", category: "بقوليات وفطار", unit: "واحدة", calories: 90, sugar: 7 },
-  { name: "لبن كامل الدسم", category: "بقوليات وفطار", unit: "كوباية", calories: 150, sugar: 12 },
-  { name: "عسل أسود", category: "بقوليات وفطار", unit: "معلقة", calories: 55, sugar: 14 },
-  { name: "مربى", category: "بقوليات وفطار", unit: "معلقة", calories: 50, sugar: 12 },
-  { name: "طحينة", category: "بقوليات وفطار", unit: "معلقة", calories: 90, sugar: 0 },
-  { name: "حلاوة طحينية", category: "بقوليات وفطار", unit: "قطعة", calories: 160, sugar: 12 },
+  { name: "فول مدمس بزيت وليمون", category: "بقوليات وفطار", unit: "طبق وسط", calories: 320, sugar: 2, reliability: "medium" },
+  { name: "طعمية", category: "بقوليات وفطار", unit: "قطعة", calories: 70, sugar: 0.5, reliability: "medium" },
+  { name: "بيض مسلوق", category: "بقوليات وفطار", unit: "واحدة", calories: 75, sugar: 0.5, reliability: "high" },
+  { name: "بيض مقلي", category: "بقوليات وفطار", unit: "واحدة", calories: 100, sugar: 0.5, reliability: "medium" },
+  { name: "جبنة قريش", category: "بقوليات وفطار", unit: "طبق صغير", calories: 90, sugar: 3, reliability: "medium" },
+  { name: "جبنة بيضاء", category: "بقوليات وفطار", unit: "قطعة", calories: 100, sugar: 1, reliability: "medium" },
+  { name: "زبادي", category: "بقوليات وفطار", unit: "واحدة", calories: 90, sugar: 7, reliability: "medium" },
+  { name: "لبن كامل الدسم", category: "بقوليات وفطار", unit: "كوباية", calories: 150, sugar: 12, reliability: "medium" },
+  { name: "عسل أسود", category: "بقوليات وفطار", unit: "معلقة", calories: 55, sugar: 14, reliability: "medium" },
+  { name: "مربى", category: "بقوليات وفطار", unit: "معلقة", calories: 50, sugar: 12, reliability: "medium" },
+  { name: "طحينة", category: "بقوليات وفطار", unit: "معلقة", calories: 90, sugar: 0, reliability: "medium" },
+  { name: "حلاوة طحينية", category: "بقوليات وفطار", unit: "قطعة", calories: 160, sugar: 12, reliability: "medium" },
 
   // أطباق طبيخ
-  { name: "ملوخية", category: "أطباق طبيخ", unit: "طبق وسط", calories: 150, sugar: 1 },
-  { name: "بامية باللحمة", category: "أطباق طبيخ", unit: "طبق وسط", calories: 280, sugar: 5 },
-  { name: "صينية بطاطس", category: "أطباق طبيخ", unit: "طبق وسط", calories: 350, sugar: 2 },
-  { name: "كفتة مشوية", category: "أطباق طبيخ", unit: "قطعة", calories: 150, sugar: 0.5 },
-  { name: "لحمة مطبوخة", category: "أطباق طبيخ", unit: "طبق صغير", calories: 250, sugar: 0 },
-  { name: "صدر دجاج مشوي", category: "أطباق طبيخ", unit: "طبق وسط", calories: 250, sugar: 0 },
-  { name: "فخذة دجاج بالجلد", category: "أطباق طبيخ", unit: "قطعة", calories: 230, sugar: 0 },
-  { name: "سمك مشوي", category: "أطباق طبيخ", unit: "قطعة", calories: 200, sugar: 0 },
-  { name: "كشري", category: "أطباق طبيخ", unit: "طبق وسط", calories: 800, sugar: 7 },
+  { name: "ملوخية", category: "أطباق طبيخ", unit: "طبق وسط", calories: 150, sugar: 1, reliability: "low" },
+  { name: "بامية باللحمة", category: "أطباق طبيخ", unit: "طبق وسط", calories: 280, sugar: 5, reliability: "low" },
+  { name: "صينية بطاطس", category: "أطباق طبيخ", unit: "طبق وسط", calories: 350, sugar: 2, reliability: "low" },
+  { name: "كفتة مشوية", category: "أطباق طبيخ", unit: "قطعة", calories: 150, sugar: 0.5, reliability: "low" },
+  { name: "لحمة مطبوخة", category: "أطباق طبيخ", unit: "طبق صغير", calories: 250, sugar: 0, reliability: "low" },
+  { name: "صدر دجاج مشوي", category: "أطباق طبيخ", unit: "طبق وسط", calories: 250, sugar: 0, reliability: "medium" },
+  { name: "فخذة دجاج بالجلد", category: "أطباق طبيخ", unit: "قطعة", calories: 230, sugar: 0, reliability: "low" },
+  { name: "سمك مشوي", category: "أطباق طبيخ", unit: "قطعة", calories: 200, sugar: 0, reliability: "low" },
+  { name: "كشري", category: "أطباق طبيخ", unit: "طبق وسط", calories: 800, sugar: 7, reliability: "low" },
 
   // محشي
-  { name: "محشي ورق عنب", category: "محشي", unit: "قطعة", calories: 50, sugar: 0.5 },
-  { name: "محشي كرنب", category: "محشي", unit: "قطعة", calories: 60, sugar: 1 },
-  { name: "محشي كوسة أو باذنجان أو فلفل", category: "محشي", unit: "قطعة", calories: 80, sugar: 2 },
+  { name: "محشي ورق عنب", category: "محشي", unit: "قطعة", calories: 50, sugar: 0.5, reliability: "low" },
+  { name: "محشي كرنب", category: "محشي", unit: "قطعة", calories: 60, sugar: 1, reliability: "low" },
+  { name: "محشي كوسة أو باذنجان أو فلفل", category: "محشي", unit: "قطعة", calories: 80, sugar: 2, reliability: "low" },
 
   // ساندوتشات ووجبات سريعة
-  { name: "ساندوتش فول", category: "ساندوتشات ووجبات سريعة", unit: "واحدة", calories: 420, sugar: 3 },
-  { name: "ساندوتش طعمية", category: "ساندوتشات ووجبات سريعة", unit: "واحدة", calories: 480, sugar: 3 },
-  { name: "ساندوتش بطاطس مقلية", category: "ساندوتشات ووجبات سريعة", unit: "واحدة", calories: 560, sugar: 3 },
-  { name: "ساندوتش شاورما فراخ", category: "ساندوتشات ووجبات سريعة", unit: "واحدة", calories: 450, sugar: 3 },
-  { name: "بطاطس مقلية", category: "ساندوتشات ووجبات سريعة", unit: "طبق وسط", calories: 450, sugar: 1 },
+  { name: "ساندوتش فول", category: "ساندوتشات ووجبات سريعة", unit: "واحدة", calories: 420, sugar: 3, reliability: "low" },
+  { name: "ساندوتش طعمية", category: "ساندوتشات ووجبات سريعة", unit: "واحدة", calories: 480, sugar: 3, reliability: "low" },
+  { name: "ساندوتش بطاطس مقلية", category: "ساندوتشات ووجبات سريعة", unit: "واحدة", calories: 560, sugar: 3, reliability: "low" },
+  { name: "ساندوتش شاورما فراخ", category: "ساندوتشات ووجبات سريعة", unit: "واحدة", calories: 450, sugar: 3, reliability: "low" },
+  { name: "بطاطس مقلية", category: "ساندوتشات ووجبات سريعة", unit: "طبق وسط", calories: 450, sugar: 1, reliability: "low" },
 
   // سلطات وخضار
-  { name: "سلطة خضراء بزيت", category: "سلطات وخضار", unit: "طبق صغير", calories: 60, sugar: 3 },
-  { name: "سلطة زبادي", category: "سلطات وخضار", unit: "طبق صغير", calories: 70, sugar: 5 },
+  { name: "سلطة خضراء بزيت", category: "سلطات وخضار", unit: "طبق صغير", calories: 60, sugar: 3, reliability: "medium" },
+  { name: "سلطة زبادي", category: "سلطات وخضار", unit: "طبق صغير", calories: 70, sugar: 5, reliability: "medium" },
 
   // سناكس وحلويات
-  { name: "بسكويت بالتمر", category: "سناكس وحلويات", unit: "قطعة", calories: 60, sugar: 4 },
-  { name: "كيك من البيت", category: "سناكس وحلويات", unit: "قطعة", calories: 230, sugar: 18 },
-  { name: "قرص من البيت", category: "سناكس وحلويات", unit: "قطعة", calories: null, sugar: null },
-  { name: "شيبسي بالجبنة", category: "سناكس وحلويات", unit: "واحدة", calories: 150, sugar: 1 },
-  { name: "تمر", category: "سناكس وحلويات", unit: "قطعة", calories: 23, sugar: 5 },
+  { name: "بسكويت بالتمر", category: "سناكس وحلويات", unit: "قطعة", calories: 60, sugar: 4, reliability: "low" },
+  { name: "كيك من البيت", category: "سناكس وحلويات", unit: "قطعة", calories: 230, sugar: 18, reliability: "low" },
+  { name: "قرص من البيت", category: "سناكس وحلويات", unit: "قطعة", calories: null, sugar: null, reliability: "low" },
+  { name: "شيبسي بالجبنة", category: "سناكس وحلويات", unit: "واحدة", calories: 150, sugar: 1, reliability: "low" },
+  { name: "تمر", category: "سناكس وحلويات", unit: "قطعة", calories: 23, sugar: 5, reliability: "medium" },
 
   // مشروبات
-  { name: "شاي بسكر", category: "مشروبات", unit: "كوباية", calories: 35, sugar: 9 },
-  { name: "شاي بدون سكر", category: "مشروبات", unit: "كوباية", calories: 2, sugar: 0 },
-  { name: "شويبس أناناس", category: "مشروبات", unit: "واحدة", calories: null, sugar: null },
-  { name: "ماكسي ليمون نعناع", category: "مشروبات", unit: "واحدة", calories: null, sugar: null },
-  { name: "سبرايت", category: "مشروبات", unit: "كوباية", calories: null, sugar: null },
+  { name: "شاي بسكر", category: "مشروبات", unit: "كوباية", calories: 35, sugar: 9, reliability: "low" },
+  { name: "شاي بدون سكر", category: "مشروبات", unit: "كوباية", calories: 2, sugar: 0, reliability: "high" },
+  { name: "شويبس أناناس", category: "مشروبات", unit: "واحدة", calories: null, sugar: null, reliability: "low" },
+  { name: "ماكسي ليمون نعناع", category: "مشروبات", unit: "واحدة", calories: null, sugar: null, reliability: "low" },
+  { name: "سبرايت", category: "مشروبات", unit: "كوباية", calories: null, sugar: null, reliability: "low" },
 
   // فاكهة
-  { name: "موز", category: "فاكهة", unit: "واحدة", calories: 105, sugar: 14 },
-  { name: "تفاح", category: "فاكهة", unit: "واحدة", calories: 95, sugar: 19 },
-  { name: "برتقال", category: "فاكهة", unit: "واحدة", calories: 70, sugar: 12 },
-  { name: "مانجو", category: "فاكهة", unit: "واحدة", calories: null, sugar: null },
-  { name: "بطيخ", category: "فاكهة", unit: "قطعة", calories: null, sugar: null },
-  { name: "جوافة", category: "فاكهة", unit: "واحدة", calories: null, sugar: null },
-  { name: "رمان", category: "فاكهة", unit: "واحدة", calories: null, sugar: null },
-  { name: "فراولة", category: "فاكهة", unit: "طبق صغير", calories: null, sugar: null },
-  { name: "عنب", category: "فاكهة", unit: "طبق صغير", calories: null, sugar: null },
-  { name: "تين", category: "فاكهة", unit: "واحدة", calories: null, sugar: null },
-  { name: "يوسفي", category: "فاكهة", unit: "واحدة", calories: null, sugar: null }
+  { name: "موز", category: "فاكهة", unit: "واحدة", calories: 105, sugar: 14, reliability: "medium" },
+  { name: "تفاح", category: "فاكهة", unit: "واحدة", calories: 95, sugar: 19, reliability: "medium" },
+  { name: "برتقال", category: "فاكهة", unit: "واحدة", calories: 70, sugar: 12, reliability: "medium" },
+  { name: "مانجو", category: "فاكهة", unit: "واحدة", calories: null, sugar: null, reliability: "low" },
+  { name: "بطيخ", category: "فاكهة", unit: "قطعة", calories: null, sugar: null, reliability: "low" },
+  { name: "جوافة", category: "فاكهة", unit: "واحدة", calories: null, sugar: null, reliability: "low" },
+  { name: "رمان", category: "فاكهة", unit: "واحدة", calories: null, sugar: null, reliability: "low" },
+  { name: "فراولة", category: "فاكهة", unit: "طبق صغير", calories: null, sugar: null, reliability: "low" },
+  { name: "عنب", category: "فاكهة", unit: "طبق صغير", calories: null, sugar: null, reliability: "low" },
+  { name: "تين", category: "فاكهة", unit: "واحدة", calories: null, sugar: null, reliability: "low" },
+  { name: "يوسفي", category: "فاكهة", unit: "واحدة", calories: null, sugar: null, reliability: "low" }
 ];
 
 async function seedStarterFoodData() {
@@ -2212,13 +2694,26 @@ async function seedStarterFoodData() {
     return d.name.trim().toLowerCase();
   }));
 
-  // تحديث القيم المعدلة (كشري وبشاميل) حسب STARTER_FOOD_DATA (1)
+  const starterByName = {};
+  for (const item of STARTER_DISHES) {
+    starterByName[item.name.trim()] = item;
+  }
+
+  // تحديث القيم المعدلة (كشري وبشاميل) ومستوى الموثوقية لو كانت لسه بالقيمة الافتراضية القديمة
   for (const d of existingDishes) {
-    if (d.name.trim() === "مكرونة بشاميل" && d.calories === 520) {
-      await db.dishes.update(d.id, { calories: 650 });
+    const trimmed = d.name.trim();
+    const patch = {};
+    if (trimmed === "مكرونة بشاميل" && d.calories === 520) {
+      patch.calories = 650;
     }
-    if (d.name.trim() === "كشري" && d.calories === 650) {
-      await db.dishes.update(d.id, { calories: 800 });
+    if (trimmed === "كشري" && d.calories === 650) {
+      patch.calories = 800;
+    }
+    if (d.reliability === "estimate" && starterByName[trimmed] && starterByName[trimmed].reliability) {
+      patch.reliability = starterByName[trimmed].reliability;
+    }
+    if (Object.keys(patch).length > 0) {
+      await db.dishes.update(d.id, patch);
     }
   }
 
@@ -2240,7 +2735,7 @@ async function seedStarterFoodData() {
       calories: item.calories,
       sugar: item.sugar,
       sodium: null,
-      reliability: "estimate"
+      reliability: item.reliability || "low"
     });
     existingDishNames.add(trimmedName.toLowerCase());
     addedCount++;
@@ -2253,12 +2748,17 @@ async function seedStarterFoodData() {
 // 10. تشغيل العرض عند فتح الصفحة
 // ==========================================
 async function initApp() {
+  initRemindersUI();
   await seedStarterFoodData();
   await showCategories();
   await showDishes();
   await showSavedMeals();
   await showLoggedMeals();
+  await updateTopDaySummary();
   await updateHomeCaloriesSummary();
+  await updateNeedsNumbersBadge();
+  await updateFoodReminderDot();
+  setInterval(updateFoodReminderDot, 60000);
 }
 
 initApp();
