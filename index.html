@@ -266,12 +266,24 @@
             <label>سعرات "طبقي" (تقريبية)
               <input type="number" id="dish-calories" placeholder="اختياري، مثلاً: 250">
             </label>
-            <label>السكر بالجرام (اختياري)
-              <input type="number" id="dish-sugar" step="0.1" placeholder="اختياري، مثلاً: 4.5">
-            </label>
-            <label>الصوديوم بالمليجرام (اختياري)
-              <input type="number" id="dish-sodium" step="1" placeholder="اختياري، مثلاً: 150">
-            </label>
+            <details id="dish-nutrition-details">
+              <summary>تفاصيل التغذية (اختياري)</summary>
+              <label>البروتين بالجرام
+                <input type="number" id="dish-protein" min="0" step="0.1" placeholder="اختياري، مثلاً: 25">
+              </label>
+              <label>الكارب بالجرام
+                <input type="number" id="dish-carbs" min="0" step="0.1" placeholder="اختياري، مثلاً: 40">
+              </label>
+              <label>الدهون بالجرام
+                <input type="number" id="dish-fat" min="0" step="0.1" placeholder="اختياري، مثلاً: 12">
+              </label>
+              <label>السكر بالجرام
+                <input type="number" id="dish-sugar" min="0" step="0.1" placeholder="اختياري، مثلاً: 4.5">
+              </label>
+              <label>الصوديوم بالمليجرام
+                <input type="number" id="dish-sodium" min="0" step="1" placeholder="اختياري، مثلاً: 150">
+              </label>
+            </details>
             <label>مستوى الموثوقية
               <select id="dish-reliability">
                 <option value="medium">متوسطة (تقدير معقول)</option>

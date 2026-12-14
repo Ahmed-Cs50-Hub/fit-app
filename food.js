@@ -198,8 +198,12 @@ const dishUnitSelect = document.getElementById("dish-unit");
 const dishCustomUnitLabel = document.getElementById("dish-custom-unit-label");
 const dishCustomUnitInput = document.getElementById("dish-custom-unit");
 const dishCaloriesInput = document.getElementById("dish-calories");
+const dishProteinInput = document.getElementById("dish-protein");
+const dishCarbsInput = document.getElementById("dish-carbs");
+const dishFatInput = document.getElementById("dish-fat");
 const dishSugarInput = document.getElementById("dish-sugar");
 const dishSodiumInput = document.getElementById("dish-sodium");
+const dishNutritionDetails = document.getElementById("dish-nutrition-details");
 const dishReliabilitySelect = document.getElementById("dish-reliability");
 const dishSubmitBtn = document.getElementById("dish-submit-btn");
 const dishCancelBtn = document.getElementById("dish-cancel-btn");
@@ -232,6 +236,7 @@ dishUnitSelect.addEventListener("change", function () {
 
 function resetDishForm() {
   dishForm.reset();
+  dishNutritionDetails.open = false;
   editingDishId = null;
   dishCustomUnitLabel.style.display = "none";
   dishCustomUnitInput.value = "";
@@ -264,6 +269,12 @@ function openDishForEdit(d, focusCalories) {
   }
 
   dishCaloriesInput.value = hasCaloriesValue(d.calories) ? d.calories : "";
+  dishProteinInput.value = (d.protein !== null && d.protein !== undefined) ? d.protein : "";
+  dishCarbsInput.value = (d.carbs !== null && d.carbs !== undefined) ? d.carbs : "";
+  dishFatInput.value = (d.fat !== null && d.fat !== undefined) ? d.fat : "";
+  dishNutritionDetails.open = [d.protein, d.carbs, d.fat, d.sugar, d.sodium].some(function (value) {
+    return value !== null && value !== undefined && value !== "";
+  });
   dishSugarInput.value = (d.sugar !== null && d.sugar !== undefined) ? d.sugar : "";
   dishSodiumInput.value = (d.sodium !== null && d.sodium !== undefined) ? d.sodium : "";
   dishReliabilitySelect.value = normalizeReliability(d.reliability);
@@ -339,6 +350,15 @@ async function showDishes() {
       desc += " | طبقي: " + (d.unit || "طبق وسط");
       desc += " (" + calText + " - موثوقية " + relText + ")";
 
+      if (d.protein !== null && d.protein !== undefined && d.protein !== "") {
+        desc += " | بروتين: " + Math.round(d.protein) + " جم";
+      }
+      if (d.carbs !== null && d.carbs !== undefined && d.carbs !== "") {
+        desc += " | كارب: " + Math.round(d.carbs) + " جم";
+      }
+      if (d.fat !== null && d.fat !== undefined && d.fat !== "") {
+        desc += " | دهون: " + Math.round(d.fat) + " جم";
+      }
       if (d.sugar !== null && d.sugar !== undefined && d.sugar !== "") {
         desc += " | سكر: " + d.sugar + " جم";
       }
@@ -416,6 +436,9 @@ dishForm.addEventListener("submit", async function (event) {
   }
 
   const calories = dishCaloriesInput.value !== "" ? Number(dishCaloriesInput.value) : null;
+  const protein = dishProteinInput.value !== "" ? Number(dishProteinInput.value) : null;
+  const carbs = dishCarbsInput.value !== "" ? Number(dishCarbsInput.value) : null;
+  const fat = dishFatInput.value !== "" ? Number(dishFatInput.value) : null;
   const sugar = dishSugarInput.value !== "" ? Number(dishSugarInput.value) : null;
   const sodium = dishSodiumInput.value !== "" ? Number(dishSodiumInput.value) : null;
   const reliability = normalizeReliability(dishReliabilitySelect.value);
@@ -440,6 +463,9 @@ dishForm.addEventListener("submit", async function (event) {
     categoryId: categoryId,
     unit: unit,
     calories: calories,
+    protein: protein,
+    carbs: carbs,
+    fat: fat,
     sugar: sugar,
     sodium: sodium,
     reliability: reliability
@@ -2599,97 +2625,100 @@ const STARTER_CATEGORIES = [
 
 const STARTER_DISHES = [
   // نشويات وخبز
-  { name: "عيش بلدي", category: "نشويات وخبز", unit: "رغيف", calories: 300, sugar: 1, reliability: "medium" },
-  { name: "عيش شامي", category: "نشويات وخبز", unit: "رغيف", calories: 190, sugar: 1, reliability: "medium" },
-  { name: "أرز أبيض", category: "نشويات وخبز", unit: "طبق وسط", calories: 300, sugar: 0, reliability: "medium" },
-  { name: "مكرونة بالصلصة", category: "نشويات وخبز", unit: "طبق وسط", calories: 380, sugar: 6, reliability: "medium" },
-  { name: "مكرونة بشاميل", category: "نشويات وخبز", unit: "طبق وسط", calories: 650, sugar: 6, reliability: "low" },
+  { name: "عيش بلدي", category: "نشويات وخبز", unit: "رغيف", calories: 300, sugar: 1, protein: 10, carbs: 60, fat: 2, reliability: "medium" },
+  { name: "عيش شامي", category: "نشويات وخبز", unit: "رغيف", calories: 190, sugar: 1, protein: 6, carbs: 38, fat: 1, reliability: "medium" },
+  { name: "أرز أبيض", category: "نشويات وخبز", unit: "طبق وسط", calories: 300, sugar: 0, protein: 5, carbs: 56, fat: 6, reliability: "medium" },
+  { name: "مكرونة بالصلصة", category: "نشويات وخبز", unit: "طبق وسط", calories: 380, sugar: 6, protein: 12, carbs: 66, fat: 8, reliability: "medium" },
+  { name: "مكرونة بشاميل", category: "نشويات وخبز", unit: "طبق وسط", calories: 650, sugar: 6, protein: 20, carbs: 42, fat: 29, reliability: "low" },
 
   // بقوليات وفطار
-  { name: "فول مدمس بزيت وليمون", category: "بقوليات وفطار", unit: "طبق وسط", calories: 320, sugar: 2, reliability: "medium" },
-  { name: "طعمية", category: "بقوليات وفطار", unit: "قطعة", calories: 70, sugar: 0.5, reliability: "medium" },
-  { name: "بيض مسلوق", category: "بقوليات وفطار", unit: "واحدة", calories: 75, sugar: 0.5, reliability: "high" },
-  { name: "بيض مقلي", category: "بقوليات وفطار", unit: "واحدة", calories: 100, sugar: 0.5, reliability: "medium" },
-  { name: "جبنة قريش", category: "بقوليات وفطار", unit: "طبق صغير", calories: 90, sugar: 3, reliability: "medium" },
-  { name: "جبنة بيضاء", category: "بقوليات وفطار", unit: "قطعة", calories: 100, sugar: 1, reliability: "medium" },
-  { name: "زبادي", category: "بقوليات وفطار", unit: "واحدة", calories: 90, sugar: 7, reliability: "medium" },
-  { name: "لبن كامل الدسم", category: "بقوليات وفطار", unit: "كوباية", calories: 150, sugar: 12, reliability: "medium" },
-  { name: "عسل أسود", category: "بقوليات وفطار", unit: "معلقة", calories: 55, sugar: 14, reliability: "medium" },
-  { name: "مربى", category: "بقوليات وفطار", unit: "معلقة", calories: 50, sugar: 12, reliability: "medium" },
-  { name: "طحينة", category: "بقوليات وفطار", unit: "معلقة", calories: 90, sugar: 0, reliability: "medium" },
-  { name: "حلاوة طحينية", category: "بقوليات وفطار", unit: "قطعة", calories: 160, sugar: 12, reliability: "medium" },
+  { name: "فول مدمس بزيت وليمون", category: "بقوليات وفطار", unit: "طبق وسط", calories: 320, sugar: 2, protein: 17, carbs: 36, fat: 12, reliability: "medium" },
+  { name: "طعمية", category: "بقوليات وفطار", unit: "قطعة", calories: 70, sugar: 0.5, protein: 3, carbs: 6, fat: 4, reliability: "medium" },
+  { name: "بيض مسلوق", category: "بقوليات وفطار", unit: "واحدة", calories: 75, sugar: 0.5, protein: 6, carbs: 0.5, fat: 5, reliability: "high" },
+  { name: "بيض مقلي", category: "بقوليات وفطار", unit: "واحدة", calories: 100, sugar: 0.5, protein: 6, carbs: 0.5, fat: 8, reliability: "medium" },
+  { name: "جبنة قريش", category: "بقوليات وفطار", unit: "طبق صغير", calories: 90, sugar: 3, protein: 11, carbs: 3, fat: 4, reliability: "medium" },
+  { name: "جبنة بيضاء", category: "بقوليات وفطار", unit: "قطعة", calories: 100, sugar: 1, protein: 6, carbs: 2, fat: 8, reliability: "medium" },
+  { name: "زبادي", category: "بقوليات وفطار", unit: "واحدة", calories: 90, sugar: 7, protein: 5, carbs: 7, fat: 5, reliability: "medium" },
+  { name: "لبن كامل الدسم", category: "بقوليات وفطار", unit: "كوباية", calories: 150, sugar: 12, protein: 8, carbs: 12, fat: 8, reliability: "medium" },
+  { name: "عسل أسود", category: "بقوليات وفطار", unit: "معلقة", calories: 55, sugar: 14, protein: 0, carbs: 14, fat: 0, reliability: "medium" },
+  { name: "مربى", category: "بقوليات وفطار", unit: "معلقة", calories: 50, sugar: 12, protein: 0, carbs: 13, fat: 0, reliability: "medium" },
+  { name: "طحينة", category: "بقوليات وفطار", unit: "معلقة", calories: 90, sugar: 0, protein: 3, carbs: 3, fat: 8, reliability: "medium" },
+  { name: "حلاوة طحينية", category: "بقوليات وفطار", unit: "قطعة", calories: 160, sugar: 12, protein: 4, carbs: 15, fat: 10, reliability: "medium" },
 
   // أطباق طبيخ
-  { name: "ملوخية", category: "أطباق طبيخ", unit: "طبق وسط", calories: 150, sugar: 1, reliability: "low" },
-  { name: "بامية باللحمة", category: "أطباق طبيخ", unit: "طبق وسط", calories: 280, sugar: 5, reliability: "low" },
-  { name: "صينية بطاطس", category: "أطباق طبيخ", unit: "طبق وسط", calories: 350, sugar: 2, reliability: "low" },
-  { name: "كفتة مشوية", category: "أطباق طبيخ", unit: "قطعة", calories: 150, sugar: 0.5, reliability: "low" },
-  { name: "لحمة مطبوخة", category: "أطباق طبيخ", unit: "طبق صغير", calories: 250, sugar: 0, reliability: "low" },
-  { name: "صدر دجاج مشوي", category: "أطباق طبيخ", unit: "طبق وسط", calories: 250, sugar: 0, reliability: "medium" },
-  { name: "فخذة دجاج بالجلد", category: "أطباق طبيخ", unit: "قطعة", calories: 230, sugar: 0, reliability: "low" },
-  { name: "سمك مشوي", category: "أطباق طبيخ", unit: "قطعة", calories: 200, sugar: 0, reliability: "low" },
-  { name: "كشري", category: "أطباق طبيخ", unit: "طبق وسط", calories: 800, sugar: 7, reliability: "low" },
+  { name: "ملوخية", category: "أطباق طبيخ", unit: "طبق وسط", calories: 150, sugar: 1, protein: 8, carbs: 9, fat: 9, reliability: "low" },
+  { name: "بامية باللحمة", category: "أطباق طبيخ", unit: "طبق وسط", calories: 280, sugar: 5, protein: 14, carbs: 16, fat: 18, reliability: "low" },
+  { name: "صينية بطاطس", category: "أطباق طبيخ", unit: "طبق وسط", calories: 350, sugar: 2, protein: 5, carbs: 45, fat: 17, reliability: "low" },
+  { name: "كفتة مشوية", category: "أطباق طبيخ", unit: "قطعة", calories: 150, sugar: 0.5, protein: 10, carbs: 2, fat: 11, reliability: "low" },
+  { name: "لحمة مطبوخة", category: "أطباق طبيخ", unit: "طبق صغير", calories: 250, sugar: 0, protein: 25, carbs: 0, fat: 17, reliability: "low" },
+  { name: "صدر دجاج مشوي", category: "أطباق طبيخ", unit: "طبق وسط", calories: 250, sugar: 0, protein: 46, carbs: 0, fat: 5, reliability: "medium" },
+  { name: "فخذة دجاج بالجلد", category: "أطباق طبيخ", unit: "قطعة", calories: 230, sugar: 0, protein: 25, carbs: 0, fat: 14, reliability: "low" },
+  { name: "سمك مشوي", category: "أطباق طبيخ", unit: "قطعة", calories: 200, sugar: 0, protein: 30, carbs: 0, fat: 8, reliability: "low" },
+  { name: "كشري", category: "أطباق طبيخ", unit: "طبق وسط", calories: 800, sugar: 7, protein: 20, carbs: 110, fat: 12, reliability: "low" },
 
   // محشي
-  { name: "محشي ورق عنب", category: "محشي", unit: "قطعة", calories: 50, sugar: 0.5, reliability: "low" },
-  { name: "محشي كرنب", category: "محشي", unit: "قطعة", calories: 60, sugar: 1, reliability: "low" },
-  { name: "محشي كوسة أو باذنجان أو فلفل", category: "محشي", unit: "قطعة", calories: 80, sugar: 2, reliability: "low" },
+  { name: "محشي ورق عنب", category: "محشي", unit: "قطعة", calories: 50, sugar: 0.5, protein: 1, carbs: 8, fat: 2, reliability: "low" },
+  { name: "محشي كرنب", category: "محشي", unit: "قطعة", calories: 60, sugar: 1, protein: 1.5, carbs: 9, fat: 2, reliability: "low" },
+  { name: "محشي كوسة أو باذنجان أو فلفل", category: "محشي", unit: "قطعة", calories: 80, sugar: 2, protein: 2, carbs: 12, fat: 3, reliability: "low" },
 
   // ساندوتشات ووجبات سريعة
-  { name: "ساندوتش فول", category: "ساندوتشات ووجبات سريعة", unit: "واحدة", calories: 420, sugar: 3, reliability: "low" },
-  { name: "ساندوتش طعمية", category: "ساندوتشات ووجبات سريعة", unit: "واحدة", calories: 480, sugar: 3, reliability: "low" },
-  { name: "ساندوتش بطاطس مقلية", category: "ساندوتشات ووجبات سريعة", unit: "واحدة", calories: 560, sugar: 3, reliability: "low" },
-  { name: "ساندوتش شاورما فراخ", category: "ساندوتشات ووجبات سريعة", unit: "واحدة", calories: 450, sugar: 3, reliability: "low" },
-  { name: "بطاطس مقلية", category: "ساندوتشات ووجبات سريعة", unit: "طبق وسط", calories: 450, sugar: 1, reliability: "low" },
+  { name: "ساندوتش فول", category: "ساندوتشات ووجبات سريعة", unit: "واحدة", calories: 420, sugar: 3, protein: 16, carbs: 62, fat: 11, reliability: "low" },
+  { name: "ساندوتش طعمية", category: "ساندوتشات ووجبات سريعة", unit: "واحدة", calories: 480, sugar: 3, protein: 15, carbs: 60, fat: 20, reliability: "low" },
+  { name: "ساندوتش بطاطس مقلية", category: "ساندوتشات ووجبات سريعة", unit: "واحدة", calories: 560, sugar: 3, protein: 10, carbs: 85, fat: 21, reliability: "low" },
+  { name: "ساندوتش شاورما فراخ", category: "ساندوتشات ووجبات سريعة", unit: "واحدة", calories: 450, sugar: 3, protein: 25, carbs: 40, fat: 20, reliability: "low" },
+  { name: "بطاطس مقلية", category: "ساندوتشات ووجبات سريعة", unit: "طبق وسط", calories: 450, sugar: 1, protein: 5, carbs: 55, fat: 23, reliability: "low" },
 
   // سلطات وخضار
-  { name: "سلطة خضراء بزيت", category: "سلطات وخضار", unit: "طبق صغير", calories: 60, sugar: 3, reliability: "medium" },
-  { name: "سلطة زبادي", category: "سلطات وخضار", unit: "طبق صغير", calories: 70, sugar: 5, reliability: "medium" },
+  { name: "سلطة خضراء بزيت", category: "سلطات وخضار", unit: "طبق صغير", calories: 60, sugar: 3, protein: 1, carbs: 5, fat: 4, reliability: "medium" },
+  { name: "سلطة زبادي", category: "سلطات وخضار", unit: "طبق صغير", calories: 70, sugar: 5, protein: 4, carbs: 6, fat: 3, reliability: "medium" },
 
   // سناكس وحلويات
-  { name: "بسكويت بالتمر", category: "سناكس وحلويات", unit: "قطعة", calories: 60, sugar: 4, reliability: "low" },
-  { name: "كيك من البيت", category: "سناكس وحلويات", unit: "قطعة", calories: 230, sugar: 18, reliability: "low" },
-  { name: "قرص من البيت", category: "سناكس وحلويات", unit: "قطعة", calories: null, sugar: null, reliability: "low" },
-  { name: "شيبسي بالجبنة", category: "سناكس وحلويات", unit: "واحدة", calories: 150, sugar: 1, reliability: "low" },
-  { name: "تمر", category: "سناكس وحلويات", unit: "قطعة", calories: 23, sugar: 5, reliability: "medium" },
+  { name: "بسكويت بالتمر", category: "سناكس وحلويات", unit: "قطعة", calories: 60, sugar: 4, protein: 1, carbs: 10, fat: 2, reliability: "low" },
+  { name: "كيك من البيت", category: "سناكس وحلويات", unit: "قطعة", calories: 230, sugar: 18, protein: 3, carbs: 30, fat: 11, reliability: "low" },
+  { name: "قرص من البيت", category: "سناكس وحلويات", unit: "قطعة", calories: null, sugar: null, protein: null, carbs: null, fat: null, reliability: "low" },
+  { name: "شيبسي بالجبنة", category: "سناكس وحلويات", unit: "واحدة", calories: 150, sugar: 1, protein: 2, carbs: 15, fat: 9, reliability: "low" },
+  { name: "تمر", category: "سناكس وحلويات", unit: "قطعة", calories: 23, sugar: 5, protein: 0.2, carbs: 6, fat: 0, reliability: "medium" },
 
   // مشروبات
-  { name: "شاي بسكر", category: "مشروبات", unit: "كوباية", calories: 35, sugar: 9, reliability: "low" },
-  { name: "شاي بدون سكر", category: "مشروبات", unit: "كوباية", calories: 2, sugar: 0, reliability: "high" },
-  { name: "شويبس أناناس", category: "مشروبات", unit: "واحدة", calories: null, sugar: null, reliability: "low" },
-  { name: "ماكسي ليمون نعناع", category: "مشروبات", unit: "واحدة", calories: null, sugar: null, reliability: "low" },
-  { name: "سبرايت", category: "مشروبات", unit: "كوباية", calories: null, sugar: null, reliability: "low" },
+  { name: "شاي بسكر", category: "مشروبات", unit: "كوباية", calories: 35, sugar: 9, protein: 0, carbs: 9, fat: 0, reliability: "low" },
+  { name: "شاي بدون سكر", category: "مشروبات", unit: "كوباية", calories: 2, sugar: 0, protein: 0, carbs: 0, fat: 0, reliability: "high" },
+  { name: "شويبس أناناس", category: "مشروبات", unit: "واحدة", calories: null, sugar: null, protein: null, carbs: null, fat: null, reliability: "low" },
+  { name: "ماكسي ليمون نعناع", category: "مشروبات", unit: "واحدة", calories: null, sugar: null, protein: null, carbs: null, fat: null, reliability: "low" },
+  { name: "سبرايت", category: "مشروبات", unit: "كوباية", calories: null, sugar: null, protein: null, carbs: null, fat: null, reliability: "low" },
 
   // فاكهة
-  { name: "موز", category: "فاكهة", unit: "واحدة", calories: 105, sugar: 14, reliability: "medium" },
-  { name: "تفاح", category: "فاكهة", unit: "واحدة", calories: 95, sugar: 19, reliability: "medium" },
-  { name: "برتقال", category: "فاكهة", unit: "واحدة", calories: 70, sugar: 12, reliability: "medium" },
-  { name: "مانجو", category: "فاكهة", unit: "واحدة", calories: null, sugar: null, reliability: "low" },
-  { name: "بطيخ", category: "فاكهة", unit: "قطعة", calories: null, sugar: null, reliability: "low" },
-  { name: "جوافة", category: "فاكهة", unit: "واحدة", calories: null, sugar: null, reliability: "low" },
-  { name: "رمان", category: "فاكهة", unit: "واحدة", calories: null, sugar: null, reliability: "low" },
-  { name: "فراولة", category: "فاكهة", unit: "طبق صغير", calories: null, sugar: null, reliability: "low" },
-  { name: "عنب", category: "فاكهة", unit: "طبق صغير", calories: null, sugar: null, reliability: "low" },
-  { name: "تين", category: "فاكهة", unit: "واحدة", calories: null, sugar: null, reliability: "low" },
-  { name: "يوسفي", category: "فاكهة", unit: "واحدة", calories: null, sugar: null, reliability: "low" }
+  { name: "موز", category: "فاكهة", unit: "واحدة", calories: 105, sugar: 14, protein: 1.3, carbs: 27, fat: 0.4, reliability: "medium" },
+  { name: "تفاح", category: "فاكهة", unit: "واحدة", calories: 95, sugar: 19, protein: 0.5, carbs: 25, fat: 0.3, reliability: "medium" },
+  { name: "برتقال", category: "فاكهة", unit: "واحدة", calories: 70, sugar: 12, protein: 1.3, carbs: 17, fat: 0.2, reliability: "medium" },
+  { name: "مانجو", category: "فاكهة", unit: "واحدة", calories: null, sugar: null, protein: null, carbs: null, fat: null, reliability: "low" },
+  { name: "بطيخ", category: "فاكهة", unit: "قطعة", calories: null, sugar: null, protein: null, carbs: null, fat: null, reliability: "low" },
+  { name: "جوافة", category: "فاكهة", unit: "واحدة", calories: null, sugar: null, protein: null, carbs: null, fat: null, reliability: "low" },
+  { name: "رمان", category: "فاكهة", unit: "واحدة", calories: null, sugar: null, protein: null, carbs: null, fat: null, reliability: "low" },
+  { name: "فراولة", category: "فاكهة", unit: "طبق صغير", calories: null, sugar: null, protein: null, carbs: null, fat: null, reliability: "low" },
+  { name: "عنب", category: "فاكهة", unit: "طبق صغير", calories: null, sugar: null, protein: null, carbs: null, fat: null, reliability: "low" },
+  { name: "تين", category: "فاكهة", unit: "واحدة", calories: null, sugar: null, protein: null, carbs: null, fat: null, reliability: "low" },
+  { name: "يوسفي", category: "فاكهة", unit: "واحدة", calories: null, sugar: null, protein: null, carbs: null, fat: null, reliability: "low" }
 ];
 
 async function seedStarterFoodData() {
   const existingCategories = await db.categories.toArray();
+  const existingDishes = await db.dishes.toArray();
+
+  // لو دي أول مرة خالص، نضيف الأقسام والأطباق الجاهزة.
+  // لو التطبيق كان شغال قبل كده، ما نرجعش أطباق المستخدم مسحها.
+  const isFirstSeed = existingCategories.length === 0 && existingDishes.length === 0;
   const catMap = {};
   for (const c of existingCategories) {
     catMap[c.name.trim()] = c.id;
   }
 
-  // إضافة الأقسام غير الموجودة
-  for (const name of STARTER_CATEGORIES) {
-    if (!catMap[name]) {
+  if (isFirstSeed) {
+    for (const name of STARTER_CATEGORIES) {
       const id = await db.categories.add({ name: name });
       catMap[name] = id;
     }
   }
 
-  const existingDishes = await db.dishes.toArray();
   const existingDishNames = new Set(existingDishes.map(function (d) {
     return d.name.trim().toLowerCase();
   }));
@@ -2699,19 +2728,31 @@ async function seedStarterFoodData() {
     starterByName[item.name.trim()] = item;
   }
 
-  // تحديث القيم المعدلة (كشري وبشاميل) ومستوى الموثوقية لو كانت لسه بالقيمة الافتراضية القديمة
+  // مرة واحدة بس: نصلح قيمتين قديمتين، ونملأ الماكروز الفاضية فقط.
+  // أي رقم المستخدم كتبه بنفسه ما يتلمسش، وموثوقية الطبق ما تتغيرش.
   for (const d of existingDishes) {
     const trimmed = d.name.trim();
+    const starter = starterByName[trimmed];
     const patch = {};
+
     if (trimmed === "مكرونة بشاميل" && d.calories === 520) {
       patch.calories = 650;
     }
     if (trimmed === "كشري" && d.calories === 650) {
       patch.calories = 800;
     }
-    if (d.reliability === "estimate" && starterByName[trimmed] && starterByName[trimmed].reliability) {
-      patch.reliability = starterByName[trimmed].reliability;
+
+    if (starter) {
+      for (const field of ["protein", "carbs", "fat"]) {
+        const currentValue = d[field];
+        const starterValue = starter[field];
+        if ((currentValue === null || currentValue === undefined || currentValue === "") &&
+            starterValue !== null && starterValue !== undefined) {
+          patch[field] = starterValue;
+        }
+      }
     }
+
     if (Object.keys(patch).length > 0) {
       await db.dishes.update(d.id, patch);
     }
@@ -2720,28 +2761,55 @@ async function seedStarterFoodData() {
   let addedCount = 0;
   let skippedCount = 0;
 
-  for (const item of STARTER_DISHES) {
-    const trimmedName = item.name.trim();
-    if (existingDishNames.has(trimmedName.toLowerCase())) {
-      skippedCount++;
-      continue;
-    }
+  if (isFirstSeed) {
+    for (const item of STARTER_DISHES) {
+      const trimmedName = item.name.trim();
+      if (existingDishNames.has(trimmedName.toLowerCase())) {
+        skippedCount++;
+        continue;
+      }
 
-    const catId = catMap[item.category] || null;
-    await db.dishes.add({
-      name: trimmedName,
-      categoryId: catId,
-      unit: item.unit,
-      calories: item.calories,
-      sugar: item.sugar,
-      sodium: null,
-      reliability: item.reliability || "low"
-    });
-    existingDishNames.add(trimmedName.toLowerCase());
-    addedCount++;
+      const catId = catMap[item.category] || null;
+      await db.dishes.add({
+        name: trimmedName,
+        categoryId: catId,
+        unit: item.unit,
+        calories: item.calories,
+        protein: item.protein,
+        carbs: item.carbs,
+        fat: item.fat,
+        sugar: item.sugar,
+        sodium: null,
+        reliability: item.reliability || "low"
+      });
+      existingDishNames.add(trimmedName.toLowerCase());
+      addedCount++;
+    }
   }
 
   return { addedCount, skippedCount };
+}
+
+const STARTER_SEED_DONE_KEY = "starterFoodSeedDoneV1";
+
+// الأطباق الجاهزة تتحط مرة واحدة بس، عشان اللي يتمسح ما يرجعش تاني.
+async function seedStarterFoodDataOnce() {
+  let alreadyDone = false;
+  try {
+    alreadyDone = localStorage.getItem(STARTER_SEED_DONE_KEY) === "1";
+  } catch (e) {}
+
+  if (alreadyDone) {
+    return { addedCount: 0, skippedCount: 0 };
+  }
+
+  const result = await seedStarterFoodData();
+
+  try {
+    localStorage.setItem(STARTER_SEED_DONE_KEY, "1");
+  } catch (e) {}
+
+  return result;
 }
 
 // ==========================================
@@ -2749,7 +2817,7 @@ async function seedStarterFoodData() {
 // ==========================================
 async function initApp() {
   initRemindersUI();
-  await seedStarterFoodData();
+  await seedStarterFoodDataOnce();
   await showCategories();
   await showDishes();
   await showSavedMeals();
