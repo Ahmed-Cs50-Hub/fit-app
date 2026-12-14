@@ -62,6 +62,67 @@ function formatItemCountText(count) {
   return count + " أكلة";
 }
 
+// الماكروز: البروتين والكارب والدهون بالجرام. الرقم الناقص يفضل null، مش صفر.
+function hasNumberValue(val) {
+  return val !== null && val !== undefined && val !== "" && !Number.isNaN(Number(val));
+}
+
+function macroTotal(unitValue, multiplier) {
+  return hasNumberValue(unitValue)
+    ? Number((Number(unitValue) * multiplier).toFixed(1))
+    : null;
+}
+
+function formatMissingMacrosText(count) {
+  if (count === 1) return "ناقص ماكروز لصنف";
+  if (count === 2) return "ناقص ماكروز لصنفين";
+  return "ناقص ماكروز لـ " + count + " أصناف";
+}
+
+function summarizeMacros(items) {
+  const summary = { protein: 0, carbs: 0, fat: 0, missingCount: 0 };
+  for (const item of items) {
+    let itemMissing = false;
+    for (const field of ["protein", "carbs", "fat"]) {
+      if (hasNumberValue(item[field])) {
+        summary[field] += Number(item[field]);
+      } else {
+        itemMissing = true;
+      }
+    }
+    if (itemMissing) summary.missingCount++;
+  }
+  return summary;
+}
+
+function formatMacroTotalsText(items) {
+  const summary = summarizeMacros(items);
+  let text = "بروتين ≈ " + Math.round(summary.protein) +
+    " | كارب ≈ " + Math.round(summary.carbs) +
+    " | دهون ≈ " + Math.round(summary.fat) + " جم";
+  if (summary.missingCount > 0) {
+    text += " | " + formatMissingMacrosText(summary.missingCount);
+  }
+  return text;
+}
+
+// تنبيه صغير بس، من غير ما يمنع الحفظ:
+// لو سعرات الماكروز (4×بروتين + 4×كارب + 9×دهون) بعيدة عن السعرات المكتوبة بأكتر من 25%.
+function dishMacroConsistencyNote(dish) {
+  if (!hasCaloriesValue(dish.calories) ||
+      !hasNumberValue(dish.protein) ||
+      !hasNumberValue(dish.carbs) ||
+      !hasNumberValue(dish.fat)) {
+    return "";
+  }
+  const calories = Number(dish.calories);
+  const macroCalories = 4 * Number(dish.protein) + 4 * Number(dish.carbs) + 9 * Number(dish.fat);
+  const differs = calories === 0
+    ? macroCalories > 0
+    : Math.abs(macroCalories - calories) / calories > 0.25;
+  return differs ? "الأرقام مش متطابقة، راجعها" : "";
+}
+
 // ==========================================
 // 1. التنقل الداخلي في تاب الأكل
 // ==========================================
@@ -365,6 +426,10 @@ async function showDishes() {
       if (d.sodium !== null && d.sodium !== undefined && d.sodium !== "") {
         desc += " | صوديوم: " + d.sodium + " ملجم";
       }
+      const consistencyNote = dishMacroConsistencyNote(d);
+      if (consistencyNote) {
+        desc += " | " + consistencyNote;
+      }
 
       sub.textContent = desc;
       info.appendChild(sub);
@@ -561,6 +626,9 @@ async function createOrGetTempDish(name, unit, approxCalories) {
     categoryId: null,
     unit: unit || "طبق وسط",
     calories: hasCaloriesValue(approxCalories) ? Number(approxCalories) : null,
+    protein: null,
+    carbs: null,
+    fat: null,
     sugar: null,
     sodium: null,
     reliability: "low",
@@ -848,6 +916,13 @@ addItemToMealBtn.addEventListener("click", async function () {
     multiplier: currentMultiplier,
     grams: grams,
     calories: cal,
+    unitCalories: hasCaloriesValue(dish.calories) ? Number(dish.calories) : null,
+    protein: macroTotal(dish.protein, currentMultiplier),
+    carbs: macroTotal(dish.carbs, currentMultiplier),
+    fat: macroTotal(dish.fat, currentMultiplier),
+    unitProtein: hasNumberValue(dish.protein) ? Number(dish.protein) : null,
+    unitCarbs: hasNumberValue(dish.carbs) ? Number(dish.carbs) : null,
+    unitFat: hasNumberValue(dish.fat) ? Number(dish.fat) : null,
     sugar: sug,
     sodium: sod,
     reliability: normalizeReliability(dish.reliability)
@@ -882,6 +957,13 @@ addQuickEstimateBtn.addEventListener("click", async function () {
     multiplier: 1,
     grams: null,
     calories: hasCaloriesValue(cals) ? Number(cals) : tempDish.calories,
+    unitCalories: hasCaloriesValue(tempDish.calories) ? Number(tempDish.calories) : null,
+    protein: macroTotal(tempDish.protein, 1),
+    carbs: macroTotal(tempDish.carbs, 1),
+    fat: macroTotal(tempDish.fat, 1),
+    unitProtein: hasNumberValue(tempDish.protein) ? Number(tempDish.protein) : null,
+    unitCarbs: hasNumberValue(tempDish.carbs) ? Number(tempDish.carbs) : null,
+    unitFat: hasNumberValue(tempDish.fat) ? Number(tempDish.fat) : null,
     sugar: null,
     sodium: null,
     reliability: "low"
@@ -1036,42 +1118,48 @@ saveMealBtn.addEventListener("click", async function () {
 
   const usedDishIds = currentStagedItems.map(function (it) { return it.dishId; });
 
-  if (editingOccasionId !== null) {
-    await db.eatingOccasions.update(editingOccasionId, occasionData);
-    await db.occasionItems.where("occasionId").equals(editingOccasionId).delete();
+  const wasEditing = editingOccasionId !== null;
+  await db.transaction("rw", db.eatingOccasions, db.occasionItems, async function () {
+    let occasionId = editingOccasionId;
+    if (wasEditing) {
+      await db.eatingOccasions.update(occasionId, occasionData);
+      await db.occasionItems.where("occasionId").equals(occasionId).delete();
+    } else {
+      occasionId = await db.eatingOccasions.add(occasionData);
+    }
+
     for (const item of currentStagedItems) {
+      const mult = (Number(item.multiplier) > 0) ? Number(item.multiplier) : 1;
       await db.occasionItems.add({
-        occasionId: editingOccasionId,
+        occasionId: occasionId,
         dishId: item.dishId,
         label: item.label,
         unit: item.unit,
         multiplier: item.multiplier,
         grams: item.grams,
         calories: item.calories,
+        unitCalories: (item.unitCalories !== undefined)
+          ? item.unitCalories
+          : (hasCaloriesValue(item.calories) ? Number((Number(item.calories) / mult).toFixed(2)) : null),
+        protein: (item.protein !== undefined) ? item.protein : macroTotal(item.unitProtein, mult),
+        carbs: (item.carbs !== undefined) ? item.carbs : macroTotal(item.unitCarbs, mult),
+        fat: (item.fat !== undefined) ? item.fat : macroTotal(item.unitFat, mult),
+        unitProtein: (item.unitProtein !== undefined)
+          ? item.unitProtein
+          : (hasNumberValue(item.protein) ? Number((Number(item.protein) / mult).toFixed(2)) : null),
+        unitCarbs: (item.unitCarbs !== undefined)
+          ? item.unitCarbs
+          : (hasNumberValue(item.carbs) ? Number((Number(item.carbs) / mult).toFixed(2)) : null),
+        unitFat: (item.unitFat !== undefined)
+          ? item.unitFat
+          : (hasNumberValue(item.fat) ? Number((Number(item.fat) / mult).toFixed(2)) : null),
         sugar: item.sugar,
         sodium: item.sodium,
         reliability: normalizeReliability(item.reliability)
       });
     }
-    alert("تم حفظ تعديل الوجبة بنجاح");
-  } else {
-    const occId = await db.eatingOccasions.add(occasionData);
-    for (const item of currentStagedItems) {
-      await db.occasionItems.add({
-        occasionId: occId,
-        dishId: item.dishId,
-        label: item.label,
-        unit: item.unit,
-        multiplier: item.multiplier,
-        grams: item.grams,
-        calories: item.calories,
-        sugar: item.sugar,
-        sodium: item.sodium,
-        reliability: normalizeReliability(item.reliability)
-      });
-    }
-    alert("تم تسجيل الوجبة بنجاح");
-  }
+  });
+  alert(wasEditing ? "تم حفظ تعديل الوجبة بنجاح" : "تم تسجيل الوجبة بنجاح");
 
   const promotedNames = await promoteEligibleTemporaryDishes(usedDishIds);
   if (promotedNames.length > 0) {
@@ -1115,6 +1203,13 @@ saveAsSavedMealBtn.addEventListener("click", async function () {
         multiplier: it.multiplier,
         grams: it.grams,
         calories: it.calories,
+        unitCalories: it.unitCalories,
+        protein: it.protein,
+        carbs: it.carbs,
+        fat: it.fat,
+        unitProtein: it.unitProtein,
+        unitCarbs: it.unitCarbs,
+        unitFat: it.unitFat,
         sugar: it.sugar,
         sodium: it.sodium,
         reliability: it.reliability
@@ -1241,11 +1336,16 @@ async function getDaySummary(dateStr) {
     }
   }
 
+  const macroSummary = summarizeMacros(allItems);
   return {
     occasionCount: occasions.length,
     itemCount: itemCount,
     roundedCal: Math.round(totalCal / 5) * 5,
     missingCount: missingCount,
+    protein: macroSummary.protein,
+    carbs: macroSummary.carbs,
+    fat: macroSummary.fat,
+    missingMacrosCount: macroSummary.missingCount,
     weakestRel: weakestReliability(allItems)
   };
 }
@@ -1258,6 +1358,12 @@ function buildDaySummaryHtml(summary, isToday) {
   let html = "سجلت " + formatItemCountText(summary.itemCount) + " | سعرات حتى الآن ≈ " + summary.roundedCal;
   if (summary.missingCount > 0) {
     html += ' | <span class="badge-missing">' + formatMissingCountText(summary.missingCount) + "</span>";
+  }
+  html += " | بروتين ≈ " + Math.round(summary.protein || 0) +
+    " | كارب ≈ " + Math.round(summary.carbs || 0) +
+    " | دهون ≈ " + Math.round(summary.fat || 0) + " جم";
+  if (summary.missingMacrosCount > 0) {
+    html += ' | <span class="badge-missing">' + formatMissingMacrosText(summary.missingMacrosCount) + "</span>";
   }
   html += ' <span class="badge ' + reliabilityBadgeClass(summary.weakestRel) + '">موثوقية ' + reliabilityText(summary.weakestRel) + "</span>";
   return html;
@@ -1340,6 +1446,13 @@ async function showLoggedMeals() {
     header.appendChild(badgeWrap);
     card.appendChild(header);
 
+    const macroLine = document.createElement("div");
+    macroLine.style.fontSize = "0.85rem";
+    macroLine.style.color = "#374151";
+    macroLine.style.marginTop = "4px";
+    macroLine.textContent = formatMacroTotalsText(items);
+    card.appendChild(macroLine);
+
     const ul = document.createElement("ul");
     ul.className = "occasion-items-list";
 
@@ -1378,11 +1491,13 @@ async function showLoggedMeals() {
       itemDelBtn.addEventListener("click", async function (e) {
         e.stopPropagation();
         if (confirm('تمسح الصنف ده ("' + it.label + '") من الوجبة؟')) {
-          await db.occasionItems.delete(it.id);
-          const remaining = await db.occasionItems.where("occasionId").equals(occ.id).count();
-          if (remaining === 0) {
-            await db.eatingOccasions.delete(occ.id);
-          }
+          await db.transaction("rw", db.eatingOccasions, db.occasionItems, async function () {
+            await db.occasionItems.delete(it.id);
+            const remaining = await db.occasionItems.where("occasionId").equals(occ.id).count();
+            if (remaining === 0) {
+              await db.eatingOccasions.delete(occ.id);
+            }
+          });
           await refreshAllFoodViews();
         }
       });
@@ -1450,8 +1565,10 @@ async function showLoggedMeals() {
     delBtn.addEventListener("click", async function (e) {
       e.stopPropagation();
       if (confirm("تمسح الوجبة دي وكل أصنافها؟\n" + (occ.name || "وجبة") + " بتاريخ " + occ.date)) {
-        await db.eatingOccasions.delete(occ.id);
-        await db.occasionItems.where("occasionId").equals(occ.id).delete();
+        await db.transaction("rw", db.eatingOccasions, db.occasionItems, async function () {
+          await db.occasionItems.where("occasionId").equals(occ.id).delete();
+          await db.eatingOccasions.delete(occ.id);
+        });
         if (editingOccasionId === occ.id) {
           resetMealBuilder();
         }
@@ -1490,6 +1607,13 @@ async function showLoggedMeals() {
             multiplier: it.multiplier,
             grams: it.grams,
             calories: it.calories,
+            unitCalories: it.unitCalories,
+            protein: it.protein,
+            carbs: it.carbs,
+            fat: it.fat,
+            unitProtein: it.unitProtein,
+            unitCarbs: it.unitCarbs,
+            unitFat: it.unitFat,
             sugar: it.sugar,
             sodium: it.sodium,
             reliability: normalizeReliability(it.reliability)
@@ -1614,6 +1738,12 @@ async function showWeeklyView() {
       if (summary.missingCount > 0) {
         text += " | " + formatMissingCountText(summary.missingCount);
         weekMissingCount += summary.missingCount;
+      }
+      text += " | بروتين ≈ " + Math.round(summary.protein || 0) +
+        " | كارب ≈ " + Math.round(summary.carbs || 0) +
+        " | دهون ≈ " + Math.round(summary.fat || 0) + " جم";
+      if (summary.missingMacrosCount > 0) {
+        text += " | " + formatMissingMacrosText(summary.missingMacrosCount);
       }
       calCol.textContent = text;
       weekTotalCalories += summary.roundedCal;
@@ -1806,6 +1936,10 @@ if (fastCustomAddBtn) {
       unit: tempDish.unit,
       multiplier: 1,
       calories: tempDish.calories,
+      unitCalories: hasCaloriesValue(tempDish.calories) ? Number(tempDish.calories) : null,
+      unitProtein: hasNumberValue(tempDish.protein) ? Number(tempDish.protein) : null,
+      unitCarbs: hasNumberValue(tempDish.carbs) ? Number(tempDish.carbs) : null,
+      unitFat: hasNumberValue(tempDish.fat) ? Number(tempDish.fat) : null,
       manualCalories: hasCaloriesValue(cals) ? Number(cals) : undefined,
       grams: null,
       sugar: null,
@@ -1841,6 +1975,31 @@ function resolveBasketItem(saved, dishesById) {
     ? Number(saved.calories)
     : null;
   const dish = (saved.dishId !== null && saved.dishId !== undefined) ? dishesById[saved.dishId] : null;
+  const hasUnitSnapshot = ["unitCalories", "unitProtein", "unitCarbs", "unitFat"].some(function (field) {
+    return saved[field] !== undefined;
+  });
+
+  // لو الصنف عنده أرقام محفوظة للوحدة، نستخدمها هي مش أرقام الطبق الحالية.
+  if (hasUnitSnapshot) {
+    const unitCal = hasCaloriesValue(saved.unitCalories) ? Number(saved.unitCalories) : null;
+    const expected = (unitCal !== null) ? Math.round(unitCal * mult) : null;
+    return {
+      dishId: (saved.dishId !== undefined) ? saved.dishId : null,
+      label: saved.label || (dish ? dish.name : ""),
+      unit: saved.unit || (dish ? dish.unit : null) || "طبق وسط",
+      multiplier: mult,
+      calories: unitCal,
+      unitCalories: unitCal,
+      unitProtein: hasNumberValue(saved.unitProtein) ? Number(saved.unitProtein) : null,
+      unitCarbs: hasNumberValue(saved.unitCarbs) ? Number(saved.unitCarbs) : null,
+      unitFat: hasNumberValue(saved.unitFat) ? Number(saved.unitFat) : null,
+      manualCalories: (savedCal !== null && savedCal !== expected) ? savedCal : undefined,
+      grams: saved.grams || null,
+      sugar: hasNumberValue(saved.sugar) ? Number((Number(saved.sugar) / mult).toFixed(2)) : null,
+      sodium: hasNumberValue(saved.sodium) ? Math.round(Number(saved.sodium) / mult) : null,
+      reliability: saved.reliability || (dish ? dish.reliability : "estimate")
+    };
+  }
 
   if (dish) {
     const dishCal = (dish.calories !== null && dish.calories !== undefined) ? dish.calories : null;
@@ -1853,6 +2012,10 @@ function resolveBasketItem(saved, dishesById) {
       unit: dish.unit || saved.unit || "طبق وسط",
       multiplier: mult,
       calories: dishCal,
+      unitCalories: dishCal,
+      unitProtein: hasNumberValue(dish.protein) ? Number(dish.protein) : null,
+      unitCarbs: hasNumberValue(dish.carbs) ? Number(dish.carbs) : null,
+      unitFat: hasNumberValue(dish.fat) ? Number(dish.fat) : null,
       manualCalories: keepSaved ? savedCal : undefined,
       grams: saved.grams || null,
       sugar: dish.sugar,
@@ -1868,6 +2031,10 @@ function resolveBasketItem(saved, dishesById) {
     unit: saved.unit || "صنف مخصص",
     multiplier: mult,
     calories: null,
+    unitCalories: null,
+    unitProtein: hasNumberValue(saved.protein) ? Number((Number(saved.protein) / mult).toFixed(2)) : null,
+    unitCarbs: hasNumberValue(saved.carbs) ? Number((Number(saved.carbs) / mult).toFixed(2)) : null,
+    unitFat: hasNumberValue(saved.fat) ? Number((Number(saved.fat) / mult).toFixed(2)) : null,
     manualCalories: (savedCal !== null) ? savedCal : undefined,
     grams: saved.grams || null,
     sugar: (saved.sugar !== null && saved.sugar !== undefined) ? Number((saved.sugar / mult).toFixed(2)) : null,
@@ -2092,6 +2259,10 @@ function addDishToFastBasket(dish) {
       unit: dish.unit || "طبق وسط",
       multiplier: 1,
       calories: hasCaloriesValue(dish.calories) ? Number(dish.calories) : null,
+      unitCalories: hasCaloriesValue(dish.calories) ? Number(dish.calories) : null,
+      unitProtein: hasNumberValue(dish.protein) ? Number(dish.protein) : null,
+      unitCarbs: hasNumberValue(dish.carbs) ? Number(dish.carbs) : null,
+      unitFat: hasNumberValue(dish.fat) ? Number(dish.fat) : null,
       manualCalories: undefined,
       grams: null,
       sugar: dish.sugar,
@@ -2267,9 +2438,21 @@ fastSaveBtn.addEventListener("click", async function () {
   const time = fastLogTime.value || "";
   const usedDishIds = fastBasketItems.map(function (it) { return it.dishId; });
 
-  if (fastEditingOccasionId) {
-    await db.eatingOccasions.update(fastEditingOccasionId, { date: date, time: time });
-    await db.occasionItems.where("occasionId").equals(fastEditingOccasionId).delete();
+  const wasFastEditing = !!fastEditingOccasionId;
+  let savedOccasionId = fastEditingOccasionId;
+
+  await db.transaction("rw", db.eatingOccasions, db.occasionItems, async function () {
+    if (wasFastEditing) {
+      await db.eatingOccasions.update(savedOccasionId, { date: date, time: time });
+      await db.occasionItems.where("occasionId").equals(savedOccasionId).delete();
+    } else {
+      savedOccasionId = await db.eatingOccasions.add({
+        date: date,
+        time: time,
+        name: "",
+        note: ""
+      });
+    }
 
     for (const it of fastBasketItems) {
       let finalCal = null;
@@ -2280,69 +2463,45 @@ fastSaveBtn.addEventListener("click", async function () {
       }
 
       await db.occasionItems.add({
-        occasionId: fastEditingOccasionId,
+        occasionId: savedOccasionId,
         dishId: it.dishId,
         label: it.label,
         unit: it.unit,
         multiplier: it.multiplier,
         grams: it.grams || null,
         calories: finalCal,
-        sugar: it.sugar ? Number((it.sugar * it.multiplier).toFixed(1)) : null,
-        sodium: it.sodium ? Math.round(it.sodium * it.multiplier) : null,
+        unitCalories: (it.unitCalories !== undefined)
+          ? it.unitCalories
+          : (hasCaloriesValue(it.calories) ? Number(it.calories) : null),
+        protein: macroTotal(it.unitProtein, it.multiplier),
+        carbs: macroTotal(it.unitCarbs, it.multiplier),
+        fat: macroTotal(it.unitFat, it.multiplier),
+        unitProtein: hasNumberValue(it.unitProtein) ? Number(it.unitProtein) : null,
+        unitCarbs: hasNumberValue(it.unitCarbs) ? Number(it.unitCarbs) : null,
+        unitFat: hasNumberValue(it.unitFat) ? Number(it.unitFat) : null,
+        sugar: hasNumberValue(it.sugar) ? Number((Number(it.sugar) * it.multiplier).toFixed(1)) : null,
+        sodium: hasNumberValue(it.sodium) ? Math.round(Number(it.sodium) * it.multiplier) : null,
         reliability: normalizeReliability(it.reliability)
       });
     }
+  });
 
-    const savedId = fastEditingOccasionId;
-    const promoted = await promoteEligibleTemporaryDishes(usedDishIds);
-    closeFastLogSheet();
-    await refreshAllFoodViews();
-    const extraMsg = promoted.length > 0 ? (" — تم تثبيت: " + promoted.join("، ")) : "";
-    showFastToast("تم تعديل الوجبة" + extraMsg, true, savedId);
-  } else {
-    const occId = await db.eatingOccasions.add({
-      date: date,
-      time: time,
-      name: "",
-      note: ""
-    });
-
-    for (const it of fastBasketItems) {
-      let finalCal = null;
-      if (hasCaloriesValue(it.manualCalories)) {
-        finalCal = Number(it.manualCalories);
-      } else if (hasCaloriesValue(it.calories)) {
-        finalCal = Math.round(Number(it.calories) * it.multiplier);
-      }
-
-      await db.occasionItems.add({
-        occasionId: occId,
-        dishId: it.dishId,
-        label: it.label,
-        unit: it.unit,
-        multiplier: it.multiplier,
-        grams: it.grams || null,
-        calories: finalCal,
-        sugar: it.sugar ? Number((it.sugar * it.multiplier).toFixed(1)) : null,
-        sodium: it.sodium ? Math.round(it.sodium * it.multiplier) : null,
-        reliability: normalizeReliability(it.reliability)
-      });
-    }
-
-    const promoted = await promoteEligibleTemporaryDishes(usedDishIds);
-    closeFastLogSheet();
-    await refreshAllFoodViews();
-    const extraMsg = promoted.length > 0 ? (" — أصبح دائم: " + promoted.join("، ")) : "";
-    showFastToast("تم الحفظ" + extraMsg, true, occId);
-  }
+  const promoted = await promoteEligibleTemporaryDishes(usedDishIds);
+  closeFastLogSheet();
+  await refreshAllFoodViews();
+  const extraMsg = promoted.length > 0
+    ? ((wasFastEditing ? " — تم تثبيت: " : " — أصبح دائم: ") + promoted.join("، "))
+    : "";
+  showFastToast((wasFastEditing ? "تم تعديل الوجبة" : "تم الحفظ") + extraMsg, true, savedOccasionId);
 });
-
 // مسح الوجبة من داخل شيت التعديل
 fastDeleteOccasionBtn.addEventListener("click", async function () {
   if (!fastEditingOccasionId) return;
   if (confirm("تمسح الوجبة دي بالكامل؟")) {
-    await db.eatingOccasions.delete(fastEditingOccasionId);
-    await db.occasionItems.where("occasionId").equals(fastEditingOccasionId).delete();
+    await db.transaction("rw", db.eatingOccasions, db.occasionItems, async function () {
+      await db.occasionItems.where("occasionId").equals(fastEditingOccasionId).delete();
+      await db.eatingOccasions.delete(fastEditingOccasionId);
+    });
     closeFastLogSheet();
     await refreshAllFoodViews();
     showFastToast("تم مسح الوجبة", false, null);
@@ -2373,8 +2532,10 @@ toastEditBtn.addEventListener("click", function () {
 toastUndoBtn.addEventListener("click", async function () {
   fastToast.style.display = "none";
   if (lastSavedOccasionId) {
-    await db.eatingOccasions.delete(lastSavedOccasionId);
-    await db.occasionItems.where("occasionId").equals(lastSavedOccasionId).delete();
+    await db.transaction("rw", db.eatingOccasions, db.occasionItems, async function () {
+      await db.occasionItems.where("occasionId").equals(lastSavedOccasionId).delete();
+      await db.eatingOccasions.delete(lastSavedOccasionId);
+    });
     await refreshAllFoodViews();
     showFastToast("تم التراجع وحذف الوجبة", false, null);
   }
