@@ -67,7 +67,7 @@ Weight record: `{ id, date: "YYYY-MM-DD", value: number (kg), condition: string,
 
 ## 6. Offline cache rules (critical)
 
-`sw.js` caches the app files listed in its `FILES` array under `CACHE_NAME` (currently `fit-app-v17`).
+`sw.js` caches the app files listed in its `FILES` array under `CACHE_NAME` (currently `fit-app-v20`).
 
 Every time you add, rename or change any app file:
 1. Add new files to the `FILES` array.
@@ -95,11 +95,19 @@ Navigation (approved 2026-11-30)
 Food (slice 2, approved design: 6 tables — DONE)
 - Tables in DB version 3: categories, dishes, eatingOccasions, occasionItems, savedMeals.
 - Nutrition values live inside the `dishes` table. (Reminder: user may later ask to split them into their own table).
-- Fields approved for `dishes`: name, categoryId, usual-portion unit, calories per unit, reliability level (عالية / متوسطة / منخفضة), optional protein, carbs and fat in grams per "طبقي", optional sugar, optional sodium.
+- Fields approved for `dishes`: name, categoryId, usual-portion unit, calories per unit, reliability level (عالية / متوسطة / منخفضة), optional protein, carbs and fat in grams per "طبقي", optional sugar, optional sodium, optional `unitMl`, `caffeine`, `unitGrams`, and `isDiet` (true/null). Never invent values for these fields.
 - The term for the user's usual portion is **"طبقي"** (never "حصتي").
 - Every dish is its own row with its real Egyptian name (ملوخية, بامية, صينية بطاطس are separate). Words like "طبيخ" are categories only.
-- Home units: small/medium/large plate, loaf, half loaf, piece, spoon, cup, unit, plus custom unit. Multipliers from ¼ to 3 of the usual portion.
-- The old "تسجيل وجبة جديدة" meal builder was removed in Slice 2D Stage A. The fast bottom sheet is the only way to log or edit a meal; saved meals load into that sheet, and logged meals can still be saved as saved meals.
+- Home units: small/medium/large plate, loaf, piece, spoon, cup, can (علبة), bottle (زجاجة), mug (مج), unit, plus custom unit. "نص رغيف" is no longer offered for new dishes; fractions come from quantity buttons. Existing dishes already using "نص رغيف" stay untouched and keep working (shown through the custom-unit field when edited). Multipliers from ¼ to 3 of the usual portion, plus custom quantities.
+- The old "تسجيل وجبة جديدة" meal builder was removed in Slice 2D Stage A. The fast bottom sheet is the only way to log a new meal; saved meals load into that sheet, and logged meals can still be saved as saved meals.
+- Meal type is optional (`mealType` on `eatingOccasions`: فطار / غداء / عشاء / سناك / مشروب / أخرى, empty by default, never auto-selected) and the optional note uses the existing `note` field. Both live in the collapsed "خيارات" section so the 3-tap flow stays fast. Meal cards are titled by meal type when set, otherwise by the first two item names plus "+N".
+- Editing a logged meal from its card (tap card or "تعديل الوجبة") opens a full editor page reusing the same basket/picker code; the quick sheet is only for new meals and the toast "تعديل" right after saving. The editor can change date, time, type, note and items.
+- Deleting a whole meal or one item from it needs no confirmation: it deletes at once and shows an 8-second "تم المسح | تراجع" toast that restores the exact same records. This is the approved exception to the delete-confirmation rule; deleting a dish, category or saved meal still confirms.
+- In the basket, when a dish has `unitGrams`, entering grams sets quantity to `grams / unitGrams` (rounded to 2 decimals) and recalculates calories/macros. Without `unitGrams`, the field is labelled "جرام (للتسجيل فقط)" and changes no numbers. Drinks are ordinary dishes with a drink unit and the optional fields; there is no separate drinks screen and no invented drink numbers.
+- Food-flow messages use the toast/inline inputs, not `alert()`/`prompt()`. `confirm()` remains only for deleting a dish, category or saved meal, and for restoring a backup.
+- Backups export `formatVersion: 2`; older files without it still restore. Before a restore replaces anything, the current data auto-downloads as `fit-before-restore-YYYY-MM-DD.json`. At startup the app calls `navigator.storage.persist()` in try/catch and Settings shows whether persistent storage is on.
+- One duplicate-dish rule (`findDuplicateDish`, compared after `normalizeArabic`) is used by the dish form, temporary-dish creation and the starter seed. The dish form offers "استخدم الموجود" instead of creating a duplicate. Existing duplicates are never merged or deleted automatically.
+- A day counts toward the 14-day verdict only when at least 2 meals are logged that day.
 - Daily log with prev/next day navigation, daily total with reliability badge.
 - Weekly view starting Saturday through Friday, daily breakdown, week average, and 14-day verdict placeholder.
 - Home tab shows today's calories summary under weight summary.
@@ -123,7 +131,7 @@ The full approved design is a 14-table design kept in the user's Claude project 
 ## 8. Phases
 
 1. Slice 1 — weight + backup + install. **Done**, plus delete buttons and bottom navigation.
-2. Slice 2, 2B & 2C — food. **Done.** Slice 2C added dish macros, one-time starter seed, meal macro snapshots/totals, the >25% consistency note, transactional meal writes, last-used quantity, weigh-once nudges, and the yesterday-meal suggestion. Slice 2D Stage A removed the old meal builder, made the fast sheet the only logging path, made Food-tab (+) open it directly, and added "+ أضف «X»" for search with no result. Categories, dishes (starter Egyptian food list, edit, Arabic-normalized search, sorting, custom units, sugar, sodium, reliability levels عالية/متوسطة/منخفضة), fast logging bottom sheet (3-tap flow, smart picker with recents & frequent dishes, saved meals row, "أكلت حاجة تانية" temporary dishes with auto-promotion after 2 uses, manual calories/grams override, 8s toast with edit & undo), "محتاجة أرقام" screen with clipboard export, daily log with day navigation & top summary line, weekly totals view (starting Saturday), in-app food reminders (3 editable times + tab dot), floating "+" quick-add button, and full backup/restore.
+2. Slice 2, 2B & 2C — food. **Done.** Slice 2C added dish macros, one-time starter seed, meal macro snapshots/totals, the >25% consistency note, transactional meal writes, last-used quantity, weigh-once nudges, and the yesterday-meal suggestion. Slice 2D removed the old meal builder, made the fast sheet the only new-meal logging path, made Food-tab (+) open it directly, added "+ أضف «X»" for search with no result, optional meal type/note, a full meal editor page, delete-with-undo for meals/items, drink units/fields, grams-driven quantity via `unitGrams`, toast/inline messages instead of food-flow pop-ups, backup `formatVersion: 2` with a pre-restore safety download and persistent-storage status, one normalized duplicate-dish rule, and the 2-meals-per-day verdict rule. Categories, dishes (starter Egyptian food list, edit, Arabic-normalized search, sorting, custom units, sugar, sodium, reliability levels عالية/متوسطة/منخفضة), fast logging bottom sheet (3-tap flow, smart picker with recents & frequent dishes, saved meals row, "أكلت حاجة تانية" temporary dishes with auto-promotion after 2 uses, manual calories/grams override, 8s toast with edit & undo), "محتاجة أرقام" screen with clipboard export, daily log with day navigation & top summary line, weekly totals view (starting Saturday), in-app food reminders (3 editable times + tab dot), floating "+" quick-add button, and full backup/restore.
 3. Slice 3 — workouts. Next.
 4. Slice 4 — weekly verdict.
 5. Phase 5 — look and feel, home dashboard, shortcuts, settings extras.

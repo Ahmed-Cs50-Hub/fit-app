@@ -106,6 +106,35 @@
 
       </div>
 
+      <!-- صفحة تعديل وجبة كاملة -->
+      <div id="meal-editor-view" style="display: none;">
+        <section>
+          <button type="button" id="meal-editor-back-btn" class="cancel-btn" style="width: auto;">رجوع</button>
+          <h2 id="meal-editor-title">تعديل الوجبة</h2>
+          <div style="display: flex; gap: 8px;">
+            <label style="flex: 1;">التاريخ
+              <input type="date" id="meal-editor-date">
+            </label>
+            <label style="flex: 1;">الوقت
+              <input type="time" id="meal-editor-time">
+            </label>
+          </div>
+          <div style="margin: 10px 0;">
+            <div style="font-size: 0.9rem; font-weight: bold; margin-bottom: 6px;">نوع الوجبة (اختياري)</div>
+            <div id="meal-editor-type-chips" style="display: flex; gap: 6px; flex-wrap: wrap;"></div>
+          </div>
+          <label>ملاحظة (اختياري)
+            <input type="text" id="meal-editor-note" placeholder="اكتب ملاحظة...">
+          </label>
+          <div id="meal-editor-shared-slot"></div>
+          <button type="button" id="meal-editor-save-btn" style="width: 100%; padding: 12px; margin-top: 12px;">حفظ التعديل</button>
+          <div style="display: flex; gap: 8px; margin-top: 8px;">
+            <button type="button" id="meal-editor-delete-btn" class="delete-btn" style="flex: 1;">مسح الوجبة</button>
+            <button type="button" id="meal-editor-cancel-btn" class="cancel-btn" style="flex: 1;">إلغاء</button>
+          </div>
+        </section>
+      </div>
+
       <!-- الواجهة 2: الأطباق والأقسام -->
       <div id="food-dishes-view" style="display: none;">
 
@@ -137,10 +166,12 @@
                 <option value="طبق صغير">طبق صغير</option>
                 <option value="طبق كبير">طبق كبير</option>
                 <option value="رغيف">رغيف</option>
-                <option value="نص رغيف">نص رغيف</option>
                 <option value="قطعة">قطعة</option>
                 <option value="معلقة">معلقة</option>
                 <option value="كوباية">كوباية</option>
+                <option value="علبة">علبة</option>
+                <option value="زجاجة">زجاجة</option>
+                <option value="مج">مج</option>
                 <option value="واحدة">واحدة</option>
                 <option value="__custom__">وحدة تانية (اكتبها بنفسك)...</option>
               </select>
@@ -167,6 +198,19 @@
               </label>
               <label>الصوديوم بالمليجرام
                 <input type="number" id="dish-sodium" min="0" step="1" placeholder="اختياري، مثلاً: 150">
+              </label>
+              <label>حجم الوحدة بالملي (للمشروبات)
+                <input type="number" id="dish-unit-ml" min="0" step="1" placeholder="اختياري، مثلاً: 330">
+              </label>
+              <label>الكافيين بالمليجرام
+                <input type="number" id="dish-caffeine" min="0" step="1" placeholder="اختياري، مثلاً: 80">
+              </label>
+              <label>وزن الوحدة بالجرام
+                <input type="number" id="dish-unit-grams" min="0" step="0.1" placeholder="اختياري، مثلاً: 250">
+              </label>
+              <label style="display: flex; align-items: center; gap: 8px;">
+                <input type="checkbox" id="dish-is-diet" style="width: auto; margin: 0;">
+                دايت / من غير سكر
               </label>
             </details>
             <label>مستوى الموثوقية
@@ -225,6 +269,7 @@
             <ul id="weigh-once-list"></ul>
           </div>
           <button type="button" id="copy-needs-numbers-btn" style="margin-bottom: 12px;">📋 نسخ القائمة</button>
+          <textarea id="copy-needs-fallback" readonly style="display: none; width: 100%; min-height: 110px; margin-bottom: 12px;"></textarea>
           <ul id="needs-numbers-list"></ul>
         </section>
       </div>
@@ -278,6 +323,7 @@
           <input type="file" id="import-file" accept=".json">
         </label>
         <p>آخر نسخة: <span id="last-backup">لسه ما اتعملتش</span></p>
+        <p id="persistent-storage-status">التخزين الدائم: غير مفعّل (المتصفح قرر)</p>
       </section>
     </div>
 
@@ -326,6 +372,20 @@
         </label>
       </div>
 
+      <details id="fast-meal-options" style="margin-bottom: 10px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 6px 10px;">
+        <summary style="cursor: pointer; font-size: 0.9rem; color: #0f766e; font-weight: bold;">خيارات</summary>
+        <div style="margin-top: 8px;">
+          <div style="font-size: 0.85rem; font-weight: bold; margin-bottom: 6px;">نوع الوجبة (اختياري)</div>
+          <div id="fast-meal-type-chips" style="display: flex; gap: 6px; flex-wrap: wrap;"></div>
+          <details id="fast-meal-note-details" style="margin-top: 10px;">
+            <summary style="cursor: pointer; font-size: 0.85rem; color: #0f766e;">+ ملاحظة</summary>
+            <input type="text" id="fast-meal-note" placeholder="اكتب ملاحظة..." style="margin-top: 6px;">
+          </details>
+        </div>
+      </details>
+
+      <div id="fast-shared-slot">
+      <div id="fast-shared-content">
       <!-- اقتراح نفس وجبة امبارح -->
       <div id="yesterday-meal-box" style="display: none; margin-bottom: 10px; padding: 10px; background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 8px;">
         <button type="button" id="yesterday-meal-btn" class="secondary-btn" style="width: 100%; margin: 0;">نفس وجبة امبارح؟</button>
@@ -370,6 +430,9 @@
         <div id="fast-basket-total" class="meal-totals-box" style="display: none; margin-top: 8px; padding: 8px 12px; font-size: 0.9rem;"></div>
       </div>
 
+      </div>
+      </div>
+
       <!-- أزرار الحفظ والإجراءات -->
       <div style="margin-top: 14px;">
         <button type="button" id="fast-save-btn" style="width: 100%; padding: 12px; font-size: 1.05rem; background: #0f766e; color: white; border-radius: 8px; border: none; font-weight: bold; cursor: pointer;">حفظ</button>
@@ -387,6 +450,7 @@
     <div class="toast-actions">
       <button type="button" id="toast-edit-btn" class="toast-btn">تعديل</button>
       <button type="button" id="toast-undo-btn" class="toast-btn toast-undo">تراجع</button>
+      <button type="button" id="toast-action-btn" class="toast-btn" style="display: none;"></button>
     </div>
   </div>
 

@@ -14,6 +14,22 @@ function normalizeArabic(text) {
     .trim();
 }
 
+function findDuplicateDish(name, ignoreId, dishes) {
+  const normalized = normalizeArabic(name);
+  if (!normalized) return null;
+  return (dishes || []).find(function (dish) {
+    return dish.id !== ignoreId && normalizeArabic(dish.name) === normalized;
+  }) || null;
+}
+
+function mealCardTitle(occasion, items) {
+  if (occasion && occasion.mealType) return occasion.mealType;
+  const names = (items || []).map(function (item) { return item.label; }).filter(Boolean);
+  if (names.length === 0) return "وجبة من غير أصناف";
+  if (names.length <= 2) return names.join("، ");
+  return names[0] + "، " + names[1] + " +" + (names.length - 2);
+}
+
 function hasCaloriesValue(val) {
   return val !== null && val !== undefined && val !== "" && !Number.isNaN(Number(val));
 }
@@ -142,6 +158,8 @@ function switchFoodSubView(view) {
   subnavDishesBtn.classList.toggle("active", view === "dishes");
   if (subnavNeedsBtn) subnavNeedsBtn.classList.toggle("active", view === "needs");
 
+  const mealEditorView = document.getElementById("meal-editor-view");
+  if (mealEditorView) mealEditorView.style.display = "none";
   foodMealsView.style.display = (view === "meals") ? "block" : "none";
   foodWeeklyView.style.display = (view === "weekly") ? "block" : "none";
   foodDishesView.style.display = (view === "dishes") ? "block" : "none";
@@ -213,7 +231,7 @@ async function showCategories() {
     del.addEventListener("click", async function () {
       const used = await db.dishes.where("categoryId").equals(c.id).count();
       if (used > 0) {
-        alert("القسم ده فيه أطباق، امسح الأطباق أو انقلها الأول");
+        showFastToast("القسم ده فيه أطباق، امسحها أو انقلها الأول", false, null);
         return;
       }
       if (confirm("تمسح القسم ده؟\n" + c.name)) {
@@ -240,7 +258,7 @@ categoryForm.addEventListener("submit", async function (event) {
     return c.name.toLowerCase() === name.toLowerCase();
   });
   if (exists) {
-    alert("القسم ده موجود بالفعل");
+    showFastToast("القسم ده موجود بالفعل", false, null);
     return;
   }
 
@@ -264,6 +282,10 @@ const dishCarbsInput = document.getElementById("dish-carbs");
 const dishFatInput = document.getElementById("dish-fat");
 const dishSugarInput = document.getElementById("dish-sugar");
 const dishSodiumInput = document.getElementById("dish-sodium");
+const dishUnitMlInput = document.getElementById("dish-unit-ml");
+const dishCaffeineInput = document.getElementById("dish-caffeine");
+const dishUnitGramsInput = document.getElementById("dish-unit-grams");
+const dishIsDietInput = document.getElementById("dish-is-diet");
 const dishNutritionDetails = document.getElementById("dish-nutrition-details");
 const dishReliabilitySelect = document.getElementById("dish-reliability");
 const dishSubmitBtn = document.getElementById("dish-submit-btn");
@@ -278,10 +300,12 @@ const STANDARD_UNITS = [
   "طبق صغير",
   "طبق كبير",
   "رغيف",
-  "نص رغيف",
   "قطعة",
   "معلقة",
   "كوباية",
+  "علبة",
+  "زجاجة",
+  "مج",
   "واحدة"
 ];
 
@@ -297,6 +321,7 @@ dishUnitSelect.addEventListener("change", function () {
 
 function resetDishForm() {
   dishForm.reset();
+  dishIsDietInput.checked = false;
   dishNutritionDetails.open = false;
   editingDishId = null;
   dishCustomUnitLabel.style.display = "none";
@@ -333,11 +358,15 @@ function openDishForEdit(d, focusCalories) {
   dishProteinInput.value = (d.protein !== null && d.protein !== undefined) ? d.protein : "";
   dishCarbsInput.value = (d.carbs !== null && d.carbs !== undefined) ? d.carbs : "";
   dishFatInput.value = (d.fat !== null && d.fat !== undefined) ? d.fat : "";
-  dishNutritionDetails.open = [d.protein, d.carbs, d.fat, d.sugar, d.sodium].some(function (value) {
+  dishNutritionDetails.open = [d.protein, d.carbs, d.fat, d.sugar, d.sodium, d.unitMl, d.caffeine, d.unitGrams].some(function (value) {
     return value !== null && value !== undefined && value !== "";
-  });
+  }) || d.isDiet === true;
   dishSugarInput.value = (d.sugar !== null && d.sugar !== undefined) ? d.sugar : "";
   dishSodiumInput.value = (d.sodium !== null && d.sodium !== undefined) ? d.sodium : "";
+  dishUnitMlInput.value = (d.unitMl !== null && d.unitMl !== undefined) ? d.unitMl : "";
+  dishCaffeineInput.value = (d.caffeine !== null && d.caffeine !== undefined) ? d.caffeine : "";
+  dishUnitGramsInput.value = (d.unitGrams !== null && d.unitGrams !== undefined) ? d.unitGrams : "";
+  dishIsDietInput.checked = d.isDiet === true;
   dishReliabilitySelect.value = normalizeReliability(d.reliability);
 
   dishSubmitBtn.textContent = "حفظ التعديل";
@@ -426,6 +455,18 @@ async function showDishes() {
       if (d.sodium !== null && d.sodium !== undefined && d.sodium !== "") {
         desc += " | صوديوم: " + d.sodium + " ملجم";
       }
+      if (d.unitMl !== null && d.unitMl !== undefined && d.unitMl !== "") {
+        desc += " | الحجم: " + d.unitMl + " مل";
+      }
+      if (d.caffeine !== null && d.caffeine !== undefined && d.caffeine !== "") {
+        desc += " | كافيين: " + d.caffeine + " ملجم";
+      }
+      if (d.unitGrams !== null && d.unitGrams !== undefined && d.unitGrams !== "") {
+        desc += " | وزن الوحدة: " + d.unitGrams + " جم";
+      }
+      if (d.isDiet === true) {
+        desc += " | دايت / من غير سكر";
+      }
       const consistencyNote = dishMacroConsistencyNote(d);
       if (consistencyNote) {
         desc += " | " + consistencyNote;
@@ -505,20 +546,25 @@ dishForm.addEventListener("submit", async function (event) {
   const fat = dishFatInput.value !== "" ? Number(dishFatInput.value) : null;
   const sugar = dishSugarInput.value !== "" ? Number(dishSugarInput.value) : null;
   const sodium = dishSodiumInput.value !== "" ? Number(dishSodiumInput.value) : null;
+  const unitMl = dishUnitMlInput.value !== "" ? Number(dishUnitMlInput.value) : null;
+  const caffeine = dishCaffeineInput.value !== "" ? Number(dishCaffeineInput.value) : null;
+  const unitGrams = dishUnitGramsInput.value !== "" ? Number(dishUnitGramsInput.value) : null;
+  const isDiet = dishIsDietInput.checked ? true : null;
   const reliability = normalizeReliability(dishReliabilitySelect.value);
 
   if (!name) {
-    alert("من فضلك اكتب اسم الطبق");
+    showFastToast("اكتب اسم الطبق الأول", false, null);
     return;
   }
 
   const allDishes = await db.dishes.toArray();
-  const duplicate = allDishes.some(function (d) {
-    return d.name.trim().toLowerCase() === name.toLowerCase() && d.id !== editingDishId;
-  });
+  const duplicate = findDuplicateDish(name, editingDishId, allDishes);
 
   if (duplicate) {
-    alert("في طبق متسجل بنفس الاسم ده بالفعل");
+    showFastToast("في طبق بنفس الاسم: " + duplicate.name, false, null, null, "استخدم الموجود", function () {
+      switchFoodSubView("dishes");
+      openDishForEdit(duplicate, false);
+    });
     return;
   }
 
@@ -532,6 +578,10 @@ dishForm.addEventListener("submit", async function (event) {
     fat: fat,
     sugar: sugar,
     sodium: sodium,
+    unitMl: unitMl,
+    caffeine: caffeine,
+    unitGrams: unitGrams,
+    isDiet: isDiet,
     reliability: reliability
   };
 
@@ -574,11 +624,8 @@ selectedDayInput.value = currentViewingDate;
 // إنشاء أو إيجاد صنف مؤقت عند اختيار "أكلت حاجة تانية"
 async function createOrGetTempDish(name, unit, approxCalories) {
   const trimmed = name.trim();
-  const norm = normalizeArabic(trimmed);
   const allDishes = await db.dishes.toArray();
-  const existing = allDishes.find(function (d) {
-    return normalizeArabic(d.name) === norm;
-  });
+  const existing = findDuplicateDish(trimmed, null, allDishes);
   if (existing) {
     return existing;
   }
@@ -593,6 +640,10 @@ async function createOrGetTempDish(name, unit, approxCalories) {
     fat: null,
     sugar: null,
     sodium: null,
+    unitMl: null,
+    caffeine: null,
+    unitGrams: null,
+    isDiet: null,
     reliability: "low",
     isTemporary: true
   };
@@ -859,9 +910,19 @@ async function showLoggedMeals() {
     header.className = "occasion-header";
 
     const titleDiv = document.createElement("div");
-    const nameStr = occ.name || "وجبة";
+    const nameStr = mealCardTitle(occ, items);
     const timeStr = occ.time ? (" - " + occ.time) : "";
-    titleDiv.innerHTML = "<strong>" + nameStr + "</strong> <small style='color:#64748b;'>(" + occ.date + timeStr + ")</small>";
+    const titleStrong = document.createElement("strong");
+    titleStrong.textContent = nameStr;
+    const titleSmall = document.createElement("small");
+    titleSmall.style.color = "#64748b";
+    titleSmall.textContent = " (" + occ.date + timeStr + ")";
+    titleDiv.appendChild(titleStrong);
+    titleDiv.appendChild(titleSmall);
+    card.style.cursor = "pointer";
+    card.addEventListener("click", function () {
+      openMealEditor(occ.id);
+    });
 
     const badgeWrap = document.createElement("div");
     badgeWrap.style.display = "flex";
@@ -928,16 +989,7 @@ async function showLoggedMeals() {
       itemDelBtn.title = "مسح هذا الصنف من الوجبة";
       itemDelBtn.addEventListener("click", async function (e) {
         e.stopPropagation();
-        if (confirm('تمسح الصنف ده ("' + it.label + '") من الوجبة؟')) {
-          await db.transaction("rw", db.eatingOccasions, db.occasionItems, async function () {
-            await db.occasionItems.delete(it.id);
-            const remaining = await db.occasionItems.where("occasionId").equals(occ.id).count();
-            if (remaining === 0) {
-              await db.eatingOccasions.delete(occ.id);
-            }
-          });
-          await refreshAllFoodViews();
-        }
+        await deleteMealItemWithUndo(occ, it, items.length);
       });
 
       li.appendChild(itemInfo);
@@ -967,7 +1019,7 @@ async function showLoggedMeals() {
     editBtn.textContent = "تعديل الوجبة";
     editBtn.addEventListener("click", function (e) {
       e.stopPropagation();
-      openFastLogSheet(occ.id);
+      openMealEditor(occ.id);
     });
 
     const delBtn = document.createElement("button");
@@ -976,13 +1028,7 @@ async function showLoggedMeals() {
     delBtn.textContent = "مسح الوجبة";
     delBtn.addEventListener("click", async function (e) {
       e.stopPropagation();
-      if (confirm("تمسح الوجبة دي وكل أصنافها؟\n" + (occ.name || "وجبة") + " بتاريخ " + occ.date)) {
-        await db.transaction("rw", db.eatingOccasions, db.occasionItems, async function () {
-          await db.occasionItems.where("occasionId").equals(occ.id).delete();
-          await db.eatingOccasions.delete(occ.id);
-        });
-        await refreshAllFoodViews();
-      }
+      await deleteMealWithUndo(occ, items);
     });
 
     const saveAsMealBtn = document.createElement("button");
@@ -991,18 +1037,47 @@ async function showLoggedMeals() {
     saveAsMealBtn.style.padding = "5px 10px";
     saveAsMealBtn.textContent = "⭐ احفظها كوجبة";
     saveAsMealBtn.title = "حفظ هذه الوجبة كوجبة جاهزة للاستخدام بضغطة واحدة لاحقاً";
-    saveAsMealBtn.addEventListener("click", async function (e) {
+    const saveAsBox = document.createElement("div");
+    saveAsBox.style.display = "none";
+    saveAsBox.style.marginTop = "10px";
+    const saveAsInput = document.createElement("input");
+    saveAsInput.type = "text";
+    saveAsInput.value = mealCardTitle(occ, items);
+    saveAsInput.placeholder = "اسم الوجبة الجاهزة";
+    const saveAsConfirmBtn = document.createElement("button");
+    saveAsConfirmBtn.type = "button";
+    saveAsConfirmBtn.textContent = "حفظ الوجبة الجاهزة";
+    const saveAsCancelBtn = document.createElement("button");
+    saveAsCancelBtn.type = "button";
+    saveAsCancelBtn.className = "cancel-btn";
+    saveAsCancelBtn.textContent = "إلغاء";
+    saveAsBox.appendChild(saveAsInput);
+    saveAsBox.appendChild(saveAsConfirmBtn);
+    saveAsBox.appendChild(saveAsCancelBtn);
+    saveAsBox.addEventListener("click", function (e) { e.stopPropagation(); });
+
+    saveAsMealBtn.addEventListener("click", function (e) {
       e.stopPropagation();
-      const defaultName = occ.name || ("وجبة " + occ.date);
-      const name = prompt("اكتب اسماً لحفظ الوجبة كوجبة جاهزة (مثلاً: فطاري اليومي):", defaultName);
-      if (!name || !name.trim()) return;
+      saveAsBox.style.display = saveAsBox.style.display === "none" ? "block" : "none";
+      if (saveAsBox.style.display === "block") saveAsInput.focus();
+    });
+    saveAsCancelBtn.addEventListener("click", function () {
+      saveAsBox.style.display = "none";
+    });
+    saveAsConfirmBtn.addEventListener("click", async function (e) {
+      e.stopPropagation();
+      const name = saveAsInput.value.trim();
+      if (!name) {
+        showFastToast("اكتب اسم الوجبة الجاهزة الأول", false, null);
+        return;
+      }
 
       const allSaved = await db.savedMeals.toArray();
       const exists = allSaved.some(function (m) {
-        return m.name.trim().toLowerCase() === name.trim().toLowerCase();
+        return m.name.trim().toLowerCase() === name.toLowerCase();
       });
       if (exists) {
-        alert("في وجبة محفوظة بنفس الاسم ده بالفعل");
+        showFastToast("في وجبة محفوظة بنفس الاسم ده بالفعل", false, null);
         return;
       }
 
@@ -1023,6 +1098,7 @@ async function showLoggedMeals() {
             unitProtein: it.unitProtein,
             unitCarbs: it.unitCarbs,
             unitFat: it.unitFat,
+            unitGrams: it.unitGrams,
             sugar: it.sugar,
             sodium: it.sodium,
             reliability: normalizeReliability(it.reliability)
@@ -1030,7 +1106,8 @@ async function showLoggedMeals() {
         })
       });
 
-      showFastToast('تم حفظ "' + name.trim() + '" كوجبة جاهزة', false, null);
+      saveAsBox.style.display = "none";
+      showFastToast('تم حفظ "' + name + '" كوجبة جاهزة', false, null);
       await showSavedMeals();
       if (typeof renderFastSavedMeals === "function") {
         await renderFastSavedMeals();
@@ -1041,6 +1118,7 @@ async function showLoggedMeals() {
     actions.appendChild(saveAsMealBtn);
     actions.appendChild(delBtn);
     card.appendChild(actions);
+    card.appendChild(saveAsBox);
 
     loggedMealsListEl.appendChild(card);
   }
@@ -1095,19 +1173,25 @@ nextWeekBtn.addEventListener("click", function () {
 // دالة فحص التقييم (Placeholder حتى اكتمال 14 يوم تسجيل)
 async function getFoodVerdict() {
   const occasions = await db.eatingOccasions.toArray();
-  const uniqueDays = new Set(occasions.map(function (o) { return o.date; }));
+  const mealsPerDay = {};
+  occasions.forEach(function (occasion) {
+    mealsPerDay[occasion.date] = (mealsPerDay[occasion.date] || 0) + 1;
+  });
+  const daysLogged = Object.keys(mealsPerDay).filter(function (date) {
+    return mealsPerDay[date] >= 2;
+  }).length;
 
-  if (uniqueDays.size < 14) {
+  if (daysLogged < 14) {
     return {
       ready: false,
-      daysLogged: uniqueDays.size,
-      message: "لسه بدري (التقييم وحد السعرات بيظهروا بعد أسبوعين من تسجيل الأكل — متسجل حالياً: " + uniqueDays.size + " من 14 يوم)."
+      daysLogged: daysLogged,
+      message: "لسه بدري (التقييم وحد السعرات بيظهروا بعد أسبوعين من تسجيل الأكل — متسجل حالياً: " + daysLogged + " من 14 يوم)."
     };
   }
 
   return {
     ready: true,
-    daysLogged: uniqueDays.size,
+    daysLogged: daysLogged,
     message: "تم اكتمال أسبوعين من التسجيل! تقييم النمط الأسبوعي هيكون جاهز في الشريحة 4."
   };
 }
@@ -1257,11 +1341,29 @@ const fastToast = document.getElementById("fast-toast");
 const toastText = document.getElementById("toast-text");
 const toastEditBtn = document.getElementById("toast-edit-btn");
 const toastUndoBtn = document.getElementById("toast-undo-btn");
+const toastActionBtn = document.getElementById("toast-action-btn");
+const fastMealTypeChips = document.getElementById("fast-meal-type-chips");
+const fastMealNoteInput = document.getElementById("fast-meal-note");
+const fastMealOptions = document.getElementById("fast-meal-options");
+const fastMealNoteDetails = document.getElementById("fast-meal-note-details");
+const mealEditorView = document.getElementById("meal-editor-view");
+const mealEditorDate = document.getElementById("meal-editor-date");
+const mealEditorTime = document.getElementById("meal-editor-time");
+const mealEditorTypeChips = document.getElementById("meal-editor-type-chips");
+const mealEditorNoteInput = document.getElementById("meal-editor-note");
+const mealEditorSharedSlot = document.getElementById("meal-editor-shared-slot");
+const fastSharedSlot = document.getElementById("fast-shared-slot");
+const fastSharedContent = document.getElementById("fast-shared-content");
 
 let fastBasketItems = [];
 let fastEditingOccasionId = null;
 let lastSavedOccasionId = null;
 let toastTimeoutId = null;
+let toastUndoAction = null;
+let toastActionCallback = null;
+let selectedMealType = "";
+let isMealEditorOpen = false;
+const MEAL_TYPES = ["فطار", "غداء", "عشاء", "سناك", "مشروب", "أخرى"];
 
 const FAST_QTY_STEPS = [0.25, 0.5, 1, 1.5, 2, 3];
 const FAST_QTY_LABELS = {
@@ -1280,6 +1382,37 @@ function getCurrentTimeString() {
   return h + ":" + m;
 }
 
+function renderMealTypeChips() {
+  [fastMealTypeChips, mealEditorTypeChips].forEach(function (container) {
+    if (!container) return;
+    container.innerHTML = "";
+    MEAL_TYPES.forEach(function (type) {
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = "saved-meal-chip";
+      chip.textContent = type;
+      if (selectedMealType === type) {
+        chip.style.background = "#0f766e";
+        chip.style.color = "#fff";
+      }
+      chip.addEventListener("click", function () {
+        selectedMealType = selectedMealType === type ? "" : type;
+        renderMealTypeChips();
+      });
+      container.appendChild(chip);
+    });
+  });
+}
+
+function setMealOptions(mealType, note) {
+  selectedMealType = MEAL_TYPES.includes(mealType) ? mealType : "";
+  if (fastMealNoteInput) fastMealNoteInput.value = note || "";
+  if (mealEditorNoteInput) mealEditorNoteInput.value = note || "";
+  if (fastMealOptions) fastMealOptions.open = false;
+  if (fastMealNoteDetails) fastMealNoteDetails.open = !!note;
+  renderMealTypeChips();
+}
+
 // فتح شيت تسجيل الأكل السريع
 async function openFastLogSheet(editOccasionId = null) {
   if (editOccasionId) {
@@ -1294,6 +1427,7 @@ async function openFastLogSheet(editOccasionId = null) {
     fastBasketItems = items.map(function (it) {
       return resolveBasketItem(it, dishesById);
     });
+    setMealOptions(occ.mealType || "", occ.note || "");
     fastSaveBtn.textContent = "حفظ التعديل";
     fastEditActions.style.display = "flex";
   } else {
@@ -1302,6 +1436,7 @@ async function openFastLogSheet(editOccasionId = null) {
     fastLogDate.value = formatDateString(new Date());
     fastLogTime.value = getCurrentTimeString();
     fastBasketItems = [];
+    setMealOptions("", "");
     fastSaveBtn.textContent = "حفظ";
     fastEditActions.style.display = "none";
   }
@@ -1318,6 +1453,44 @@ async function openFastLogSheet(editOccasionId = null) {
 function closeFastLogSheet() {
   fastLogModal.style.display = "none";
 }
+
+async function openMealEditor(occasionId) {
+  await openFastLogSheet(occasionId);
+  if (!fastEditingOccasionId) return;
+  closeFastLogSheet();
+  mealEditorDate.value = fastLogDate.value;
+  mealEditorTime.value = fastLogTime.value;
+  mealEditorNoteInput.value = fastMealNoteInput.value;
+  renderMealTypeChips();
+  mealEditorSharedSlot.appendChild(fastSharedContent);
+  foodMealsView.style.display = "none";
+  foodWeeklyView.style.display = "none";
+  foodDishesView.style.display = "none";
+  if (foodNeedsView) foodNeedsView.style.display = "none";
+  mealEditorView.style.display = "block";
+  isMealEditorOpen = true;
+  window.scrollTo(0, 0);
+}
+
+function closeMealEditor() {
+  if (fastSharedContent && fastSharedSlot) fastSharedSlot.appendChild(fastSharedContent);
+  mealEditorView.style.display = "none";
+  isMealEditorOpen = false;
+  switchFoodSubView("meals");
+}
+
+document.getElementById("meal-editor-back-btn").addEventListener("click", closeMealEditor);
+document.getElementById("meal-editor-cancel-btn").addEventListener("click", closeMealEditor);
+document.getElementById("meal-editor-save-btn").addEventListener("click", function () {
+  saveFastMeal("editor");
+});
+document.getElementById("meal-editor-delete-btn").addEventListener("click", async function () {
+  if (!fastEditingOccasionId) return;
+  const occasion = await db.eatingOccasions.get(fastEditingOccasionId);
+  const items = await db.occasionItems.where("occasionId").equals(fastEditingOccasionId).toArray();
+  closeMealEditor();
+  if (occasion) await deleteMealWithUndo(occasion, items);
+});
 
 fastLogClose.addEventListener("click", closeFastLogSheet);
 fastLogBackdrop.addEventListener("click", closeFastLogSheet);
@@ -1340,7 +1513,7 @@ if (fastCustomAddBtn) {
   fastCustomAddBtn.addEventListener("click", async function () {
     const name = fastCustomLabel.value.trim();
     if (!name) {
-      alert("من فضلك اكتب اسم الصنف");
+      showFastToast("اكتب اسم الصنف الأول", false, null);
       return;
     }
     const cals = fastCustomCalories.value !== "" ? Number(fastCustomCalories.value) : null;
@@ -1356,6 +1529,7 @@ if (fastCustomAddBtn) {
       unitProtein: hasNumberValue(tempDish.protein) ? Number(tempDish.protein) : null,
       unitCarbs: hasNumberValue(tempDish.carbs) ? Number(tempDish.carbs) : null,
       unitFat: hasNumberValue(tempDish.fat) ? Number(tempDish.fat) : null,
+      unitGrams: hasNumberValue(tempDish.unitGrams) ? Number(tempDish.unitGrams) : null,
       manualCalories: hasCaloriesValue(cals) ? Number(cals) : undefined,
       grams: null,
       sugar: null,
@@ -1409,6 +1583,7 @@ function resolveBasketItem(saved, dishesById) {
       unitProtein: hasNumberValue(saved.unitProtein) ? Number(saved.unitProtein) : null,
       unitCarbs: hasNumberValue(saved.unitCarbs) ? Number(saved.unitCarbs) : null,
       unitFat: hasNumberValue(saved.unitFat) ? Number(saved.unitFat) : null,
+      unitGrams: hasNumberValue(saved.unitGrams) ? Number(saved.unitGrams) : (dish && hasNumberValue(dish.unitGrams) ? Number(dish.unitGrams) : null),
       manualCalories: (savedCal !== null && savedCal !== expected) ? savedCal : undefined,
       grams: saved.grams || null,
       sugar: hasNumberValue(saved.sugar) ? Number((Number(saved.sugar) / mult).toFixed(2)) : null,
@@ -1432,6 +1607,7 @@ function resolveBasketItem(saved, dishesById) {
       unitProtein: hasNumberValue(dish.protein) ? Number(dish.protein) : null,
       unitCarbs: hasNumberValue(dish.carbs) ? Number(dish.carbs) : null,
       unitFat: hasNumberValue(dish.fat) ? Number(dish.fat) : null,
+      unitGrams: hasNumberValue(dish.unitGrams) ? Number(dish.unitGrams) : null,
       manualCalories: keepSaved ? savedCal : undefined,
       grams: saved.grams || null,
       sugar: dish.sugar,
@@ -1451,6 +1627,7 @@ function resolveBasketItem(saved, dishesById) {
     unitProtein: hasNumberValue(saved.protein) ? Number((Number(saved.protein) / mult).toFixed(2)) : null,
     unitCarbs: hasNumberValue(saved.carbs) ? Number((Number(saved.carbs) / mult).toFixed(2)) : null,
     unitFat: hasNumberValue(saved.fat) ? Number((Number(saved.fat) / mult).toFixed(2)) : null,
+    unitGrams: hasNumberValue(saved.unitGrams) ? Number(saved.unitGrams) : null,
     manualCalories: (savedCal !== null) ? savedCal : undefined,
     grams: saved.grams || null,
     sugar: (saved.sugar !== null && saved.sugar !== undefined) ? Number((saved.sugar / mult).toFixed(2)) : null,
@@ -1798,6 +1975,7 @@ function addDishToFastBasket(dish) {
       unitProtein: hasNumberValue(dish.protein) ? Number(dish.protein) : null,
       unitCarbs: hasNumberValue(dish.carbs) ? Number(dish.carbs) : null,
       unitFat: hasNumberValue(dish.fat) ? Number(dish.fat) : null,
+      unitGrams: hasNumberValue(dish.unitGrams) ? Number(dish.unitGrams) : null,
       manualCalories: undefined,
       grams: null,
       sugar: dish.sugar,
@@ -1913,7 +2091,9 @@ function renderFastBasket() {
 
     const gramsLabel = document.createElement("label");
     gramsLabel.className = "basket-input-label";
-    gramsLabel.textContent = "جرام (اختياري): ";
+    gramsLabel.textContent = hasNumberValue(item.unitGrams) && Number(item.unitGrams) > 0
+      ? "جرام (بيحسب الكمية): "
+      : "جرام (للتسجيل فقط): ";
     const gramsInput = document.createElement("input");
     gramsInput.type = "number";
     gramsInput.placeholder = "جم";
@@ -1921,6 +2101,10 @@ function renderFastBasket() {
     gramsInput.value = item.grams || "";
     gramsInput.addEventListener("change", function () {
       item.grams = gramsInput.value ? Number(gramsInput.value) : null;
+      if (item.grams !== null && item.grams > 0 && hasNumberValue(item.unitGrams) && Number(item.unitGrams) > 0) {
+        item.multiplier = Number((item.grams / Number(item.unitGrams)).toFixed(2));
+        renderFastBasket();
+      }
     });
     gramsLabel.appendChild(gramsInput);
     extraInputs.appendChild(gramsLabel);
@@ -1962,15 +2146,18 @@ function renderFastBasket() {
   fastBasketTotal.innerHTML = totalText;
 }
 
-// حفظ الوجبة السريعة
-fastSaveBtn.addEventListener("click", async function () {
+// حفظ الوجبة من الشيت أو صفحة التعديل الكاملة
+async function saveFastMeal(source) {
   if (fastBasketItems.length === 0) {
-    alert("من فضلك اختر صنفاً واحداً على الأقل بالضغط على الأكلات فوق");
+    showFastToast("اختر صنفاً واحداً على الأقل الأول", false, null);
     return;
   }
 
-  const date = fastLogDate.value || formatDateString(new Date());
-  const time = fastLogTime.value || "";
+  const isEditor = source === "editor";
+  const date = (isEditor ? mealEditorDate.value : fastLogDate.value) || formatDateString(new Date());
+  const time = (isEditor ? mealEditorTime.value : fastLogTime.value) || "";
+  const note = (isEditor ? mealEditorNoteInput.value : fastMealNoteInput.value).trim();
+  const mealType = selectedMealType || "";
   const usedDishIds = fastBasketItems.map(function (it) { return it.dishId; });
 
   const wasFastEditing = !!fastEditingOccasionId;
@@ -1978,14 +2165,15 @@ fastSaveBtn.addEventListener("click", async function () {
 
   await db.transaction("rw", db.eatingOccasions, db.occasionItems, async function () {
     if (wasFastEditing) {
-      await db.eatingOccasions.update(savedOccasionId, { date: date, time: time });
+      await db.eatingOccasions.update(savedOccasionId, { date: date, time: time, mealType: mealType, note: note });
       await db.occasionItems.where("occasionId").equals(savedOccasionId).delete();
     } else {
       savedOccasionId = await db.eatingOccasions.add({
         date: date,
         time: time,
         name: "",
-        note: ""
+        mealType: mealType,
+        note: note
       });
     }
 
@@ -2014,6 +2202,7 @@ fastSaveBtn.addEventListener("click", async function () {
         unitProtein: hasNumberValue(it.unitProtein) ? Number(it.unitProtein) : null,
         unitCarbs: hasNumberValue(it.unitCarbs) ? Number(it.unitCarbs) : null,
         unitFat: hasNumberValue(it.unitFat) ? Number(it.unitFat) : null,
+        unitGrams: hasNumberValue(it.unitGrams) ? Number(it.unitGrams) : null,
         sugar: hasNumberValue(it.sugar) ? Number((Number(it.sugar) * it.multiplier).toFixed(1)) : null,
         sodium: hasNumberValue(it.sodium) ? Math.round(Number(it.sodium) * it.multiplier) : null,
         reliability: normalizeReliability(it.reliability)
@@ -2022,33 +2211,44 @@ fastSaveBtn.addEventListener("click", async function () {
   });
 
   const promoted = await promoteEligibleTemporaryDishes(usedDishIds);
-  closeFastLogSheet();
+  if (isEditor) {
+    closeMealEditor();
+  } else {
+    closeFastLogSheet();
+  }
+  currentViewingDate = date;
+  selectedDayInput.value = date;
   await refreshAllFoodViews();
   const extraMsg = promoted.length > 0
     ? ((wasFastEditing ? " — تم تثبيت: " : " — أصبح دائم: ") + promoted.join("، "))
     : "";
   showFastToast((wasFastEditing ? "تم تعديل الوجبة" : "تم الحفظ") + extraMsg, true, savedOccasionId);
+}
+
+fastSaveBtn.addEventListener("click", function () {
+  saveFastMeal("sheet");
 });
 // مسح الوجبة من داخل شيت التعديل
 fastDeleteOccasionBtn.addEventListener("click", async function () {
   if (!fastEditingOccasionId) return;
-  if (confirm("تمسح الوجبة دي بالكامل؟")) {
-    await db.transaction("rw", db.eatingOccasions, db.occasionItems, async function () {
-      await db.occasionItems.where("occasionId").equals(fastEditingOccasionId).delete();
-      await db.eatingOccasions.delete(fastEditingOccasionId);
-    });
-    closeFastLogSheet();
-    await refreshAllFoodViews();
-    showFastToast("تم مسح الوجبة", false, null);
-  }
+  const occasion = await db.eatingOccasions.get(fastEditingOccasionId);
+  const items = await db.occasionItems.where("occasionId").equals(fastEditingOccasionId).toArray();
+  closeFastLogSheet();
+  if (occasion) await deleteMealWithUndo(occasion, items);
 });
 
 // وظائف التوست (Toast)
-function showFastToast(msg, canUndo, occasionId) {
+function showFastToast(msg, canUndo, occasionId, undoAction, actionLabel, actionCallback) {
   if (toastTimeoutId) clearTimeout(toastTimeoutId);
   toastText.textContent = msg;
   toastUndoBtn.style.display = canUndo ? "inline-block" : "none";
   toastEditBtn.style.display = occasionId ? "inline-block" : "none";
+  toastUndoAction = undoAction || null;
+  toastActionCallback = actionCallback || null;
+  if (toastActionBtn) {
+    toastActionBtn.textContent = actionLabel || "";
+    toastActionBtn.style.display = actionLabel && actionCallback ? "inline-block" : "none";
+  }
   lastSavedOccasionId = occasionId;
 
   fastToast.style.display = "flex";
@@ -2064,9 +2264,57 @@ toastEditBtn.addEventListener("click", function () {
   }
 });
 
+if (toastActionBtn) {
+  toastActionBtn.addEventListener("click", async function () {
+    fastToast.style.display = "none";
+    if (toastActionCallback) await toastActionCallback();
+  });
+}
+
+async function deleteMealWithUndo(occasion, items) {
+  const occasionCopy = Object.assign({}, occasion);
+  const itemCopies = (items || []).map(function (item) { return Object.assign({}, item); });
+  await db.transaction("rw", db.eatingOccasions, db.occasionItems, async function () {
+    await db.occasionItems.where("occasionId").equals(occasionCopy.id).delete();
+    await db.eatingOccasions.delete(occasionCopy.id);
+  });
+  await refreshAllFoodViews();
+  showFastToast("تم المسح", true, null, async function () {
+    await db.transaction("rw", db.eatingOccasions, db.occasionItems, async function () {
+      await db.eatingOccasions.add(occasionCopy);
+      for (const item of itemCopies) await db.occasionItems.add(item);
+    });
+    await refreshAllFoodViews();
+    showFastToast("رجعت الوجبة", false, null);
+  });
+}
+
+async function deleteMealItemWithUndo(occasion, item, itemCount) {
+  const occasionCopy = Object.assign({}, occasion);
+  const itemCopy = Object.assign({}, item);
+  const deletesOccasion = itemCount <= 1;
+  await db.transaction("rw", db.eatingOccasions, db.occasionItems, async function () {
+    await db.occasionItems.delete(itemCopy.id);
+    if (deletesOccasion) await db.eatingOccasions.delete(occasionCopy.id);
+  });
+  await refreshAllFoodViews();
+  showFastToast("تم المسح", true, null, async function () {
+    await db.transaction("rw", db.eatingOccasions, db.occasionItems, async function () {
+      if (deletesOccasion) await db.eatingOccasions.add(occasionCopy);
+      await db.occasionItems.add(itemCopy);
+    });
+    await refreshAllFoodViews();
+    showFastToast("رجع الصنف", false, null);
+  });
+}
+
 toastUndoBtn.addEventListener("click", async function () {
   fastToast.style.display = "none";
-  if (lastSavedOccasionId) {
+  if (toastUndoAction) {
+    const action = toastUndoAction;
+    toastUndoAction = null;
+    await action();
+  } else if (lastSavedOccasionId) {
     await db.transaction("rw", db.eatingOccasions, db.occasionItems, async function () {
       await db.occasionItems.where("occasionId").equals(lastSavedOccasionId).delete();
       await db.eatingOccasions.delete(lastSavedOccasionId);
@@ -2291,7 +2539,7 @@ if (copyNeedsNumbersBtn) {
   copyNeedsNumbersBtn.addEventListener("click", async function () {
     const list = await getNeedsNumbersDishes();
     if (list.length === 0) {
-      alert("مفيش أكلات محتاجة أرقام حالياً");
+      showFastToast("مفيش أكلات محتاجة أرقام حالياً", false, null);
       return;
     }
 
@@ -2320,10 +2568,16 @@ if (copyNeedsNumbersBtn) {
       document.body.removeChild(ta);
     }
 
+    const fallback = document.getElementById("copy-needs-fallback");
     if (copied) {
+      if (fallback) fallback.style.display = "none";
       showFastToast("تم نسخ القائمة (" + list.length + " صنف)", false, null);
-    } else {
-      prompt("انسخ القائمة يدوياً:", lines);
+    } else if (fallback) {
+      fallback.value = lines;
+      fallback.style.display = "block";
+      fallback.focus();
+      fallback.select();
+      showFastToast("انسخ القائمة من الخانة اللي ظهرت", false, null);
     }
   });
 }
@@ -2527,9 +2781,7 @@ async function seedStarterFoodData() {
     }
   }
 
-  const existingDishNames = new Set(existingDishes.map(function (d) {
-    return d.name.trim().toLowerCase();
-  }));
+  const knownDishes = existingDishes.slice();
 
   const starterByName = {};
   for (const item of STARTER_DISHES) {
@@ -2572,7 +2824,7 @@ async function seedStarterFoodData() {
   if (isFirstSeed) {
     for (const item of STARTER_DISHES) {
       const trimmedName = item.name.trim();
-      if (existingDishNames.has(trimmedName.toLowerCase())) {
+      if (findDuplicateDish(trimmedName, null, knownDishes)) {
         skippedCount++;
         continue;
       }
@@ -2588,9 +2840,13 @@ async function seedStarterFoodData() {
         fat: item.fat,
         sugar: item.sugar,
         sodium: null,
+        unitMl: null,
+        caffeine: null,
+        unitGrams: null,
+        isDiet: null,
         reliability: item.reliability || "low"
       });
-      existingDishNames.add(trimmedName.toLowerCase());
+      knownDishes.push({ name: trimmedName });
       addedCount++;
     }
   }

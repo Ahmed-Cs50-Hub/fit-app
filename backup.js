@@ -12,39 +12,67 @@ function showLastBackup() {
   } catch (e) {}
 }
 
-// حفظ نسخة احتياطية (ملف JSON بينزل على جهازك)
-exportBtn.addEventListener("click", async function () {
-  const weights = await db.weights.toArray();
-  const categories = await db.categories.toArray();
-  const dishes = await db.dishes.toArray();
-  const eatingOccasions = await db.eatingOccasions.toArray();
-  const occasionItems = await db.occasionItems.toArray();
-  const savedMeals = await db.savedMeals.toArray();
-
-  const data = {
-    app: "MyFitnessSystem",
-    weights: weights,
-    categories: categories,
-    dishes: dishes,
-    eatingOccasions: eatingOccasions,
-    occasionItems: occasionItems,
-    savedMeals: savedMeals,
-    reminderTimes: (typeof loadReminderTimes === "function") ? loadReminderTimes() : undefined
-  };
-
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-
+function backupDateText() {
   const d = new Date();
   const month = String(d.getMonth() + 1).padStart(2, "0");
   const day = String(d.getDate()).padStart(2, "0");
-  const dateText = d.getFullYear() + "-" + month + "-" + day;
+  return d.getFullYear() + "-" + month + "-" + day;
+}
 
+async function buildBackupData() {
+  return {
+    app: "MyFitnessSystem",
+    formatVersion: 2,
+    weights: await db.weights.toArray(),
+    categories: await db.categories.toArray(),
+    dishes: await db.dishes.toArray(),
+    eatingOccasions: await db.eatingOccasions.toArray(),
+    occasionItems: await db.occasionItems.toArray(),
+    savedMeals: await db.savedMeals.toArray(),
+    reminderTimes: (typeof loadReminderTimes === "function") ? loadReminderTimes() : undefined
+  };
+}
+
+function downloadBackupData(data, filename) {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = "fit-backup-" + dateText + ".json";
+  link.download = filename;
   link.click();
   URL.revokeObjectURL(url);
+}
+
+function showBackupMessage(message) {
+  if (typeof showFastToast === "function") {
+    showFastToast(message, false, null);
+  }
+}
+
+async function initPersistentStorage() {
+  const statusEl = document.getElementById("persistent-storage-status");
+  let persisted = false;
+  try {
+    if (navigator.storage && navigator.storage.persist) {
+      persisted = await navigator.storage.persist();
+    } else if (navigator.storage && navigator.storage.persisted) {
+      persisted = await navigator.storage.persisted();
+    }
+  } catch (e) {
+    persisted = false;
+  }
+  if (statusEl) {
+    statusEl.textContent = persisted
+      ? "التخزين الدائم: مفعّل"
+      : "التخزين الدائم: غير مفعّل (المتصفح قرر)";
+  }
+}
+
+// حفظ نسخة احتياطية (ملف JSON بينزل على جهازك)
+exportBtn.addEventListener("click", async function () {
+  const data = await buildBackupData();
+  const dateText = backupDateText();
+  downloadBackupData(data, "fit-backup-" + dateText + ".json");
 
   try {
     localStorage.setItem("lastBackup", dateText);
@@ -62,10 +90,13 @@ importFile.addEventListener("change", async function () {
     const data = JSON.parse(text);
 
     if (data.app !== "MyFitnessSystem" || !Array.isArray(data.weights)) {
-      alert("الملف ده مش نسخة احتياطية صحيحة");
+      showBackupMessage("الملف ده مش نسخة احتياطية صحيحة");
       importFile.value = "";
       return;
     }
+
+    const safetyData = await buildBackupData();
+    downloadBackupData(safetyData, "fit-before-restore-" + backupDateText() + ".json");
 
     const ok = confirm("الاسترجاع هيمسح البيانات الحالية ويحط اللي في النسخة. تكمل؟");
     if (!ok) {
@@ -124,11 +155,12 @@ importFile.addEventListener("change", async function () {
       if (typeof updateHomeCaloriesSummary === "function") await updateHomeCaloriesSummary();
     }
 
-    alert("تم الاسترجاع بنجاح");
+    showBackupMessage("تم الاسترجاع بنجاح");
   } catch (e) {
-    alert("حصل خطأ في قراءة ملف النسخة الاحتياطية");
+    showBackupMessage("حصل خطأ في قراءة ملف النسخة الاحتياطية");
   }
   importFile.value = "";
 });
 
 showLastBackup();
+initPersistentStorage();
