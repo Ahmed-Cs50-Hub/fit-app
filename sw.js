@@ -1,6 +1,6 @@
 // sw.js — بيخلي التطبيق يشتغل من غير نت
 
-const CACHE_NAME = "fit-app-v16";
+const CACHE_NAME = "fit-app-v17";
 
 const FILES = [
   "./",

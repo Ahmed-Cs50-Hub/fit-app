@@ -67,7 +67,7 @@ Weight record: `{ id, date: "YYYY-MM-DD", value: number (kg), condition: string,
 
 ## 6. Offline cache rules (critical)
 
-`sw.js` caches the app files listed in its `FILES` array under `CACHE_NAME` (currently `fit-app-v16`).
+`sw.js` caches the app files listed in its `FILES` array under `CACHE_NAME` (currently `fit-app-v17`).
 
 Every time you add, rename or change any app file:
 1. Add new files to the `FILES` array.
@@ -86,7 +86,7 @@ General
 
 Navigation (approved 2026-11-30)
 - Bottom navigation bar with five tabs: الرئيسية (home), الأكل (food), التمارين (workouts), التقرير (report), الإعدادات (settings).
-- Floating "+" quick-add button: done (log weight, log meal, log workout).
+- Floating "+" quick-add button: on the Food tab it opens the fast meal sheet directly (one known dish = + → dish → حفظ, 3 taps); on other tabs it opens the small menu (log weight, log meal, log workout).
 - Search and tags on food screens: done.
 - Swipe left/right between tabs is postponed until the main screens exist.
 - Home dashboard, app shortcuts and the full visual design are phase 5. Home-screen widgets are not possible in a PWA, so they are excluded.
@@ -99,7 +99,7 @@ Food (slice 2, approved design: 6 tables — DONE)
 - The term for the user's usual portion is **"طبقي"** (never "حصتي").
 - Every dish is its own row with its real Egyptian name (ملوخية, بامية, صينية بطاطس are separate). Words like "طبيخ" are categories only.
 - Home units: small/medium/large plate, loaf, half loaf, piece, spoon, cup, unit, plus custom unit. Multipliers from ¼ to 3 of the usual portion.
-- Meal builder: date picker (default today), name with quick tags, time, notes, dish picker with frequent dishes, multiplier buttons, optional grams, live calculation, quick estimate items, saved meals.
+- The old "تسجيل وجبة جديدة" meal builder was removed in Slice 2D Stage A. The fast bottom sheet is the only way to log or edit a meal; saved meals load into that sheet, and logged meals can still be saved as saved meals.
 - Daily log with prev/next day navigation, daily total with reliability badge.
 - Weekly view starting Saturday through Friday, daily breakdown, week average, and 14-day verdict placeholder.
 - Home tab shows today's calories summary under weight summary.
@@ -123,7 +123,7 @@ The full approved design is a 14-table design kept in the user's Claude project 
 ## 8. Phases
 
 1. Slice 1 — weight + backup + install. **Done**, plus delete buttons and bottom navigation.
-2. Slice 2, 2B & 2C — food. **Done.** Slice 2C added dish macros, one-time starter seed, meal macro snapshots/totals, the >25% consistency note, transactional meal writes, last-used quantity, weigh-once nudges, and the yesterday-meal suggestion. Categories, dishes (starter Egyptian food list, edit, Arabic-normalized search, sorting, custom units, sugar, sodium, reliability levels عالية/متوسطة/منخفضة), fast logging bottom sheet (3-tap flow, smart picker with recents & frequent dishes, saved meals row, "أكلت حاجة تانية" temporary dishes with auto-promotion after 2 uses, manual calories/grams override, 8s toast with edit & undo), full meal builder, "محتاجة أرقام" screen with clipboard export, daily log with day navigation & top summary line, weekly totals view (starting Saturday), in-app food reminders (3 editable times + tab dot), floating "+" quick-add button, and full backup/restore.
+2. Slice 2, 2B & 2C — food. **Done.** Slice 2C added dish macros, one-time starter seed, meal macro snapshots/totals, the >25% consistency note, transactional meal writes, last-used quantity, weigh-once nudges, and the yesterday-meal suggestion. Slice 2D Stage A removed the old meal builder, made the fast sheet the only logging path, made Food-tab (+) open it directly, and added "+ أضف «X»" for search with no result. Categories, dishes (starter Egyptian food list, edit, Arabic-normalized search, sorting, custom units, sugar, sodium, reliability levels عالية/متوسطة/منخفضة), fast logging bottom sheet (3-tap flow, smart picker with recents & frequent dishes, saved meals row, "أكلت حاجة تانية" temporary dishes with auto-promotion after 2 uses, manual calories/grams override, 8s toast with edit & undo), "محتاجة أرقام" screen with clipboard export, daily log with day navigation & top summary line, weekly totals view (starting Saturday), in-app food reminders (3 editable times + tab dot), floating "+" quick-add button, and full backup/restore.
 3. Slice 3 — workouts. Next.
 4. Slice 4 — weekly verdict.
 5. Phase 5 — look and feel, home dashboard, shortcuts, settings extras.

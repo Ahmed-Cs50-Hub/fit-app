@@ -71,7 +71,7 @@
         <button type="button" class="sub-nav-btn" id="subnav-needs-btn">❓ محتاجة أرقام <span id="needs-numbers-badge" class="count-badge" style="display: none;">0</span></button>
       </div>
 
-      <!-- الواجهة 1: تسجيل وبناء الوجبات -->
+      <!-- الواجهة 1: اليوم والوجبات -->
       <div id="food-meals-view">
 
         <!-- شريط التنقل بين الأيام وملخص اليوم -->
@@ -89,122 +89,6 @@
               <span id="day-summary-label" style="font-weight: bold; color: #0f766e;">إجمالي سعرات اليوم:</span>
               <span id="day-summary-calories" class="badge badge-estimate" style="font-size: 0.95rem; padding: 4px 10px;">—</span>
             </div>
-          </div>
-        </section>
-
-        <!-- سيكشن بناء الوجبة -->
-        <section id="meal-builder-section">
-          <h2 id="meal-builder-heading">تسجيل وجبة جديدة</h2>
-
-          <div style="display: flex; gap: 8px;">
-            <label style="flex: 1;">التاريخ
-              <input type="date" id="meal-date" required>
-            </label>
-            <label style="flex: 1;">الوقت (اختياري)
-              <input type="time" id="meal-time">
-            </label>
-          </div>
-
-          <label>اسم الوجبة (اختياري)
-            <input type="text" id="meal-name" placeholder="مثلاً: فطار، غدا، عشا، سناك...">
-          </label>
-          <div class="quick-tags">
-            <button type="button" class="tag-btn" data-meal-tag="فطار">فطار</button>
-            <button type="button" class="tag-btn" data-meal-tag="غدا">غدا</button>
-            <button type="button" class="tag-btn" data-meal-tag="عشا">عشا</button>
-            <button type="button" class="tag-btn" data-meal-tag="سناك">سناك</button>
-          </div>
-
-          <label>ملاحظات (اختياري)
-            <input type="text" id="meal-notes" placeholder="أي ملاحظات عن الوجبة...">
-          </label>
-
-          <!-- وجبات محفوظة جاهزة للاختيار -->
-          <div id="saved-meals-picker-box" style="margin-top: 8px; margin-bottom: 12px; padding: 10px; background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 8px;">
-            <label style="margin-bottom: 6px; font-weight: 500;">أو اختار من وجباتك الجاهزة المحفوظة:
-              <select id="saved-meals-select">
-                <option value="">اختر وجبة جاهزة...</option>
-              </select>
-            </label>
-            <button type="button" id="load-saved-meal-btn" class="secondary-btn" style="margin-top: 4px;">إضافة أصناف الوجبة الجاهزة</button>
-          </div>
-
-          <!-- بوكس إضافة صنف للوجبة -->
-          <fieldset style="border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; margin-bottom: 12px;">
-            <legend style="font-weight: bold; color: #0f766e; padding: 0 6px;">إضافة صنف للوجبة</legend>
-
-            <!-- الأكثر استخداماً -->
-            <div id="frequent-dishes-box" style="display: none; margin-bottom: 10px;">
-              <span style="font-size: 0.85rem; color: #64748b;">الأكثر استخداماً:</span>
-              <div id="frequent-dishes-pills" class="pill-group"></div>
-            </div>
-
-            <label>اختر الطبق
-              <input type="text" id="meal-dish-search" placeholder="🔍 ابحث في أطباقك..." style="margin-bottom: 6px;">
-              <select id="meal-dish-select">
-                <option value="">اختر الطبق...</option>
-              </select>
-            </label>
-
-            <div id="dish-portion-info" class="portion-info-text"></div>
-
-            <label style="margin-top: 10px;">كمية "طبقي":
-              <div class="multiplier-btn-group">
-                <button type="button" class="mult-btn" data-mult="0.25">¼</button>
-                <button type="button" class="mult-btn" data-mult="0.5">½</button>
-                <button type="button" class="mult-btn" data-mult="0.75">¾</button>
-                <button type="button" class="mult-btn active" data-mult="1">1 (طبقي)</button>
-                <button type="button" class="mult-btn" data-mult="1.5">1½</button>
-                <button type="button" class="mult-btn" data-mult="2">2</button>
-                <button type="button" class="mult-btn" data-mult="2.5">2½</button>
-                <button type="button" class="mult-btn" data-mult="3">3</button>
-              </div>
-            </label>
-
-            <label>أو بالجرام (اختياري)
-              <input type="number" id="item-grams" placeholder="مثلاً: 180">
-            </label>
-
-            <div id="item-calc-preview" class="calc-preview">اختر طبقاً لحساب سعراته</div>
-
-            <button type="button" id="add-item-to-meal-btn" style="margin-top: 10px;">+ إضافة الصنف ده للوجبة</button>
-
-            <!-- صنف تقديري سريع / أكلت حاجة تانية -->
-            <details style="margin-top: 12px; background: #fafafa; padding: 8px; border-radius: 6px; border: 1px solid #e5e7eb;">
-              <summary style="cursor: pointer; font-size: 0.9rem; color: #4b5563; font-weight: bold;">أكلت حاجة تانية (صنف مش في أطباقك)</summary>
-              <div style="margin-top: 8px;">
-                <label>اسم الصنف
-                  <input type="text" id="quick-item-label" placeholder="مثلاً: فطيرة، كريب، آيس كريم...">
-                </label>
-                <label style="margin-bottom: 6px;">الحجم (لو مش عارف السعرات)
-                  <div class="size-btn-group" id="builder-temp-size-group">
-                    <button type="button" class="size-btn" data-temp-size="طبق صغير">صغير</button>
-                    <button type="button" class="size-btn active" data-temp-size="طبق وسط">متوسط</button>
-                    <button type="button" class="size-btn" data-temp-size="طبق كبير">كبير</button>
-                  </div>
-                </label>
-                <label>أو السعرات التقريبية (اختياري)
-                  <input type="number" id="quick-item-calories" placeholder="لو عارفها اكتبها، أو سيبها فاضية">
-                </label>
-                <button type="button" id="add-quick-estimate-btn" class="secondary-btn" style="margin-top: 6px;">+ إضافة وحفظه كصنف مؤقت</button>
-              </div>
-            </details>
-          </fieldset>
-
-          <!-- قايمة الأصناف المضافة للوجبة الحالية -->
-          <div style="margin-top: 16px;">
-            <h3 style="font-size: 1rem; margin-bottom: 6px;">مكونات الوجبة الحالية:</h3>
-            <ul id="staged-items-list" class="staged-list">
-              <li class="empty-msg" style="padding: 10px;">لسه ما ضفتش أصناف في الوجبة دي</li>
-            </ul>
-            <div id="meal-totals-box" class="meal-totals-box" style="display: none;"></div>
-          </div>
-
-          <!-- زراير حفظ الوجبة -->
-          <div style="margin-top: 16px; display: flex; flex-direction: column; gap: 8px;">
-            <button type="button" id="save-meal-btn">حفظ الوجبة</button>
-            <button type="button" id="save-as-saved-meal-btn" class="secondary-btn">حفظ الأصناف دي كـ "وجبة جاهزة"</button>
-            <button type="button" id="cancel-edit-meal-btn" class="cancel-btn" style="display: none;">إلغاء تعديل الوجبة</button>
           </div>
         </section>
 
