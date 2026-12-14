@@ -67,7 +67,7 @@ Weight record: `{ id, date: "YYYY-MM-DD", value: number (kg), condition: string,
 
 ## 6. Offline cache rules (critical)
 
-`sw.js` caches the app files listed in its `FILES` array under `CACHE_NAME` (currently `fit-app-v13`).
+`sw.js` caches the app files listed in its `FILES` array under `CACHE_NAME` (currently `fit-app-v16`).
 
 Every time you add, rename or change any app file:
 1. Add new files to the `FILES` array.
@@ -95,7 +95,7 @@ Navigation (approved 2026-11-30)
 Food (slice 2, approved design: 6 tables — DONE)
 - Tables in DB version 3: categories, dishes, eatingOccasions, occasionItems, savedMeals.
 - Nutrition values live inside the `dishes` table. (Reminder: user may later ask to split them into their own table).
-- Fields approved for `dishes`: name, categoryId, usual-portion unit, calories per unit, reliability level (confirmed / estimate), optional sugar, optional sodium.
+- Fields approved for `dishes`: name, categoryId, usual-portion unit, calories per unit, reliability level (عالية / متوسطة / منخفضة), optional protein, carbs and fat in grams per "طبقي", optional sugar, optional sodium.
 - The term for the user's usual portion is **"طبقي"** (never "حصتي").
 - Every dish is its own row with its real Egyptian name (ملوخية, بامية, صينية بطاطس are separate). Words like "طبيخ" are categories only.
 - Home units: small/medium/large plate, loaf, half loaf, piece, spoon, cup, unit, plus custom unit. Multipliers from ¼ to 3 of the usual portion.
@@ -103,6 +103,11 @@ Food (slice 2, approved design: 6 tables — DONE)
 - Daily log with prev/next day navigation, daily total with reliability badge.
 - Weekly view starting Saturday through Friday, daily breakdown, week average, and 14-day verdict placeholder.
 - Home tab shows today's calories summary under weight summary.
+- Slice 2C macros (approved and done 2026-12-14): protein/carbs/fat are optional and missing values stay `null`, never 0. Starter macro values are rough estimates from `STARTER_FOOD_DATA.md`; never invent nutrition numbers. The starter seed runs once (`starterFoodSeedDoneV1`), fills only empty macro fields, preserves user-typed values and reliability, and deleted starter dishes do not return.
+- Every logged meal item snapshots `unitCalories`, `unitProtein`, `unitCarbs`, `unitFat` plus protein/carbs/fat totals at logging time. Editing a dish later must not change old meals. Manual calories remain calories-only. Macro totals and missing-macro counts show on meal cards, day summaries and weekly day rows.
+- If macro-derived calories (`4×protein + 4×carbs + 9×fat`) differ from a dish's stated calories by more than 25%, show the non-blocking note "الأرقام مش متطابقة، راجعها" on that dish only.
+- Meal save/edit/delete writes use one Dexie transaction over `eatingOccasions` and `occasionItems`.
+- Smart nudges must never slow the 3-tap flow: tapping a dish preselects its last-used quantity; dishes logged 5+ times with low/medium reliability appear under "أكلات بتتكرر وأرقامها تقدير" with "عدّل الأرقام" and "ما تفكرنيش" (dismissed ids in localStorage, wrapped in try/catch); at most one small weigh-once line shows on the Food tab for the most-logged eligible dish; "نفس وجبة امبارح؟" appears in the fast sheet only when nothing is logged today and yesterday had a meal within 60 minutes of the current time. No push notifications for these nudges.
 
 Workouts (slice 3)
 - Design approved as 6 tables: gyms, machines, plate conversion, exercises, sessions, sets. Support several gyms from the start.
@@ -118,7 +123,7 @@ The full approved design is a 14-table design kept in the user's Claude project 
 ## 8. Phases
 
 1. Slice 1 — weight + backup + install. **Done**, plus delete buttons and bottom navigation.
-2. Slice 2 & 2B — food. **Done.** Categories, dishes (starter Egyptian food list, edit, Arabic-normalized search, sorting, custom units, sugar, sodium, reliability levels عالية/متوسطة/منخفضة), fast logging bottom sheet (3-tap flow, smart picker with recents & frequent dishes, saved meals row, "أكلت حاجة تانية" temporary dishes with auto-promotion after 2 uses, manual calories/grams override, 8s toast with edit & undo), full meal builder, "محتاجة أرقام" screen with clipboard export, daily log with day navigation & top summary line, weekly totals view (starting Saturday), in-app food reminders (3 editable times + tab dot), floating "+" quick-add button, and full backup/restore.
+2. Slice 2, 2B & 2C — food. **Done.** Slice 2C added dish macros, one-time starter seed, meal macro snapshots/totals, the >25% consistency note, transactional meal writes, last-used quantity, weigh-once nudges, and the yesterday-meal suggestion. Categories, dishes (starter Egyptian food list, edit, Arabic-normalized search, sorting, custom units, sugar, sodium, reliability levels عالية/متوسطة/منخفضة), fast logging bottom sheet (3-tap flow, smart picker with recents & frequent dishes, saved meals row, "أكلت حاجة تانية" temporary dishes with auto-promotion after 2 uses, manual calories/grams override, 8s toast with edit & undo), full meal builder, "محتاجة أرقام" screen with clipboard export, daily log with day navigation & top summary line, weekly totals view (starting Saturday), in-app food reminders (3 editable times + tab dot), floating "+" quick-add button, and full backup/restore.
 3. Slice 3 — workouts. Next.
 4. Slice 4 — weekly verdict.
 5. Phase 5 — look and feel, home dashboard, shortcuts, settings extras.

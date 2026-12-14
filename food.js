@@ -668,6 +668,7 @@ async function refreshAllFoodViews() {
   await updateTopDaySummary();
   await updateHomeCaloriesSummary();
   await updateNeedsNumbersBadge();
+  await updateWeighOnceReminder();
   await updateFoodReminderDot();
   if (foodWeeklyView && foodWeeklyView.style.display === "block") {
     await showWeeklyView();
@@ -1893,6 +1894,7 @@ async function openFastLogSheet(editOccasionId = null) {
 
   fastDishSearch.value = "";
   await computeFastPickerStats();
+  await renderYesterdayMealSuggestion();
   await renderFastSavedMeals();
   await renderFastDishChips();
   renderFastBasket();
@@ -2044,7 +2046,7 @@ function resolveBasketItem(saved, dishesById) {
 }
 
 // إحصائيات القائمة الذكية: آخر 10 أصناف أكلتها، وأكتر الأصناف تكرارًا
-let fastPickerStats = { recentIds: [], frequentIds: [] };
+let fastPickerStats = { recentIds: [], frequentIds: [], lastQuantityByDishId: {} };
 
 async function computeFastPickerStats() {
   const occasions = await db.eatingOccasions.toArray();
@@ -2058,13 +2060,30 @@ async function computeFastPickerStats() {
   });
 
   const dishIdsByOccasion = {};
+  const itemsByOccasion = {};
   const counts = {};
   items.forEach(function (it) {
     if (it.dishId === null || it.dishId === undefined) return;
     if (!dishIdsByOccasion[it.occasionId]) dishIdsByOccasion[it.occasionId] = [];
+    if (!itemsByOccasion[it.occasionId]) itemsByOccasion[it.occasionId] = [];
     dishIdsByOccasion[it.occasionId].push(it.dishId);
+    itemsByOccasion[it.occasionId].push(it);
     counts[it.dishId] = (counts[it.dishId] || 0) + 1;
   });
+
+  // آخر كمية اتسجلت لكل طبق، عشان تتختار لوحدها لما يضغط عليه.
+  const lastQuantityByDishId = {};
+  for (const occ of occasions) {
+    const occItems = (itemsByOccasion[occ.id] || []).slice().sort(function (a, b) {
+      return (b.id || 0) - (a.id || 0);
+    });
+    for (const it of occItems) {
+      if (lastQuantityByDishId[it.dishId] === undefined) {
+        const qty = Number(it.multiplier);
+        lastQuantityByDishId[it.dishId] = (qty > 0) ? qty : 1;
+      }
+    }
+  }
 
   const recentIds = [];
   for (const occ of occasions) {
@@ -2086,7 +2105,7 @@ async function computeFastPickerStats() {
     })
     .slice(0, 8);
 
-  fastPickerStats = { recentIds: recentIds, frequentIds: frequentIds };
+  fastPickerStats = { recentIds: recentIds, frequentIds: frequentIds, lastQuantityByDishId: lastQuantityByDishId };
 }
 
 function makeFastDishChip(dish, extraClass) {
@@ -2189,6 +2208,95 @@ async function renderFastDishChips() {
   addFastChipSection("أخرى", others, "");
 }
 
+// اقتراح "نفس وجبة امبارح؟" لو لسه ما سجلش أكل النهاردة،
+// وفي وجبة امبارح في حدود ساعة من الوقت الحالي.
+let yesterdayMealCandidate = null;
+
+function minutesFromTimeString(timeStr) {
+  const match = /^(\d{1,2}):(\d{2})/.exec(String(timeStr || ""));
+  if (!match) return null;
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  if (hours > 23 || minutes > 59) return null;
+  return hours * 60 + minutes;
+}
+
+function findYesterdayMealCandidate(occasions, currentDate) {
+  const todayStr = formatDateString(currentDate);
+  if (occasions.some(function (occ) { return occ.date === todayStr; })) return null;
+
+  const yesterday = new Date(currentDate.getFullYear(), currentDate.getMonth(), currentDate.getDate() - 1);
+  const yesterdayStr = formatDateString(yesterday);
+  const nowMinutes = currentDate.getHours() * 60 + currentDate.getMinutes();
+
+  const candidates = occasions
+    .filter(function (occ) { return occ.date === yesterdayStr; })
+    .map(function (occ) {
+      const occMinutes = minutesFromTimeString(occ.time);
+      return {
+        occasion: occ,
+        diff: (occMinutes === null) ? null : Math.abs(occMinutes - nowMinutes)
+      };
+    })
+    .filter(function (entry) { return entry.diff !== null && entry.diff <= 60; })
+    .sort(function (a, b) {
+      if (a.diff !== b.diff) return a.diff - b.diff;
+      return (b.occasion.id || 0) - (a.occasion.id || 0);
+    });
+
+  return candidates.length > 0 ? candidates[0].occasion : null;
+}
+
+async function renderYesterdayMealSuggestion() {
+  const box = document.getElementById("yesterday-meal-box");
+  const desc = document.getElementById("yesterday-meal-desc");
+  if (!box || !desc) return;
+
+  yesterdayMealCandidate = null;
+  box.style.display = "none";
+  if (fastEditingOccasionId) return;
+
+  const occasions = await db.eatingOccasions.toArray();
+  const occasion = findYesterdayMealCandidate(occasions, new Date());
+  if (!occasion) return;
+
+  const items = await db.occasionItems.where("occasionId").equals(occasion.id).toArray();
+  if (items.length === 0) return;
+
+  yesterdayMealCandidate = { occasion: occasion, items: items };
+  desc.textContent = items.map(function (it) {
+    return it.label + " × " + it.multiplier;
+  }).join("، ");
+  box.style.display = "block";
+}
+
+const yesterdayMealBtn = document.getElementById("yesterday-meal-btn");
+if (yesterdayMealBtn) {
+  yesterdayMealBtn.addEventListener("click", async function () {
+    if (!yesterdayMealCandidate) return;
+    const dishesById = await getDishesById();
+
+    yesterdayMealCandidate.items.forEach(function (saved) {
+      const item = resolveBasketItem(saved, dishesById);
+      const existing = (item.dishId !== null && item.dishId !== undefined && item.manualCalories === undefined)
+        ? fastBasketItems.find(function (it) {
+            return it.dishId === item.dishId && it.manualCalories === undefined;
+          })
+        : null;
+
+      if (existing) {
+        existing.multiplier = Number((existing.multiplier + item.multiplier).toFixed(2));
+      } else {
+        fastBasketItems.push(item);
+      }
+    });
+
+    const box = document.getElementById("yesterday-meal-box");
+    if (box) box.style.display = "none";
+    renderFastBasket();
+  });
+}
+
 // صف "وجباتي المحفوظة" فوق في الشيت: ضغطة واحدة تملا السلة
 async function renderFastSavedMeals() {
   const box = document.getElementById("fast-saved-meals-box");
@@ -2246,18 +2354,19 @@ fastDishSearch.addEventListener("input", function () {
 
 // إضافة طبق للسلة
 function addDishToFastBasket(dish) {
+  const lastQuantity = Number(fastPickerStats.lastQuantityByDishId[dish.id]) || 1;
   const existing = fastBasketItems.find(function (it) {
     return it.dishId === dish.id && it.manualCalories === undefined;
   });
 
   if (existing) {
-    existing.multiplier = Number((existing.multiplier + 1).toFixed(2));
+    existing.multiplier = Number((existing.multiplier + lastQuantity).toFixed(2));
   } else {
     fastBasketItems.push({
       dishId: dish.id,
       label: dish.name,
       unit: dish.unit || "طبق وسط",
-      multiplier: 1,
+      multiplier: lastQuantity,
       calories: hasCaloriesValue(dish.calories) ? Number(dish.calories) : null,
       unitCalories: hasCaloriesValue(dish.calories) ? Number(dish.calories) : null,
       unitProtein: hasNumberValue(dish.protein) ? Number(dish.protein) : null,
@@ -2546,6 +2655,117 @@ toastUndoBtn.addEventListener("click", async function () {
 // ==========================================
 const needsNumbersListEl = document.getElementById("needs-numbers-list");
 const copyNeedsNumbersBtn = document.getElementById("copy-needs-numbers-btn");
+const weighOnceBoxEl = document.getElementById("weigh-once-box");
+const weighOnceListEl = document.getElementById("weigh-once-list");
+const weighOnceReminderEl = document.getElementById("weigh-once-reminder");
+const WEIGH_ONCE_DISMISSED_KEY = "weighOnceDismissedDishIdsV1";
+
+function loadDismissedWeighOnceIds() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(WEIGH_ONCE_DISMISSED_KEY) || "[]");
+    return Array.isArray(parsed) ? parsed.map(Number).filter(function (id) { return id > 0; }) : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function saveDismissedWeighOnceIds(ids) {
+  try {
+    localStorage.setItem(WEIGH_ONCE_DISMISSED_KEY, JSON.stringify(ids));
+  } catch (e) {}
+}
+
+async function getWeighOnceCandidates() {
+  const dishes = await db.dishes.toArray();
+  const items = await db.occasionItems.toArray();
+  const counts = {};
+  items.forEach(function (it) {
+    if (it.dishId === null || it.dishId === undefined) return;
+    counts[it.dishId] = (counts[it.dishId] || 0) + 1;
+  });
+
+  const dismissed = new Set(loadDismissedWeighOnceIds());
+  return dishes
+    .filter(function (dish) {
+      const reliability = normalizeReliability(dish.reliability);
+      return (counts[dish.id] || 0) >= 5 &&
+        (reliability === "low" || reliability === "medium") &&
+        !dismissed.has(dish.id);
+    })
+    .map(function (dish) {
+      return { dish: dish, count: counts[dish.id] };
+    })
+    .sort(function (a, b) {
+      if (b.count !== a.count) return b.count - a.count;
+      return (a.dish.name || "").localeCompare(b.dish.name || "", "ar");
+    });
+}
+
+// سطر واحد بس في تاب الأكل، لأكتر أكلة متكررة وأرقامها تقدير.
+async function updateWeighOnceReminder() {
+  if (!weighOnceReminderEl) return;
+  const candidates = await getWeighOnceCandidates();
+  if (candidates.length === 0) {
+    weighOnceReminderEl.style.display = "none";
+    weighOnceReminderEl.textContent = "";
+    return;
+  }
+  const top = candidates[0];
+  weighOnceReminderEl.textContent = top.dish.name + " اتسجل " + top.count + " مرات بأرقام تقديرية، وزّنه مرة وخلاص";
+  weighOnceReminderEl.style.display = "block";
+}
+
+async function renderWeighOnceList() {
+  if (!weighOnceBoxEl || !weighOnceListEl) return;
+  const candidates = await getWeighOnceCandidates();
+  weighOnceListEl.innerHTML = "";
+  weighOnceBoxEl.style.display = candidates.length > 0 ? "block" : "none";
+
+  for (const entry of candidates) {
+    const dish = entry.dish;
+    const li = document.createElement("li");
+
+    const info = document.createElement("div");
+    info.className = "dish-info";
+    const title = document.createElement("strong");
+    title.textContent = dish.name;
+    info.appendChild(title);
+    const sub = document.createElement("div");
+    sub.className = "dish-sub";
+    sub.textContent = "اتسجل " + entry.count + " مرات | موثوقية " + reliabilityText(dish.reliability) + " | وزّنه مرة وخلاص";
+    info.appendChild(sub);
+
+    const actions = document.createElement("div");
+    actions.className = "dish-actions";
+
+    const editBtn = document.createElement("button");
+    editBtn.type = "button";
+    editBtn.className = "edit-btn";
+    editBtn.textContent = "عدّل الأرقام";
+    editBtn.addEventListener("click", function () {
+      switchFoodSubView("dishes");
+      openDishForEdit(dish, true);
+    });
+    actions.appendChild(editBtn);
+
+    const dismissBtn = document.createElement("button");
+    dismissBtn.type = "button";
+    dismissBtn.className = "secondary-btn";
+    dismissBtn.textContent = "ما تفكرنيش";
+    dismissBtn.addEventListener("click", async function () {
+      const ids = loadDismissedWeighOnceIds();
+      if (ids.indexOf(dish.id) === -1) ids.push(dish.id);
+      saveDismissedWeighOnceIds(ids);
+      await renderNeedsNumbersView();
+      await updateWeighOnceReminder();
+    });
+    actions.appendChild(dismissBtn);
+
+    li.appendChild(info);
+    li.appendChild(actions);
+    weighOnceListEl.appendChild(li);
+  }
+}
 
 async function getNeedsNumbersDishes() {
   const all = await db.dishes.toArray();
@@ -2569,6 +2789,7 @@ async function updateNeedsNumbersBadge() {
 
 async function renderNeedsNumbersView() {
   if (!needsNumbersListEl) return;
+  await renderWeighOnceList();
   const list = await getNeedsNumbersDishes();
   needsNumbersListEl.innerHTML = "";
 
@@ -2986,6 +3207,7 @@ async function initApp() {
   await updateTopDaySummary();
   await updateHomeCaloriesSummary();
   await updateNeedsNumbersBadge();
+  await updateWeighOnceReminder();
   await updateFoodReminderDot();
   setInterval(updateFoodReminderDot, 60000);
 }

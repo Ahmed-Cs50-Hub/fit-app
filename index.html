@@ -61,6 +61,7 @@
 
       <!-- ملخص اليوم السريع أعلى شاشة الأكل -->
       <div id="food-top-summary" class="food-top-summary-bar">لسه ما سجلتش أكل النهاردة</div>
+      <div id="weigh-once-reminder" style="display: none; margin-top: 8px; padding: 8px 12px; background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px; color: #92400e; font-size: 0.9rem;"></div>
 
       <!-- تنقل فرعي داخل الأكل -->
       <div class="sub-nav">
@@ -335,6 +336,10 @@
           <p style="font-size: 0.9rem; color: #475569; margin: 0 0 12px;">
             الأكلات دي لسه من غير سعرات أو اتسجلت كأصناف مؤقتة. تقدر تنسخ القائمة وتبعتها لـ Claude يجيب لك أرقامها، أو تضغط على أي أكلة وتدخل أرقامها.
           </p>
+          <div id="weigh-once-box" style="display: none; margin-bottom: 16px;">
+            <h3 style="margin: 0 0 8px;">أكلات بتتكرر وأرقامها تقدير</h3>
+            <ul id="weigh-once-list"></ul>
+          </div>
           <button type="button" id="copy-needs-numbers-btn" style="margin-bottom: 12px;">📋 نسخ القائمة</button>
           <ul id="needs-numbers-list"></ul>
         </section>
@@ -435,6 +440,12 @@
         <label style="flex: 1; margin: 0; font-size: 0.85rem;">الوقت
           <input type="time" id="fast-log-time">
         </label>
+      </div>
+
+      <!-- اقتراح نفس وجبة امبارح -->
+      <div id="yesterday-meal-box" style="display: none; margin-bottom: 10px; padding: 10px; background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 8px;">
+        <button type="button" id="yesterday-meal-btn" class="secondary-btn" style="width: 100%; margin: 0;">نفس وجبة امبارح؟</button>
+        <div id="yesterday-meal-desc" style="margin-top: 6px; font-size: 0.85rem; color: #475569;"></div>
       </div>
 
       <!-- صف الوجبات المحفوظة السريع -->
