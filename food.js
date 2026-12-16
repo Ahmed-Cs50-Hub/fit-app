@@ -2163,6 +2163,16 @@ async function saveFastMeal(source) {
   const wasFastEditing = !!fastEditingOccasionId;
   let savedOccasionId = fastEditingOccasionId;
 
+  // نسخة من الوجبة قبل التعديل، عشان "تراجع" بعد التعديل يرجّعها زي ما كانت
+  let previousOccasion = null;
+  let previousItems = [];
+  if (wasFastEditing) {
+    const oldOccasion = await db.eatingOccasions.get(savedOccasionId);
+    if (oldOccasion) previousOccasion = Object.assign({}, oldOccasion);
+    const oldItems = await db.occasionItems.where("occasionId").equals(savedOccasionId).toArray();
+    previousItems = oldItems.map(function (item) { return Object.assign({}, item); });
+  }
+
   await db.transaction("rw", db.eatingOccasions, db.occasionItems, async function () {
     if (wasFastEditing) {
       await db.eatingOccasions.update(savedOccasionId, { date: date, time: time, mealType: mealType, note: note });
@@ -2222,7 +2232,20 @@ async function saveFastMeal(source) {
   const extraMsg = promoted.length > 0
     ? ((wasFastEditing ? " — تم تثبيت: " : " — أصبح دائم: ") + promoted.join("، "))
     : "";
-  showFastToast((wasFastEditing ? "تم تعديل الوجبة" : "تم الحفظ") + extraMsg, true, savedOccasionId);
+  if (wasFastEditing && previousOccasion) {
+    // تراجع بعد التعديل = رجّع الوجبة القديمة بأصنافها (مش تمسح الوجبة)
+    showFastToast("تم تعديل الوجبة" + extraMsg, true, savedOccasionId, async function () {
+      await db.transaction("rw", db.eatingOccasions, db.occasionItems, async function () {
+        await db.occasionItems.where("occasionId").equals(previousOccasion.id).delete();
+        await db.eatingOccasions.put(previousOccasion);
+        for (const item of previousItems) await db.occasionItems.add(item);
+      });
+      await refreshAllFoodViews();
+      showFastToast("رجعت الوجبة زي ما كانت", false, null);
+    });
+  } else {
+    showFastToast((wasFastEditing ? "تم تعديل الوجبة" : "تم الحفظ") + extraMsg, true, savedOccasionId);
+  }
 }
 
 fastSaveBtn.addEventListener("click", function () {
