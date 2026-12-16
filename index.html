@@ -279,6 +279,85 @@
 
     <!-- تاب: التمارين -->
     <div class="tab-page" id="tab-workouts">
+      <section id="wo-sessions-section">
+        <h2>جلسات التمرين</h2>
+        <button type="button" id="wo-new-session-btn">+ جلسة جديدة</button>
+        <div id="wo-session-list" style="margin-top: 12px;"></div>
+      </section>
+
+      <section id="wo-session-page" style="display: none;">
+        <button type="button" id="wo-session-back-btn" class="cancel-btn">← رجوع للجلسات</button>
+        <h2 id="wo-session-title" style="margin-top: 12px;">جلسة تمرين</h2>
+        <div style="display: flex; gap: 8px;">
+          <label style="flex: 1;">التاريخ
+            <input type="date" id="wo-session-date">
+          </label>
+          <label style="flex: 1;">الجيم (اختياري)
+            <select id="wo-session-gym"></select>
+          </label>
+        </div>
+        <label>اسم الجلسة (اختياري)
+          <input type="text" id="wo-session-name" placeholder="مثلاً: صدر وتراي">
+        </label>
+        <label>ملاحظات (اختياري)
+          <input type="text" id="wo-session-notes">
+        </label>
+        <div id="wo-session-sets"></div>
+        <button type="button" id="wo-add-exercise-to-session-btn" style="margin-top: 12px;">+ إضافة تمرين</button>
+        <button type="button" id="wo-delete-session-btn" class="delete-btn" style="width: 100%; margin-top: 8px;">مسح الجلسة كلها</button>
+      </section>
+
+      <section id="wo-set-editor-page" style="display: none;">
+        <button type="button" id="wo-set-editor-back-btn" class="cancel-btn">← رجوع للجلسة</button>
+        <h2 id="wo-set-editor-title" style="margin-top: 12px;">تعديل مجموعة</h2>
+        <div style="display: flex; gap: 8px;">
+          <label style="flex: 1;">الوزن
+            <input type="number" id="wo-full-weight" step="0.5" inputmode="decimal">
+          </label>
+          <label style="flex: 1;">الوحدة
+            <select id="wo-full-unit"></select>
+          </label>
+        </div>
+        <label>الوزن ده محسوب إزاي؟
+          <select id="wo-full-basis"></select>
+        </label>
+        <label>طريقة اللعب
+          <select id="wo-full-mode"></select>
+        </label>
+        <div id="wo-full-reps-both-row">
+          <label>العدّات
+            <input type="number" id="wo-full-reps-both" step="1" inputmode="numeric">
+          </label>
+        </div>
+        <div id="wo-full-reps-sides-row" style="display: none; gap: 8px;">
+          <label style="flex: 1;">عدّات اليمين
+            <input type="number" id="wo-full-reps-right" step="1" inputmode="numeric">
+          </label>
+          <label style="flex: 1;">عدّات الشمال
+            <input type="number" id="wo-full-reps-left" step="1" inputmode="numeric">
+          </label>
+        </div>
+        <label>الجهاز (اختياري)
+          <select id="wo-full-machine"></select>
+        </label>
+        <div style="display: flex; gap: 8px;">
+          <label style="flex: 1;">رقم المجموعة
+            <input type="number" id="wo-full-set-number" step="1" inputmode="numeric">
+          </label>
+          <label style="flex: 1;">ترتيب اللعب (اختياري)
+            <input type="number" id="wo-full-play-order" step="1" inputmode="numeric">
+          </label>
+        </div>
+        <label>حالة المراجعة
+          <select id="wo-full-review-status"></select>
+        </label>
+        <label>ملاحظات (اختياري)
+          <input type="text" id="wo-full-notes">
+        </label>
+        <button type="button" id="wo-full-save-btn">حفظ التعديل</button>
+        <button type="button" id="wo-full-delete-btn" class="delete-btn" style="width: 100%; margin-top: 8px;">مسح المجموعة</button>
+      </section>
+
       <section id="wo-exercises-section">
         <h2>مكتبة التمارين</h2>
         <input type="text" id="wo-exercise-search" placeholder="🔍 ابحث باسم التمرين أو العضلة...">
@@ -437,7 +516,7 @@
       <h3 style="margin: 0 0 14px; text-align: center;">إضافة سريعة</h3>
       <button type="button" id="qa-weight-btn" class="quick-add-opt">⚖️ تسجيل وزن</button>
       <button type="button" id="qa-meal-btn" class="quick-add-opt">🍽️ تسجيل وجبة</button>
-      <button type="button" id="qa-workout-btn" class="quick-add-opt disabled" disabled>🏋️ تسجيل تمرين <small>(قريباً في الشريحة 3)</small></button>
+      <button type="button" id="qa-workout-btn" class="quick-add-opt">🏋️ تسجيل تمرين</button>
       <button type="button" id="qa-close-btn" class="cancel-btn" style="margin-top: 8px;">إلغاء</button>
     </div>
   </div>
@@ -544,6 +623,80 @@
           <button type="button" id="fast-cancel-edit-btn" class="cancel-btn" style="flex: 1;">إلغاء</button>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- شيت اختيار تمرين للجلسة -->
+  <div id="wo-picker-modal" class="bottom-sheet-modal" style="display: none;">
+    <div id="wo-picker-backdrop" class="bottom-sheet-backdrop"></div>
+    <div class="bottom-sheet-content">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <h3 style="margin: 0; font-size: 1.1rem; color: #0f766e;">اختار تمرين</h3>
+        <button type="button" id="wo-picker-close" class="sheet-close-btn" aria-label="إغلاق">✕</button>
+      </div>
+      <input type="text" id="wo-picker-search" placeholder="🔍 ابحث عن تمرين..." style="margin: 10px 0 6px;">
+      <div id="wo-picker-list"></div>
+      <div id="wo-picker-add-box" style="display: none; margin-top: 10px; background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 8px; padding: 10px;">
+        <label>اسم التمرين الجديد
+          <input type="text" id="wo-picker-new-name">
+        </label>
+        <label>العضلة
+          <input type="text" id="wo-picker-new-muscle" list="wo-muscle-group-list">
+        </label>
+        <label>نوع المعدات
+          <select id="wo-picker-new-equipment"></select>
+        </label>
+        <button type="button" id="wo-picker-new-save-btn">إضافة التمرين واختياره</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- شيت تسجيل/تعديل مجموعة سريع -->
+  <div id="wo-set-modal" class="bottom-sheet-modal" style="display: none;">
+    <div id="wo-set-backdrop" class="bottom-sheet-backdrop"></div>
+    <div class="bottom-sheet-content">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <h3 id="wo-set-title" style="margin: 0; font-size: 1.1rem; color: #0f766e;">مجموعة جديدة</h3>
+        <button type="button" id="wo-set-close" class="sheet-close-btn" aria-label="إغلاق">✕</button>
+      </div>
+      <div id="wo-set-last" class="dish-sub" style="margin: 8px 0;"></div>
+      <div style="display: flex; gap: 8px;">
+        <label style="flex: 1;">الوزن
+          <input type="number" id="wo-set-weight" step="0.5" inputmode="decimal">
+        </label>
+        <label style="flex: 1;">الوحدة
+          <select id="wo-set-unit"></select>
+        </label>
+      </div>
+      <label>الوزن ده محسوب إزاي؟
+        <select id="wo-set-basis"></select>
+      </label>
+      <label>طريقة اللعب
+        <select id="wo-set-mode"></select>
+      </label>
+      <div id="wo-set-reps-both-row">
+        <label>العدّات
+          <input type="number" id="wo-set-reps-both" step="1" inputmode="numeric">
+        </label>
+      </div>
+      <div id="wo-set-reps-sides-row" style="display: none; gap: 8px;">
+        <label style="flex: 1;">عدّات اليمين
+          <input type="number" id="wo-set-reps-right" step="1" inputmode="numeric">
+        </label>
+        <label style="flex: 1;">عدّات الشمال
+          <input type="number" id="wo-set-reps-left" step="1" inputmode="numeric">
+        </label>
+      </div>
+      <label>الجهاز (اختياري)
+        <select id="wo-set-machine"></select>
+      </label>
+      <details style="margin-bottom: 12px;">
+        <summary style="cursor: pointer; font-size: 0.85rem; color: #0f766e;">+ ملاحظة</summary>
+        <input type="text" id="wo-set-notes" style="margin-top: 6px;">
+      </details>
+      <button type="button" id="wo-set-save-btn">حفظ</button>
     </div>
   </div>
 
