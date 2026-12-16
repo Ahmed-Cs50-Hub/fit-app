@@ -29,6 +29,12 @@ async function buildBackupData() {
     eatingOccasions: await db.eatingOccasions.toArray(),
     occasionItems: await db.occasionItems.toArray(),
     savedMeals: await db.savedMeals.toArray(),
+    gyms: await db.gyms.toArray(),
+    machines: await db.machines.toArray(),
+    plateConversion: await db.plateConversion.toArray(),
+    exercises: await db.exercises.toArray(),
+    sessions: await db.sessions.toArray(),
+    sets: await db.sets.toArray(),
     reminderTimes: (typeof loadReminderTimes === "function") ? loadReminderTimes() : undefined
   };
 }
@@ -107,7 +113,8 @@ importFile.addEventListener("change", async function () {
     // الاسترجاع بالكامل داخل Transaction واحدة لحماية البيانات
     await db.transaction(
       "rw",
-      [db.weights, db.categories, db.dishes, db.eatingOccasions, db.occasionItems, db.savedMeals],
+      [db.weights, db.categories, db.dishes, db.eatingOccasions, db.occasionItems, db.savedMeals,
+       db.gyms, db.machines, db.plateConversion, db.exercises, db.sessions, db.sets],
       async function () {
         // استرجاع الأوزان
         await db.weights.clear();
@@ -134,6 +141,31 @@ importFile.addEventListener("change", async function () {
           await db.savedMeals.clear();
           await db.savedMeals.bulkAdd(data.savedMeals);
         }
+        // جداول التمارين: الباك أب القديم ما فيهاش، فما نمسحش اللي موجود
+        if (Array.isArray(data.gyms)) {
+          await db.gyms.clear();
+          await db.gyms.bulkAdd(data.gyms);
+        }
+        if (Array.isArray(data.machines)) {
+          await db.machines.clear();
+          await db.machines.bulkAdd(data.machines);
+        }
+        if (Array.isArray(data.plateConversion)) {
+          await db.plateConversion.clear();
+          await db.plateConversion.bulkAdd(data.plateConversion);
+        }
+        if (Array.isArray(data.exercises)) {
+          await db.exercises.clear();
+          await db.exercises.bulkAdd(data.exercises);
+        }
+        if (Array.isArray(data.sessions)) {
+          await db.sessions.clear();
+          await db.sessions.bulkAdd(data.sessions);
+        }
+        if (Array.isArray(data.sets)) {
+          await db.sets.clear();
+          await db.sets.bulkAdd(data.sets);
+        }
       }
     );
 
@@ -154,6 +186,8 @@ importFile.addEventListener("change", async function () {
       if (typeof showLoggedMeals === "function") await showLoggedMeals();
       if (typeof updateHomeCaloriesSummary === "function") await updateHomeCaloriesSummary();
     }
+
+    if (typeof showWorkoutCounts === "function") await showWorkoutCounts();
 
     showBackupMessage("تم الاسترجاع بنجاح");
   } catch (e) {

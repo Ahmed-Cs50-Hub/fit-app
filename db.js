@@ -23,3 +23,19 @@ db.version(3).stores({
   occasionItems: "++id, occasionId, dishId",
   savedMeals: "++id, name"
 });
+
+// النسخة 4: جداول شريحة التمارين (Slice 3 — المرحلة A)
+db.version(4).stores({
+  weights: "++id, date",
+  categories: "++id, name",
+  dishes: "++id, name, categoryId",
+  eatingOccasions: "++id, date",
+  occasionItems: "++id, occasionId, dishId",
+  savedMeals: "++id, name",
+  gyms: "++id, name",
+  machines: "++id, gymId, name",
+  plateConversion: "++id, machineId, &[machineId+plateNumber]",
+  exercises: "++id, legacyKey, muscleGroup, originalName",
+  sessions: "++id, date, legacyKey",
+  sets: "++id, sessionId, exerciseId, machineId"
+});

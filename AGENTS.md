@@ -28,7 +28,7 @@ Read this file fully at the start of every session, before touching any file.
 
 - Plain HTML + CSS + vanilla JavaScript. **No frameworks, no build tools, no npm, no bundlers, no TypeScript.**
 - Only one external library: Dexie (`dexie.min.js`, stored locally in the repo). Do not add others.
-- Scripts are loaded with plain `<script src="...">` tags in this order: `dexie.min.js`, `db.js`, `backup.js`, `app.js`, `food.js`, `nav.js`. Files share global variables (for example `db`, `showWeights`). Do not convert to ES modules.
+- Scripts are loaded with plain `<script src="...">` tags in this order: `dexie.min.js`, `db.js`, `seed.js`, `backup.js`, `app.js`, `food.js`, `nav.js`. Files share global variables (for example `db`, `showWeights`). Do not convert to ES modules.
 - Keep each file short and commented in simple English (and Arabic UI text).
 - Wrap `localStorage` reads and writes in `try/catch`. Use it only for light conveniences such as the last opened tab and the last backup date. Real data goes in IndexedDB.
 - Test on both a desktop browser and a mobile viewport. The page is opened locally from `file:///` during development. Because of that, the `manifest.json` CORS message in the console is expected and harmless, and the service worker does not run on `file://`.
@@ -43,6 +43,7 @@ Read this file fully at the start of every session, before touching any file.
 | `app.js` | Weight logging, weight list with delete buttons, summary, registers the service worker |
 | `backup.js` | Export and import of a JSON backup (button + file input) |
 | `food.js` | Food categories screen (dishes next) |
+| `seed.js` | One-time workout seed (Slice 3 Stage A): 36 exercises, the undated "سجل سابق" session and its 49 sets; also shows the workout counts line in Settings |
 | `nav.js` | Tab switching, remembers the last tab |
 | `sw.js` | Service worker (offline cache) |
 | `manifest.json` | PWA manifest |
@@ -54,20 +55,21 @@ Element ids are referenced from JavaScript. Do not rename an id without updating
 ## 5. Database rules (critical)
 
 - Database name: `MyFitnessSystem`.
-- Current schema is **version 3**:
+- Current schema is **version 4**:
   - version 1: `weights: "++id, date"`
   - version 2: `weights`, `categories: "++id, name"`, `dishes: "++id, name, categoryId"`
   - version 3: `weights`, `categories`, `dishes`, `eatingOccasions: "++id, date"`, `occasionItems: "++id, occasionId, dishId"`, `savedMeals: "++id, name"`
+  - version 4 (Slice 3 Stage A): all of the above plus `gyms: "++id, name"`, `machines: "++id, gymId, name"`, `plateConversion: "++id, machineId, &[machineId+plateNumber]"`, `exercises: "++id, legacyKey, muscleGroup, originalName"`, `sessions: "++id, date, legacyKey"`, `sets: "++id, sessionId, exerciseId, machineId"`
 - **Never edit or delete an existing `db.version(n)` block.** To change the schema, add a new `db.version(n+1)` block that repeats all existing tables plus the change. This keeps the user's existing data safe.
 - Never write code that clears or overwrites user data, except the explicit restore-from-backup flow, which asks for confirmation.
 - Every delete button must ask for confirmation first.
-- If you add tables, also update `backup.js` so the backup includes them (it exports `weights`, `categories`, `dishes`, `eatingOccasions`, `occasionItems`, `savedMeals`). Keep the backup file backward compatible.
+- If you add tables, also update `backup.js` so the backup includes them (it exports `weights`, `categories`, `dishes`, `eatingOccasions`, `occasionItems`, `savedMeals`, `gyms`, `machines`, `plateConversion`, `exercises`, `sessions`, `sets`; old backups without the workout tables still restore and leave existing workout data untouched). Keep the backup file backward compatible.
 
 Weight record: `{ id, date: "YYYY-MM-DD", value: number (kg), condition: string, notes: string }`.
 
 ## 6. Offline cache rules (critical)
 
-`sw.js` caches the app files listed in its `FILES` array under `CACHE_NAME` (currently `fit-app-v22`).
+`sw.js` caches the app files listed in its `FILES` array under `CACHE_NAME` (currently `fit-app-v23`).
 
 Every time you add, rename or change any app file:
 1. Add new files to the `FILES` array.
@@ -122,6 +124,7 @@ Food (slice 2, approved design: 6 tables — DONE)
 - Smart nudges must never slow the 3-tap flow: tapping a dish preselects its last-used quantity; dishes logged 5+ times with low/medium reliability appear under "أكلات بتتكرر وأرقامها تقدير" with "عدّل الأرقام" and "ما تفكرنيش" (dismissed ids in localStorage, wrapped in try/catch); at most one small weigh-once line shows on the Food tab for the most-logged eligible dish; the repeated-meal suggestion (Slice 2E, above) replaced the yesterday-only version. No push notifications for these nudges.
 
 Workouts (slice 3)
+- Stage A done (2026-12-17, cache `fit-app-v23`): Dexie version 4 with the 6 workout tables, the one-time seed in `seed.js` (`workoutSeedDoneV1` flag in localStorage try/catch plus empty-table and no-`legacy-log` checks, all in one transaction; deleted seed items never return and user edits are never overwritten), backup covering all 12 tables with old backups still restoring, and a read-only workout counts line in Settings (expected after first open: 36 exercises, 1 session, 49 sets). No workout screens yet; stages B-D wait for the user's approval after each stage.
 - Design approved as 6 tables: gyms, machines, plate conversion, exercises, sessions, sets. Support several gyms from the start.
 - Right/left reps are separate columns in the same set row. A play-order column is optional and must never slow quick logging.
 - The old workout log goes into one undated session called "سجل سابق". Squat (1)/(2) and Leg Extension (1)/(2) stay as separate exercises. The two "Low to High" exercises (chest fly vs forearm) stay separate.
@@ -136,7 +139,7 @@ The full approved design is a 14-table design kept in the user's Claude project 
 
 1. Slice 1 — weight + backup + install. **Done**, plus delete buttons and bottom navigation.
 2. Slice 2, 2B, 2C, 2D & 2E — food. **Done.** Slice 2E added countable-unit quantity buttons (1-6 plus stepper), category search with grouped results, the one-time pickles seed with no invented numbers, the "اكتب أكلك كله" typed-meal preview (✅/❓/➕, nothing saved without "حفظ"), and the 7-day repeated-meal suggestion with a same-day dismiss. Slice 2C added dish macros, one-time starter seed, meal macro snapshots/totals, the >25% consistency note, transactional meal writes, last-used quantity, weigh-once nudges, and the yesterday-meal suggestion. Slice 2D removed the old meal builder, made the fast sheet the only new-meal logging path, made Food-tab (+) open it directly, added "+ أضف «X»" for search with no result, optional meal type/note, a full meal editor page, delete-with-undo for meals/items, drink units/fields, grams-driven quantity via `unitGrams`, toast/inline messages instead of food-flow pop-ups, backup `formatVersion: 2` with a pre-restore safety download and persistent-storage status, one normalized duplicate-dish rule, and the 2-meals-per-day verdict rule. Categories, dishes (starter Egyptian food list, edit, Arabic-normalized search, sorting, custom units, sugar, sodium, reliability levels عالية/متوسطة/منخفضة), fast logging bottom sheet (3-tap flow, smart picker with recents & frequent dishes, saved meals row, "أكلت حاجة تانية" temporary dishes with auto-promotion after 2 uses, manual calories/grams override, 8s toast with edit & undo), "محتاجة أرقام" screen with clipboard export, daily log with day navigation & top summary line, weekly totals view (starting Saturday), in-app food reminders (3 editable times + tab dot), floating "+" quick-add button, and full backup/restore.
-3. Slice 3 — workouts. Next.
+3. Slice 3 — workouts. Stage A (database version 4, one-time seed of 36 exercises / 1 undated "سجل سابق" session / 49 sets, backup for all 12 tables, Settings counts line, cache `fit-app-v23`) done 2026-12-17; stages B (management screens), C (quick session logging) and D (old-log review) not started, each waits for user approval.
 4. Slice 4 — weekly verdict.
 5. Phase 5 — look and feel, home dashboard, shortcuts, settings extras.
 
