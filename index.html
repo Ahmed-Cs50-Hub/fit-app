@@ -179,9 +179,10 @@
             <label id="dish-custom-unit-label" style="display: none;">اسم الوحدة المخصصة
               <input type="text" id="dish-custom-unit" placeholder="مثلاً: علبة، شريحة">
             </label>
-            <label>سعرات "طبقي" (تقريبية)
+            <label id="dish-calories-label">السعرات لكل طبق وسط (تقريبية)
               <input type="number" id="dish-calories" placeholder="اختياري، مثلاً: 250">
             </label>
+            <div id="dish-numbers-for-note" style="font-size: 0.85rem; color: #64748b; margin-bottom: 8px;">كل الأرقام اللي في الفورم ده لكل طبق وسط واحدة من طبقي.</div>
             <details id="dish-nutrition-details">
               <summary>تفاصيل التغذية (اختياري)</summary>
               <label>البروتين بالجرام
@@ -386,10 +387,24 @@
 
       <div id="fast-shared-slot">
       <div id="fast-shared-content">
-      <!-- اقتراح نفس وجبة امبارح -->
+      <!-- كتابة الوجبة كلها مرة واحدة -->
+      <details id="fast-text-meal-details" style="margin-bottom: 10px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 6px 10px;">
+        <summary style="cursor: pointer; font-size: 0.9rem; color: #0f766e; font-weight: bold;">✍️ اكتب أكلك كله</summary>
+        <div style="margin-top: 8px;">
+          <input type="text" id="fast-text-meal-input" placeholder="اكتب أكلك كله: عيش 1 طعمية 3 بيض 3 لفت 3" style="margin-bottom: 6px;">
+          <button type="button" id="fast-text-meal-parse-btn" class="secondary-btn" style="width: 100%; margin: 0;">فهّم</button>
+          <div id="fast-text-meal-preview" style="margin-top: 8px;"></div>
+          <button type="button" id="fast-text-meal-add-btn" class="secondary-btn" style="display: none; width: 100%; margin: 8px 0 0;">ضيف للسلة</button>
+        </div>
+      </details>
+
+      <!-- اقتراح وجبة متكررة من آخر 7 أيام -->
       <div id="yesterday-meal-box" style="display: none; margin-bottom: 10px; padding: 10px; background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 8px;">
-        <button type="button" id="yesterday-meal-btn" class="secondary-btn" style="width: 100%; margin: 0;">نفس وجبة امبارح؟</button>
-        <div id="yesterday-meal-desc" style="margin-top: 6px; font-size: 0.85rem; color: #475569;"></div>
+        <div id="yesterday-meal-desc" style="font-size: 0.9rem; color: #334155;"></div>
+        <div style="display: flex; gap: 6px; margin-top: 8px;">
+          <button type="button" id="yesterday-meal-btn" class="secondary-btn" style="flex: 1; margin: 0;">ضيف للسلة</button>
+          <button type="button" id="yesterday-meal-dismiss-btn" class="cancel-btn" style="flex: 1; margin: 0;">لا شكرًا</button>
+        </div>
       </div>
 
       <!-- صف الوجبات المحفوظة السريع -->

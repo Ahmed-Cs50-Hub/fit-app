@@ -997,3 +997,44 @@ main {
 #needs-numbers-list li:last-child {
   border-bottom: none;
 }
+
+/* معاينة "اكتب أكلك كله" (Slice 2E) */
+.text-meal-row {
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 8px 10px;
+  margin-bottom: 6px;
+  background: #ffffff;
+}
+
+.text-meal-row-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.9rem;
+}
+
+.text-meal-row-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.text-meal-hint {
+  font-size: 0.8rem;
+  color: #92400e;
+  margin-top: 6px;
+}
+
+.text-meal-candidates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.qty-stepper-btn {
+  min-width: 32px;
+  font-weight: bold;
+}

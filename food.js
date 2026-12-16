@@ -139,6 +139,334 @@ function dishMacroConsistencyNote(dish) {
   return differs ? "الأرقام مش متطابقة، راجعها" : "";
 }
 
+// SLICE2E_PURE_START
+// Slice 2E: وحدات بتتعد بالقطعة، وبحث بالأقسام، وفهم وجبة مكتوبة، واقتراح وجبة متكررة.
+// الدوال دي حسابية بس: ما بتحفظش حاجة لوحدها.
+const COUNTABLE_UNITS = ["قطعة", "واحدة", "علبة", "زجاجة", "مج", "كوباية", "معلقة"];
+const COUNTABLE_QTY_STEPS = [1, 2, 3, 4, 5, 6];
+const FRACTION_QTY_STEPS = [0.25, 0.5, 1, 1.5, 2, 3];
+
+function isCountableUnit(unit) {
+  return COUNTABLE_UNITS.indexOf(String(unit || "").trim()) !== -1;
+}
+
+function getQuantitySteps(unit) {
+  return isCountableUnit(unit) ? COUNTABLE_QTY_STEPS.slice() : FRACTION_QTY_STEPS.slice();
+}
+
+function formatQuantityValue(quantity) {
+  const qty = Number(quantity);
+  if (!isFinite(qty) || qty <= 0) return "1";
+  if (qty === 0.25) return "¼";
+  if (qty === 0.5) return "½";
+  if (qty === 0.75) return "¾";
+  if (qty === 1.5) return "1½";
+  return String(Number(qty.toFixed(2)));
+}
+
+function formatQuantityWithUnit(quantity, unit) {
+  const cleanUnit = String(unit || "").trim();
+  if (!cleanUnit) return "× " + formatQuantityValue(quantity);
+  return formatQuantityValue(quantity) + " " + cleanUnit;
+}
+
+function dishNumbersForText(unit) {
+  return "السعرات لكل " + (String(unit || "").trim() || "طبق وسط");
+}
+
+function dishSearchMatches(dish, categoryName, query) {
+  const normalizedQuery = normalizeArabic(query);
+  if (!normalizedQuery) return true;
+  return normalizeArabic(dish && dish.name).indexOf(normalizedQuery) !== -1 ||
+    normalizeArabic(categoryName).indexOf(normalizedQuery) !== -1;
+}
+
+// نتائج البحث متجمعة تحت اسم القسم، عشان "مخلل" يجيب كل المخللات مرة واحدة.
+function groupDishSearchMatches(dishes, categories, query) {
+  const normalizedQuery = normalizeArabic(query);
+  const categoryById = {};
+  (categories || []).forEach(function (cat) { categoryById[cat.id] = cat; });
+
+  const matches = (dishes || []).filter(function (dish) {
+    const cat = categoryById[dish.categoryId];
+    return dishSearchMatches(dish, cat ? cat.name : "", normalizedQuery);
+  });
+
+  function rank(dish) {
+    const cat = categoryById[dish.categoryId];
+    if (normalizeArabic(dish.name).indexOf(normalizedQuery) === 0) return 0;
+    if (cat && normalizeArabic(cat.name).indexOf(normalizedQuery) === 0) return 1;
+    if (normalizeArabic(dish.name).indexOf(normalizedQuery) !== -1) return 2;
+    return 3;
+  }
+  matches.sort(function (a, b) {
+    if (rank(a) !== rank(b)) return rank(a) - rank(b);
+    return (a.name || "").localeCompare(b.name || "", "ar");
+  });
+
+  const groups = [];
+  const groupByKey = {};
+  matches.forEach(function (dish) {
+    const cat = categoryById[dish.categoryId];
+    const key = cat ? ("cat-" + cat.id) : "no-category";
+    if (!groupByKey[key]) {
+      groupByKey[key] = { category: cat || null, title: cat ? cat.name : "بدون قسم", dishes: [] };
+      groups.push(groupByKey[key]);
+    }
+    groupByKey[key].dishes.push(dish);
+  });
+  return groups;
+}
+
+function normalizeMealDigits(text) {
+  return String(text || "")
+    .replace(/[٠-٩]/g, function (ch) { return String(ch.charCodeAt(0) - 0x660); })
+    .replace(/[۰-۹]/g, function (ch) { return String(ch.charCodeAt(0) - 0x6f0); })
+    .replace(/٫/g, ".");
+}
+
+const MEAL_QTY_WORDS = { "نص": 0.5, "نصف": 0.5, "ربع": 0.25 };
+const MEAL_UNIT_WORDS = ["قطع", "قطعة", "واحدة", "علبة", "زجاجة", "مج", "كوباية", "معلقة", "رغيف", "طبق"];
+
+function mealTokenQuantity(token) {
+  const clean = normalizeMealDigits(token).trim();
+  if (Object.prototype.hasOwnProperty.call(MEAL_QTY_WORDS, clean)) return MEAL_QTY_WORDS[clean];
+  if (clean === "½") return 0.5;
+  if (clean === "¼") return 0.25;
+  if (clean === "¾") return 0.75;
+  const fraction = /^(\d+)\/(\d+)$/.exec(clean);
+  if (fraction && Number(fraction[2]) > 0) return Number(fraction[1]) / Number(fraction[2]);
+  if (/^\d+(\.\d+)?$/.test(clean)) return Number(clean);
+  return null;
+}
+
+function tokenizeMealText(text) {
+  const cleaned = normalizeMealDigits(text)
+    .replace(/[+،,;؛\n\r]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!cleaned) return [];
+  const tokens = [];
+  cleaned.split(" ").forEach(function (raw) {
+    let token = raw.trim();
+    if (!token || token === "و") return;
+    // "و3" يعني فاصل وبعده رقم، لكن ما نشيلش الواو من أسماء زي "ورق عنب".
+    if (token !== "ونص" && token.length > 1 && token.charAt(0) === "و" && mealTokenQuantity(token.slice(1)) !== null) {
+      token = token.slice(1);
+    }
+    tokens.push(token);
+  });
+  return tokens;
+}
+
+// مطابقة اسم واحد: الاسم بالظبط، ثم اللي بيبدأ بيه، ثم اللي جواه، ثم اسم القسم.
+function matchMealDishName(name, dishes, categories) {
+  const query = normalizeArabic(name);
+  if (!query) return { status: "unknown", dish: null, candidates: [] };
+  const categoryById = {};
+  (categories || []).forEach(function (cat) { categoryById[cat.id] = cat; });
+  const all = dishes || [];
+
+  const tiers = [
+    all.filter(function (d) { return normalizeArabic(d.name) === query; }),
+    all.filter(function (d) { return normalizeArabic(d.name).indexOf(query) === 0; }),
+    all.filter(function (d) { return normalizeArabic(d.name).indexOf(query) !== -1; }),
+    all.filter(function (d) {
+      const cat = categoryById[d.categoryId];
+      return cat && normalizeArabic(cat.name).indexOf(query) !== -1;
+    })
+  ];
+
+  for (const candidates of tiers) {
+    if (candidates.length === 1) return { status: "matched", dish: candidates[0], candidates: candidates };
+    if (candidates.length > 1) {
+      const sorted = candidates.slice().sort(function (a, b) {
+        return (a.name || "").localeCompare(b.name || "", "ar");
+      });
+      return { status: "ambiguous", dish: null, candidates: sorted };
+    }
+  }
+  return { status: "unknown", dish: null, candidates: [] };
+}
+
+function stripLeadingMealUnitWord(words, dishes, categories) {
+  if (words.length < 2) return words;
+  const first = normalizeArabic(words[0]);
+  const isUnit = MEAL_UNIT_WORDS.some(function (unit) { return normalizeArabic(unit) === first; });
+  if (!isUnit) return words;
+  const rest = words.slice(1);
+  // نشيل كلمة الوحدة بس لو اللي بعدها اسم أكلة معروف فعلًا.
+  return matchMealDishName(rest.join(" "), dishes, categories).status !== "unknown" ? rest : words;
+}
+
+// فهم وجبة مكتوبة كلها بقواعد بسيطة، من غير حفظ ومن غير تخمين عند الغموض.
+function parseMealText(text, dishes, categories, lastQuantityByDishId) {
+  const tokens = tokenizeMealText(text);
+  const rows = [];
+  if (tokens.length === 0) return rows;
+
+  // الرقم قبل الاسم لو النص بدأ برقم، أو بدأ بوحدة زي "رغيف عيش + 3 طعمية".
+  // غير كده الرقم بيبقى بعد الاسم زي "طعمية 3".
+  const startsWithUnitWord = MEAL_UNIT_WORDS.some(function (unit) {
+    return normalizeArabic(unit) === normalizeArabic(tokens[0]);
+  });
+  const startsWithNumber = mealTokenQuantity(tokens[0]) !== null ||
+    (startsWithUnitWord && tokens.some(function (token) { return mealTokenQuantity(token) !== null; }));
+  let index = 0;
+
+  function isQtyAt(i) {
+    return i < tokens.length && mealTokenQuantity(tokens[i]) !== null;
+  }
+  function isHalfExtraAt(i) {
+    return i < tokens.length && normalizeArabic(tokens[i]) === normalizeArabic("ونص");
+  }
+
+  while (index < tokens.length) {
+    let quantity = null;
+    let quantityExplicit = false;
+
+    if (startsWithNumber && isQtyAt(index)) {
+      quantity = mealTokenQuantity(tokens[index]);
+      quantityExplicit = true;
+      index++;
+      if (isHalfExtraAt(index)) { quantity += 0.5; index++; }
+    }
+
+    // حدود الاسم: لحد الرقم اللي بعده أو آخر النص.
+    let boundary = index;
+    while (boundary < tokens.length && !isQtyAt(boundary) && !isHalfExtraAt(boundary)) boundary++;
+    let nameWords = tokens.slice(index, boundary);
+    if (nameWords.length === 0) {
+      // رقم لوحده من غير اسم: نتجاهله بدل ما نخترع أكلة.
+      index = boundary + (boundary < tokens.length ? 1 : 0);
+      continue;
+    }
+
+    // أطول مجموعة كلمات معروفة الأول، عشان "بيض مقلي" تتفهم كاسم واحد.
+    let consumed = nameWords.length;
+    let match = { status: "unknown", dish: null, candidates: [] };
+    let chosenWords = nameWords;
+    for (let length = nameWords.length; length >= 1; length--) {
+      const trialWords = stripLeadingMealUnitWord(nameWords.slice(0, length), dishes, categories);
+      const trial = matchMealDishName(trialWords.join(" "), dishes, categories);
+      if (trial.status !== "unknown") {
+        consumed = length;
+        chosenWords = trialWords;
+        match = trial;
+        break;
+      }
+    }
+    if (match.status === "unknown") {
+      chosenWords = nameWords;
+      consumed = nameWords.length;
+    }
+    index += consumed;
+
+    if (!startsWithNumber) {
+      if (isQtyAt(index)) {
+        quantity = mealTokenQuantity(tokens[index]);
+        quantityExplicit = true;
+        index++;
+        if (isHalfExtraAt(index)) { quantity += 0.5; index++; }
+        // "لفت مخلل 3 قطع": كلمة الوحدة بعد الرقم مش أكلة جديدة.
+        if (index < tokens.length &&
+            MEAL_UNIT_WORDS.some(function (unit) { return normalizeArabic(unit) === normalizeArabic(tokens[index]); }) &&
+            (index + 1 >= tokens.length || isQtyAt(index + 1))) {
+          index++;
+        }
+      } else if (isHalfExtraAt(index)) {
+        quantity = 1.5;
+        quantityExplicit = true;
+        index++;
+      }
+    } else if (isHalfExtraAt(index)) {
+      quantity = (quantity === null ? 1 : quantity) + 0.5;
+      quantityExplicit = true;
+      index++;
+    }
+
+    if (quantity === null || !(quantity > 0)) {
+      const lastQty = (match.status === "matched" && lastQuantityByDishId)
+        ? Number(lastQuantityByDishId[match.dish.id])
+        : null;
+      quantity = (lastQty > 0) ? lastQty : 1;
+    }
+
+    rows.push({
+      rawName: chosenWords.join(" "),
+      quantity: Number(Number(quantity).toFixed(2)),
+      quantityExplicit: quantityExplicit,
+      status: match.status,
+      dish: match.dish,
+      candidates: match.candidates
+    });
+  }
+  return rows;
+}
+
+function repeatedMealDateString(dateObj) {
+  const year = dateObj.getFullYear();
+  const month = String(dateObj.getMonth() + 1).padStart(2, "0");
+  const day = String(dateObj.getDate()).padStart(2, "0");
+  return year + "-" + month + "-" + day;
+}
+
+function repeatedMealMinutes(timeStr) {
+  const match = /^(\d{1,2}):(\d{2})/.exec(String(timeStr || ""));
+  if (!match) return null;
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  if (hours > 23 || minutes > 59) return null;
+  return hours * 60 + minutes;
+}
+
+// أحدث وجبة في آخر 7 أيام في حدود ساعة من دلوقتي، بشرط مفيش وجبة قريبة النهاردة.
+function findRepeatedMealCandidate(occasions, currentDate) {
+  const todayStr = repeatedMealDateString(currentDate);
+  const nowMinutes = currentDate.getHours() * 60 + currentDate.getMinutes();
+  const all = occasions || [];
+
+  const loggedNearNowToday = all.some(function (occ) {
+    if (occ.date !== todayStr) return false;
+    const minutes = repeatedMealMinutes(occ.time);
+    return minutes !== null && Math.abs(minutes - nowMinutes) <= 60;
+  });
+  if (loggedNearNowToday) return null;
+
+  const oldest = new Date(currentDate.getFullYear(), currentDate.getMonth(), currentDate.getDate() - 7);
+  const oldestStr = repeatedMealDateString(oldest);
+  const candidates = all
+    .filter(function (occ) {
+      return occ.date && occ.date >= oldestStr && occ.date < todayStr;
+    })
+    .map(function (occ) {
+      const minutes = repeatedMealMinutes(occ.time);
+      return { occasion: occ, diff: minutes === null ? null : Math.abs(minutes - nowMinutes) };
+    })
+    .filter(function (entry) { return entry.diff !== null && entry.diff <= 60; })
+    .sort(function (a, b) {
+      const ka = (a.occasion.date || "") + " " + (a.occasion.time || "");
+      const kb = (b.occasion.date || "") + " " + (b.occasion.time || "");
+      if (ka !== kb) return kb.localeCompare(ka);
+      return (b.occasion.id || 0) - (a.occasion.id || 0);
+    });
+
+  return candidates.length > 0 ? candidates[0].occasion : null;
+}
+
+function repeatedMealDayLabel(occasionDate, currentDate) {
+  const today = new Date(currentDate.getFullYear(), currentDate.getMonth(), currentDate.getDate());
+  const parts = String(occasionDate || "").split("-").map(Number);
+  if (parts.length !== 3 || parts.some(function (n) { return !n; })) return "";
+  const then = new Date(parts[0], parts[1] - 1, parts[2]);
+  const days = Math.round((today - then) / 86400000);
+  if (days === 1) return "امبارح";
+  if (days === 2) return "من يومين";
+  if (days > 2) return "من " + days + " أيام";
+  return "";
+}
+// SLICE2E_PURE_END
+
 // ==========================================
 // 1. التنقل الداخلي في تاب الأكل
 // ==========================================
@@ -277,6 +605,8 @@ const dishUnitSelect = document.getElementById("dish-unit");
 const dishCustomUnitLabel = document.getElementById("dish-custom-unit-label");
 const dishCustomUnitInput = document.getElementById("dish-custom-unit");
 const dishCaloriesInput = document.getElementById("dish-calories");
+const dishCaloriesLabel = document.getElementById("dish-calories-label");
+const dishNumbersForNote = document.getElementById("dish-numbers-for-note");
 const dishProteinInput = document.getElementById("dish-protein");
 const dishCarbsInput = document.getElementById("dish-carbs");
 const dishFatInput = document.getElementById("dish-fat");
@@ -309,6 +639,24 @@ const STANDARD_UNITS = [
   "واحدة"
 ];
 
+function currentDishFormUnit() {
+  if (dishUnitSelect.value === "__custom__") {
+    return dishCustomUnitInput.value.trim() || "طبق وسط";
+  }
+  return dishUnitSelect.value || "طبق وسط";
+}
+
+// الفورم يقول دايمًا الأرقام دي لكل إيه، زي "السعرات لكل قطعة".
+function updateDishNumbersForLabel() {
+  const unit = currentDishFormUnit();
+  if (dishCaloriesLabel) {
+    dishCaloriesLabel.firstChild.textContent = dishNumbersForText(unit) + " (تقريبية) ";
+  }
+  if (dishNumbersForNote) {
+    dishNumbersForNote.textContent = "كل الأرقام اللي في الفورم ده لكل " + unit + " واحدة من طبقي.";
+  }
+}
+
 dishUnitSelect.addEventListener("change", function () {
   if (dishUnitSelect.value === "__custom__") {
     dishCustomUnitLabel.style.display = "block";
@@ -317,7 +665,10 @@ dishUnitSelect.addEventListener("change", function () {
     dishCustomUnitLabel.style.display = "none";
     dishCustomUnitInput.value = "";
   }
+  updateDishNumbersForLabel();
 });
+
+dishCustomUnitInput.addEventListener("input", updateDishNumbersForLabel);
 
 function resetDishForm() {
   dishForm.reset();
@@ -328,6 +679,7 @@ function resetDishForm() {
   dishCustomUnitInput.value = "";
   dishSubmitBtn.textContent = "إضافة طبق";
   dishCancelBtn.style.display = "none";
+  updateDishNumbersForLabel();
 }
 
 dishCancelBtn.addEventListener("click", function () {
@@ -371,6 +723,7 @@ function openDishForEdit(d, focusCalories) {
 
   dishSubmitBtn.textContent = "حفظ التعديل";
   dishCancelBtn.style.display = "block";
+  updateDishNumbersForLabel();
 
   dishForm.scrollIntoView({ behavior: "smooth" });
   if (focusCalories) {
@@ -392,7 +745,7 @@ async function showDishes() {
   let filtered = dishes;
   if (filterText) {
     filtered = dishes.filter(function (d) {
-      return d.name && normalizeArabic(d.name).indexOf(filterText) !== -1;
+      return d.name && dishSearchMatches(d, catMap[d.categoryId] || "", filterText);
     });
   }
 
@@ -437,8 +790,8 @@ async function showDishes() {
       const calText = hasCaloriesValue(d.calories) ? (d.calories + " سعر") : "ناقص رقم";
 
       let desc = "القسم: " + catName;
-      desc += " | طبقي: " + (d.unit || "طبق وسط");
-      desc += " (" + calText + " - موثوقية " + relText + ")";
+      desc += " | " + dishNumbersForText(d.unit) + ": " + calText;
+      desc += " | موثوقية " + relText;
 
       if (d.protein !== null && d.protein !== undefined && d.protein !== "") {
         desc += " | بروتين: " + Math.round(d.protein) + " جم";
@@ -758,7 +1111,7 @@ async function showSavedMeals() {
     const sub = document.createElement("div");
     sub.className = "dish-sub";
     const itemNames = (m.items || []).map(function (it) {
-      return it.label + " (×" + it.multiplier + ")";
+      return it.label + " (" + formatQuantityWithUnit(it.multiplier, it.unit) + ")";
     }).join("، ");
     sub.textContent = itemNames || "بدون أصناف";
     info.appendChild(sub);
@@ -959,7 +1312,7 @@ async function showLoggedMeals() {
       const li = document.createElement("li");
 
       const itemInfo = document.createElement("span");
-      let itemText = it.label + " × " + it.multiplier;
+      let itemText = it.label + " — " + formatQuantityWithUnit(it.multiplier, it.unit);
       if (it.grams) itemText += " [" + it.grams + " جم]";
       itemInfo.textContent = itemText + " — ";
 
@@ -1442,6 +1795,7 @@ async function openFastLogSheet(editOccasionId = null) {
   }
 
   fastDishSearch.value = "";
+  resetTextMealPreview();
   await computeFastPickerStats();
   await renderYesterdayMealSuggestion();
   await renderFastSavedMeals();
@@ -1518,6 +1872,28 @@ if (fastCustomAddBtn) {
     }
     const cals = fastCustomCalories.value !== "" ? Number(fastCustomCalories.value) : null;
     const tempDish = await createOrGetTempDish(name, fastTempSize, cals);
+
+    // لو الصنف ده جاي من معاينة "اكتب أكلك كله"، نعلّمه إنه اتحل هناك
+    // بدل ما يتحط في السلة مرتين. المستخدم لسه هيضغط "ضيف للسلة" بنفسه.
+    const previewRows = parsedTextMealRows.filter(function (row) {
+      return row.status === "unknown" && normalizeArabic(row.rawName) === normalizeArabic(tempDish.name);
+    });
+    if (previewRows.length > 0) {
+      previewRows.forEach(function (row) {
+        row.dish = tempDish;
+        row.status = "matched";
+        row.candidates = [];
+      });
+      fastCustomLabel.value = "";
+      fastCustomCalories.value = "";
+      if (fastOtherFoodDetails) fastOtherFoodDetails.open = false;
+      renderTextMealPreview();
+      await renderFastDishChips();
+      await showDishes();
+      await updateNeedsNumbersBadge();
+      showFastToast("تمام، ارجع للمعاينة واضغط ضيف للسلة", false, null);
+      return;
+    }
 
     fastBasketItems.push({
       dishId: tempDish.id,
@@ -1750,9 +2126,8 @@ async function renderFastDishChips() {
   }
 
   if (query) {
-    const matches = dishes.filter(function (d) {
-      return normalizeArabic(d.name).indexOf(query) !== -1;
-    });
+    const groups = groupDishSearchMatches(dishes, categories, query);
+    const matches = groups.reduce(function (all, group) { return all.concat(group.dishes); }, []);
     if (matches.length === 0) {
       const typedName = fastDishSearch.value.trim();
       const addBtn = document.createElement("button");
@@ -1769,14 +2144,8 @@ async function renderFastDishChips() {
       fastDishPickerChips.appendChild(addBtn);
       return;
     }
-    matches.sort(function (a, b) {
-      const sa = normalizeArabic(a.name).indexOf(query) === 0 ? 0 : 1;
-      const sb = normalizeArabic(b.name).indexOf(query) === 0 ? 0 : 1;
-      if (sa !== sb) return sa - sb;
-      return compareDishNames(a, b);
-    });
-    matches.forEach(function (d) {
-      fastDishPickerChips.appendChild(makeFastDishChip(d, ""));
+    groups.forEach(function (group) {
+      addFastChipSection(group.title, group.dishes, "");
     });
     return;
   }
@@ -1811,43 +2180,17 @@ async function renderFastDishChips() {
   addFastChipSection("أخرى", others, "");
 }
 
-// اقتراح "نفس وجبة امبارح؟" لو لسه ما سجلش أكل النهاردة،
-// وفي وجبة امبارح في حدود ساعة من الوقت الحالي.
+// اقتراح وجبة متكررة: توسيع "نفس وجبة امبارح؟" من Slice 2C لآخر 7 أيام.
+// بيظهر بس لو مفيش وجبة النهاردة في حدود ساعة من دلوقتي، وبيملا السلة بس.
 let yesterdayMealCandidate = null;
+const REPEATED_MEAL_DISMISSED_KEY = "repeatedMealDismissedDateV1";
 
-function minutesFromTimeString(timeStr) {
-  const match = /^(\d{1,2}):(\d{2})/.exec(String(timeStr || ""));
-  if (!match) return null;
-  const hours = Number(match[1]);
-  const minutes = Number(match[2]);
-  if (hours > 23 || minutes > 59) return null;
-  return hours * 60 + minutes;
-}
-
-function findYesterdayMealCandidate(occasions, currentDate) {
-  const todayStr = formatDateString(currentDate);
-  if (occasions.some(function (occ) { return occ.date === todayStr; })) return null;
-
-  const yesterday = new Date(currentDate.getFullYear(), currentDate.getMonth(), currentDate.getDate() - 1);
-  const yesterdayStr = formatDateString(yesterday);
-  const nowMinutes = currentDate.getHours() * 60 + currentDate.getMinutes();
-
-  const candidates = occasions
-    .filter(function (occ) { return occ.date === yesterdayStr; })
-    .map(function (occ) {
-      const occMinutes = minutesFromTimeString(occ.time);
-      return {
-        occasion: occ,
-        diff: (occMinutes === null) ? null : Math.abs(occMinutes - nowMinutes)
-      };
-    })
-    .filter(function (entry) { return entry.diff !== null && entry.diff <= 60; })
-    .sort(function (a, b) {
-      if (a.diff !== b.diff) return a.diff - b.diff;
-      return (b.occasion.id || 0) - (a.occasion.id || 0);
-    });
-
-  return candidates.length > 0 ? candidates[0].occasion : null;
+function repeatedMealDismissedToday() {
+  try {
+    return localStorage.getItem(REPEATED_MEAL_DISMISSED_KEY) === formatDateString(new Date());
+  } catch (e) {
+    return false;
+  }
 }
 
 async function renderYesterdayMealSuggestion() {
@@ -1857,19 +2200,24 @@ async function renderYesterdayMealSuggestion() {
 
   yesterdayMealCandidate = null;
   box.style.display = "none";
-  if (fastEditingOccasionId) return;
+  if (fastEditingOccasionId || repeatedMealDismissedToday()) return;
 
+  const now = new Date();
   const occasions = await db.eatingOccasions.toArray();
-  const occasion = findYesterdayMealCandidate(occasions, new Date());
+  const occasion = findRepeatedMealCandidate(occasions, now);
   if (!occasion) return;
 
   const items = await db.occasionItems.where("occasionId").equals(occasion.id).toArray();
   if (items.length === 0) return;
 
   yesterdayMealCandidate = { occasion: occasion, items: items };
-  desc.textContent = items.map(function (it) {
-    return it.label + " × " + it.multiplier;
-  }).join("، ");
+  const dayLabel = repeatedMealDayLabel(occasion.date, now);
+  const title = occasion.mealType
+    ? (occasion.mealType + (dayLabel ? " " + dayLabel : ""))
+    : ("وجبة" + (dayLabel ? " " + dayLabel : ""));
+  desc.textContent = title + ": " + items.map(function (it) {
+    return it.label + " " + formatQuantityWithUnit(it.multiplier, it.unit);
+  }).join(" + ") + " — ضيفه؟";
   box.style.display = "block";
 }
 
@@ -1897,6 +2245,18 @@ if (yesterdayMealBtn) {
     const box = document.getElementById("yesterday-meal-box");
     if (box) box.style.display = "none";
     renderFastBasket();
+  });
+}
+
+const yesterdayMealDismissBtn = document.getElementById("yesterday-meal-dismiss-btn");
+if (yesterdayMealDismissBtn) {
+  yesterdayMealDismissBtn.addEventListener("click", function () {
+    try {
+      localStorage.setItem(REPEATED_MEAL_DISMISSED_KEY, formatDateString(new Date()));
+    } catch (e) {}
+    yesterdayMealCandidate = null;
+    const box = document.getElementById("yesterday-meal-box");
+    if (box) box.style.display = "none";
   });
 }
 
@@ -1956,8 +2316,10 @@ fastDishSearch.addEventListener("input", function () {
 });
 
 // إضافة طبق للسلة
-function addDishToFastBasket(dish) {
-  const lastQuantity = Number(fastPickerStats.lastQuantityByDishId[dish.id]) || 1;
+function addDishToFastBasket(dish, quantityOverride) {
+  const lastQuantity = (Number(quantityOverride) > 0)
+    ? Number(quantityOverride)
+    : (Number(fastPickerStats.lastQuantityByDishId[dish.id]) || 1);
   const existing = fastBasketItems.find(function (it) {
     return it.dishId === dish.id && it.manualCalories === undefined;
   });
@@ -1985,6 +2347,163 @@ function addDishToFastBasket(dish) {
   }
 
   renderFastBasket();
+}
+
+// ==========================================
+// كتابة الوجبة كلها مرة واحدة، مع معاينة قبل أي إضافة
+// ==========================================
+const fastTextMealDetails = document.getElementById("fast-text-meal-details");
+const fastTextMealInput = document.getElementById("fast-text-meal-input");
+const fastTextMealParseBtn = document.getElementById("fast-text-meal-parse-btn");
+const fastTextMealPreview = document.getElementById("fast-text-meal-preview");
+const fastTextMealAddBtn = document.getElementById("fast-text-meal-add-btn");
+let parsedTextMealRows = [];
+
+function resetTextMealPreview() {
+  parsedTextMealRows = [];
+  if (fastTextMealInput) fastTextMealInput.value = "";
+  if (fastTextMealDetails) fastTextMealDetails.open = false;
+  renderTextMealPreview();
+}
+
+function renderTextMealPreview() {
+  if (!fastTextMealPreview || !fastTextMealAddBtn) return;
+  fastTextMealPreview.innerHTML = "";
+  fastTextMealAddBtn.style.display = parsedTextMealRows.length > 0 ? "block" : "none";
+
+  parsedTextMealRows.forEach(function (row, rowIndex) {
+    const box = document.createElement("div");
+    box.className = "text-meal-row";
+
+    const head = document.createElement("div");
+    head.className = "text-meal-row-head";
+
+    const label = document.createElement("span");
+    const icon = row.status === "matched" ? "✅" : (row.status === "ambiguous" ? "❓" : "➕");
+    const displayName = row.dish ? row.dish.name : row.rawName;
+    const unitText = row.dish ? (" (" + formatQuantityWithUnit(row.quantity, row.dish.unit) + ")") : "";
+    label.textContent = icon + " " + displayName + unitText;
+    head.appendChild(label);
+
+    const controls = document.createElement("span");
+    controls.className = "text-meal-row-controls";
+
+    const qtyInput = document.createElement("input");
+    qtyInput.type = "number";
+    qtyInput.step = "0.25";
+    qtyInput.min = "0.25";
+    qtyInput.className = "custom-qty-input";
+    qtyInput.value = row.quantity;
+    qtyInput.title = "الكمية";
+    qtyInput.addEventListener("change", function () {
+      const val = parseFloat(qtyInput.value);
+      if (val > 0) {
+        row.quantity = Number(val.toFixed(2));
+        row.quantityExplicit = true;
+        renderTextMealPreview();
+      }
+    });
+    controls.appendChild(qtyInput);
+
+    const removeBtn = document.createElement("button");
+    removeBtn.type = "button";
+    removeBtn.className = "delete-btn";
+    removeBtn.style.padding = "2px 8px";
+    removeBtn.style.fontSize = "0.75rem";
+    removeBtn.textContent = "×";
+    removeBtn.title = "شيل السطر ده";
+    removeBtn.addEventListener("click", function () {
+      parsedTextMealRows.splice(rowIndex, 1);
+      renderTextMealPreview();
+    });
+    controls.appendChild(removeBtn);
+    head.appendChild(controls);
+    box.appendChild(head);
+
+    if (row.status === "ambiguous") {
+      const hint = document.createElement("div");
+      hint.className = "text-meal-hint";
+      hint.textContent = "قصدك أنهي واحدة؟";
+      box.appendChild(hint);
+
+      const chips = document.createElement("div");
+      chips.className = "text-meal-candidates";
+      row.candidates.forEach(function (candidate) {
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = "fast-dish-chip";
+        chip.textContent = candidate.name + " (" + (candidate.unit || "طبق وسط") + ")";
+        chip.addEventListener("click", function () {
+          row.dish = candidate;
+          row.status = "matched";
+          row.candidates = [];
+          if (!row.quantityExplicit) {
+            const lastQty = Number(fastPickerStats.lastQuantityByDishId[candidate.id]);
+            if (lastQty > 0) row.quantity = lastQty;
+          }
+          renderTextMealPreview();
+        });
+        chips.appendChild(chip);
+      });
+      box.appendChild(chips);
+    }
+
+    if (row.status === "unknown") {
+      const addBtn = document.createElement("button");
+      addBtn.type = "button";
+      addBtn.className = "fast-dish-chip";
+      addBtn.textContent = "+ أضف «" + row.rawName + "»";
+      addBtn.addEventListener("click", function () {
+        if (fastOtherFoodDetails) fastOtherFoodDetails.open = true;
+        fastCustomLabel.value = row.rawName;
+        fastCustomCalories.focus();
+      });
+      box.appendChild(addBtn);
+    }
+
+    fastTextMealPreview.appendChild(box);
+  });
+}
+
+if (fastTextMealParseBtn) {
+  fastTextMealParseBtn.addEventListener("click", async function () {
+    const text = fastTextMealInput ? fastTextMealInput.value.trim() : "";
+    if (!text) {
+      showFastToast("اكتب أكلك الأول", false, null);
+      return;
+    }
+    const dishes = await db.dishes.toArray();
+    const categories = await db.categories.toArray();
+    parsedTextMealRows = parseMealText(text, dishes, categories, fastPickerStats.lastQuantityByDishId);
+    if (parsedTextMealRows.length === 0) {
+      showFastToast("ما فهمتش حاجة من اللي كتبته", false, null);
+    }
+    renderTextMealPreview();
+  });
+}
+
+if (fastTextMealAddBtn) {
+  fastTextMealAddBtn.addEventListener("click", function () {
+    const resolved = parsedTextMealRows.filter(function (row) {
+      return row.status === "matched" && row.dish;
+    });
+    if (resolved.length === 0) {
+      showFastToast("اختر الأصناف اللي عليها علامة استفهام الأول", false, null);
+      return;
+    }
+    resolved.forEach(function (row) {
+      addDishToFastBasket(row.dish, row.quantity);
+    });
+    // اللي اتحل يتشال من المعاينة، واللي لسه محتاج اختيار يفضل باين.
+    parsedTextMealRows = parsedTextMealRows.filter(function (row) {
+      return !(row.status === "matched" && row.dish);
+    });
+    if (parsedTextMealRows.length === 0 && fastTextMealInput) {
+      fastTextMealInput.value = "";
+    }
+    renderTextMealPreview();
+    renderFastBasket();
+  });
 }
 
 // عرض سلة الأصناف الحالية مع أزرار الكميات والجرامات والسعرات اليدوية
@@ -2032,7 +2551,14 @@ function renderFastBasket() {
     }
 
     const relBadge = ' <span class="badge ' + reliabilityBadgeClass(item.reliability) + '">' + reliabilityText(item.reliability) + "</span>";
-    titleDiv.innerHTML = "<strong>" + item.label + "</strong> <small style='color:#64748b;'>[" + (item.unit || "طبقي") + "]</small>" + calSpan + relBadge;
+    const titleStrong = document.createElement("strong");
+    titleStrong.textContent = item.label;
+    const titleQty = document.createElement("small");
+    titleQty.style.color = "#64748b";
+    titleQty.textContent = " [" + formatQuantityWithUnit(item.multiplier, item.unit || "طبقي") + "]";
+    titleDiv.appendChild(titleStrong);
+    titleDiv.appendChild(titleQty);
+    titleDiv.insertAdjacentHTML("beforeend", calSpan + relBadge);
 
     const delBtn = document.createElement("button");
     delBtn.type = "button";
@@ -2054,17 +2580,44 @@ function renderFastBasket() {
     const qtyGroup = document.createElement("div");
     qtyGroup.className = "basket-qty-group";
 
-    FAST_QTY_STEPS.forEach(function (step) {
+    // الأكلات اللي بتتعد: 1 لحد 6 بالقطعة. غيرها: كسور طبقي زي ما هي.
+    getQuantitySteps(item.unit).forEach(function (step) {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "qty-btn" + (item.multiplier === step ? " active" : "");
-      btn.textContent = FAST_QTY_LABELS[step];
+      btn.textContent = FAST_QTY_LABELS[step] || String(step);
       btn.addEventListener("click", function () {
         item.multiplier = step;
         renderFastBasket();
       });
       qtyGroup.appendChild(btn);
     });
+
+    if (isCountableUnit(item.unit)) {
+      const minusBtn = document.createElement("button");
+      minusBtn.type = "button";
+      minusBtn.className = "qty-btn qty-stepper-btn";
+      minusBtn.textContent = "−";
+      minusBtn.title = "قلل واحدة";
+      minusBtn.addEventListener("click", function () {
+        item.multiplier = item.multiplier > 1
+          ? Number((item.multiplier - 1).toFixed(2))
+          : Math.max(0.25, Number((item.multiplier - 0.25).toFixed(2)));
+        renderFastBasket();
+      });
+      qtyGroup.appendChild(minusBtn);
+
+      const plusBtn = document.createElement("button");
+      plusBtn.type = "button";
+      plusBtn.className = "qty-btn qty-stepper-btn";
+      plusBtn.textContent = "+";
+      plusBtn.title = "زوّد واحدة";
+      plusBtn.addEventListener("click", function () {
+        item.multiplier = Number((item.multiplier + 1).toFixed(2));
+        renderFastBasket();
+      });
+      qtyGroup.appendChild(plusBtn);
+    }
 
     // خانة مخصصة لكتابة أي كمية تانية
     const customInput = document.createElement("input");
@@ -2899,12 +3452,66 @@ async function seedStarterFoodDataOnce() {
   return result;
 }
 
+// قسم المخللات (Slice 2E): يتحط مرة واحدة بس على جهاز المستخدم،
+// من غير أي أرقام، ومن غير لمس أي طبق موجود (حتى لو اسمه "مخلل").
+// علامة localStorage عشان اللي يتمسح بعد كده ما يرجعش لوحده.
+const PICKLES_SEED_DONE_KEY = "picklesSeedDoneV1";
+const PICKLE_DISH_NAMES = ["لفت مخلل", "خيار مخلل", "جزر مخلل"];
+
+async function seedPicklesOnce() {
+  let alreadyDone = false;
+  try {
+    alreadyDone = localStorage.getItem(PICKLES_SEED_DONE_KEY) === "1";
+  } catch (e) {}
+  if (alreadyDone) return;
+
+  await db.transaction("rw", db.categories, db.dishes, async function () {
+    const categories = await db.categories.toArray();
+    let picklesCategory = categories.find(function (cat) {
+      return normalizeArabic(cat.name) === normalizeArabic("مخللات");
+    });
+    if (!picklesCategory) {
+      const categoryId = await db.categories.add({ name: "مخللات" });
+      picklesCategory = { id: categoryId, name: "مخللات" };
+    }
+
+    const knownDishes = await db.dishes.toArray();
+    for (const name of PICKLE_DISH_NAMES) {
+      if (findDuplicateDish(name, null, knownDishes)) continue;
+      const dish = {
+        name: name,
+        categoryId: picklesCategory.id,
+        unit: "قطعة",
+        calories: null,
+        protein: null,
+        carbs: null,
+        fat: null,
+        sugar: null,
+        sodium: null,
+        unitMl: null,
+        caffeine: null,
+        unitGrams: null,
+        isDiet: null,
+        reliability: "low",
+        isTemporary: false
+      };
+      dish.id = await db.dishes.add(dish);
+      knownDishes.push(dish);
+    }
+  });
+
+  try {
+    localStorage.setItem(PICKLES_SEED_DONE_KEY, "1");
+  } catch (e) {}
+}
+
 // ==========================================
 // 10. تشغيل العرض عند فتح الصفحة
 // ==========================================
 async function initApp() {
   initRemindersUI();
   await seedStarterFoodDataOnce();
+  await seedPicklesOnce();
   await showCategories();
   await showDishes();
   await showSavedMeals();
