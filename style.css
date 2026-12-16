@@ -1038,3 +1038,37 @@ main {
   min-width: 32px;
   font-weight: bold;
 }
+
+/* شاشات التمارين (Slice 3) */
+.wo-group-title {
+  margin: 16px 0 4px;
+  font-size: 1rem;
+  color: #0f766e;
+}
+
+.wo-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.wo-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 0;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.wo-row:last-child {
+  border-bottom: none;
+}
+
+.wo-badge-review {
+  background: #fef3c7;
+  color: #92400e;
+  margin-inline-start: 6px;
+  font-size: 0.75rem;
+  vertical-align: middle;
+}

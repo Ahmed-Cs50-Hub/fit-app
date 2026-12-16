@@ -279,9 +279,37 @@
 
     <!-- تاب: التمارين -->
     <div class="tab-page" id="tab-workouts">
-      <section>
-        <h2>التمارين</h2>
-        <p>الشاشة دي هتتبني في الشريحة 3.</p>
+      <section id="wo-exercises-section">
+        <h2>مكتبة التمارين</h2>
+        <input type="text" id="wo-exercise-search" placeholder="🔍 ابحث باسم التمرين أو العضلة...">
+        <div id="wo-exercise-list"></div>
+        <button type="button" id="wo-add-exercise-btn" style="margin-top: 12px;">+ تمرين جديد</button>
+      </section>
+
+      <section id="wo-exercise-form-section" style="display: none;">
+        <h2 id="wo-exercise-form-title">تمرين جديد</h2>
+        <label>الاسم الأصلي
+          <input type="text" id="wo-exercise-original-name">
+        </label>
+        <label>الاسم الموحّد (اختياري)
+          <input type="text" id="wo-exercise-unified-name">
+        </label>
+        <label>العضلة
+          <input type="text" id="wo-exercise-muscle-group" list="wo-muscle-group-list">
+          <datalist id="wo-muscle-group-list"></datalist>
+        </label>
+        <label>نوع المعدات
+          <select id="wo-exercise-equipment"></select>
+        </label>
+        <label>حالة التأكيد
+          <select id="wo-exercise-confirm-status"></select>
+        </label>
+        <label>ملاحظات (اختياري)
+          <input type="text" id="wo-exercise-notes">
+        </label>
+        <button type="button" id="wo-exercise-save-btn">حفظ التمرين</button>
+        <button type="button" id="wo-exercise-cancel-btn" class="cancel-btn" style="margin-top: 8px;">إلغاء</button>
+        <button type="button" id="wo-exercise-delete-btn" class="delete-btn" style="display: none; width: 100%; margin-top: 8px;">مسح التمرين من المكتبة</button>
       </section>
     </div>
 
@@ -315,6 +343,65 @@
           <button type="button" id="save-reminders-btn" style="flex: 2;">حفظ مواعيد التذكير</button>
           <button type="button" id="reset-reminders-btn" class="cancel-btn" style="flex: 1;">الافتراضي</button>
         </div>
+      </section>
+
+      <section id="wo-gyms-section">
+        <h2>الجيمات</h2>
+        <ul id="wo-gym-list" class="wo-list"></ul>
+        <h3 id="wo-gym-form-title" style="margin: 16px 0 8px;">جيم جديد</h3>
+        <label>اسم الجيم
+          <input type="text" id="wo-gym-name">
+        </label>
+        <label>ملاحظات (اختياري)
+          <input type="text" id="wo-gym-notes">
+        </label>
+        <button type="button" id="wo-gym-save-btn">حفظ الجيم</button>
+        <button type="button" id="wo-gym-cancel-btn" class="cancel-btn" style="margin-top: 8px;">إلغاء</button>
+        <button type="button" id="wo-gym-delete-btn" class="delete-btn" style="display: none; width: 100%; margin-top: 8px;">مسح الجيم</button>
+      </section>
+
+      <section id="wo-machines-section">
+        <h2>الأجهزة</h2>
+        <div id="wo-machine-list"></div>
+        <h3 id="wo-machine-form-title" style="margin: 16px 0 8px;">جهاز جديد</h3>
+        <label>الجيم
+          <select id="wo-machine-gym"></select>
+        </label>
+        <label>اسم الجهاز
+          <input type="text" id="wo-machine-name">
+        </label>
+        <label>نوع المعدات
+          <select id="wo-machine-equipment"></select>
+        </label>
+        <label>وحدة الوزن على الجهاز
+          <select id="wo-machine-unit"></select>
+        </label>
+        <label>ملاحظات (اختياري)
+          <input type="text" id="wo-machine-notes">
+        </label>
+        <button type="button" id="wo-machine-save-btn">حفظ الجهاز</button>
+        <button type="button" id="wo-machine-cancel-btn" class="cancel-btn" style="margin-top: 8px;">إلغاء</button>
+        <button type="button" id="wo-machine-delete-btn" class="delete-btn" style="display: none; width: 100%; margin-top: 8px;">مسح الجهاز</button>
+      </section>
+
+      <section id="wo-plates-section">
+        <h2>تحويل البلطات (اختياري)</h2>
+        <p style="font-size: 0.85rem; color: #475569; margin: 0 0 10px;">
+          لو عرفت قيمة بلطات جهاز بالكجم، اكتبها هنا. لو مش عارف، سيبها فاضية وده عادي.
+        </p>
+        <label>الجهاز
+          <select id="wo-plate-machine"></select>
+        </label>
+        <div id="wo-plate-list"></div>
+        <div style="display: flex; gap: 8px;">
+          <label style="flex: 1;">رقم البلطة
+            <input type="number" id="wo-plate-number" step="0.5" inputmode="decimal">
+          </label>
+          <label style="flex: 1;">قيمتها (كجم)
+            <input type="number" id="wo-plate-kg" step="0.5" inputmode="decimal">
+          </label>
+        </div>
+        <button type="button" id="wo-plate-add-btn">إضافة سطر تحويل</button>
       </section>
 
       <section id="backup">
@@ -476,6 +563,7 @@
   <script src="backup.js"></script>
   <script src="app.js"></script>
   <script src="food.js"></script>
+  <script src="workouts.js"></script>
   <script src="nav.js"></script>
 </body>
 </html>
