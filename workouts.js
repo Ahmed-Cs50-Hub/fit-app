@@ -108,6 +108,7 @@ const woExerciseMuscleList = document.getElementById("wo-muscle-group-list");
 const woExerciseEquipment = document.getElementById("wo-exercise-equipment");
 const woExerciseConfirmStatus = document.getElementById("wo-exercise-confirm-status");
 const woExerciseNotes = document.getElementById("wo-exercise-notes");
+const woExercisePersonalWarning = document.getElementById("wo-exercise-personal-warning");
 const woExerciseSaveBtn = document.getElementById("wo-exercise-save-btn");
 const woExerciseCancelBtn = document.getElementById("wo-exercise-cancel-btn");
 const woExerciseDeleteBtn = document.getElementById("wo-exercise-delete-btn");
@@ -193,6 +194,9 @@ function openExerciseForm(exercise) {
   fillSelectOptions(woExerciseConfirmStatus, WORKOUT_CONFIRM_STATUSES,
     exercise ? exercise.confirmStatus : "مؤكد");
   woExerciseNotes.value = exercise ? (exercise.notes || "") : "";
+  if (woExercisePersonalWarning) {
+    woExercisePersonalWarning.value = exercise ? (exercise.personalWarning || "") : "";
+  }
   woExerciseDeleteBtn.style.display = exercise ? "block" : "none";
   woExerciseFormSection.style.display = "block";
   woExerciseFormSection.scrollIntoView({ behavior: "smooth" });
@@ -229,7 +233,8 @@ async function saveExerciseForm() {
     muscleGroup: woExerciseMuscleGroup.value.trim(),
     equipmentType: woExerciseEquipment.value,
     confirmStatus: woExerciseConfirmStatus.value,
-    notes: woExerciseNotes.value.trim()
+    notes: woExerciseNotes.value.trim(),
+    personalWarning: woExercisePersonalWarning ? woExercisePersonalWarning.value.trim() : ""
   };
 
   await db.transaction("rw", db.exercises, async function () {
@@ -722,6 +727,9 @@ function formatSetLine(set) {
   if (set.playMode && set.playMode !== "unspecified") {
     parts.push(workoutModeLabel(set.playMode));
   }
+  if (set.effort !== null && set.effort !== undefined) {
+    parts.push("جهد " + set.effort + "/5");
+  }
   return parts.join(" · ");
 }
 
@@ -1157,7 +1165,9 @@ async function endCurrentSession() {
   releaseWorkoutWakeLock();
   await renderSessionMetaLine();
   await renderSessions();
+  if (typeof showPainCard === "function") await showPainCard();
   showFastToast("انتهت الجلسة", true, null, async function () {
+    hidePainCard();
     await db.transaction("rw", db.sessions, async function () {
       await db.sessions.update(woCurrentSessionId, { endedAt: previousEndedAt });
     });
@@ -1384,17 +1394,23 @@ async function deleteCurrentSession() {
   const sets = await db.sets.where("sessionId").equals(session.id).toArray();
   const sessionCopy = Object.assign({}, session);
   const setCopies = sets.map(function (set) { return Object.assign({}, set); });
+  const painCopies = db.painLogs
+    ? (await db.painLogs.where("sessionId").equals(session.id).toArray())
+        .map(function (row) { return Object.assign({}, row); })
+    : [];
 
-  await db.transaction("rw", [db.sessions, db.sets], async function () {
+  await db.transaction("rw", [db.sessions, db.sets, db.painLogs], async function () {
     await db.sets.where("sessionId").equals(sessionCopy.id).delete();
+    if (db.painLogs) await db.painLogs.where("sessionId").equals(sessionCopy.id).delete();
     await db.sessions.delete(sessionCopy.id);
   });
   closeSessionPage();
   await refreshWorkoutCountsLine();
   showFastToast("تم مسح الجلسة", true, null, async function () {
-    await db.transaction("rw", [db.sessions, db.sets], async function () {
+    await db.transaction("rw", [db.sessions, db.sets, db.painLogs], async function () {
       await db.sessions.add(sessionCopy);
       for (const set of setCopies) await db.sets.add(set);
+      if (db.painLogs) for (const row of painCopies) await db.painLogs.add(row);
     });
     await renderSessions();
     await refreshWorkoutCountsLine();
@@ -1555,6 +1571,9 @@ function pickerExerciseRow(exercise) {
   info.appendChild(titleLine);
   info.appendChild(workoutEl("div", "dish-sub",
     "الاسم الأصلي: " + (exercise.originalName || "—")));
+  if ((exercise.personalWarning || "").trim()) {
+    info.appendChild(workoutEl("div", "wo-personal-warning", exercise.personalWarning.trim()));
+  }
   item.appendChild(info);
   item.style.cursor = "pointer";
   item.addEventListener("click", function () {
@@ -1650,7 +1669,8 @@ async function savePickerNewExercise() {
     muscleGroup: woPickerNewMuscle.value.trim(),
     equipmentType: woPickerNewEquipment.value,
     confirmStatus: "مؤكد",
-    notes: ""
+    notes: "",
+    personalWarning: ""
   };
   await db.transaction("rw", db.exercises, async function () {
     exerciseId = await db.exercises.add(data);
@@ -1811,6 +1831,18 @@ async function openSetSheet(exercise, editingSet) {
     chip.classList.toggle("wo-chip-active", chip.dataset.type === woSetSheetType);
   });
   woSetNotes.value = editingSet ? (editingSet.notes || "") : "";
+  const effortSelect = document.getElementById("wo-set-effort");
+  if (effortSelect) {
+    fillSelectOptions(effortSelect,
+      [["", "من غير جهد"], ["1", "1"], ["2", "2"], ["3", "3"], ["4", "4"], ["5", "5"]],
+      editingSet && editingSet.effort ? String(editingSet.effort) : "");
+  }
+  const warningBox = document.getElementById("wo-set-personal-warning");
+  if (warningBox) {
+    const warning = (exercise.personalWarning || "").trim();
+    warningBox.textContent = warning;
+    warningBox.style.display = warning ? "block" : "none";
+  }
   woSetSaveBtn.textContent = editingSet ? "حفظ التعديل" : "حفظ";
   woSetModal.style.display = "flex";
   woSetWeight.focus();
@@ -1839,6 +1871,9 @@ function readSetFormValues(prefix) {
     machineId: document.getElementById(prefix + "machine").value
       ? Number(document.getElementById(prefix + "machine").value) : null,
     notes: document.getElementById(prefix + "notes").value.trim(),
+    effort: document.getElementById(prefix + "effort") &&
+      document.getElementById(prefix + "effort").value
+      ? Number(document.getElementById(prefix + "effort").value) : null,
     setType: prefix === "wo-set-" ? woSetSheetType :
       (document.getElementById(prefix + "set-type")
         ? document.getElementById(prefix + "set-type").value : "working")
@@ -1949,6 +1984,9 @@ async function openFullSetEditor(set, exercise) {
     set.playOrder === null || set.playOrder === undefined ? "" : set.playOrder;
   fillSelectOptions(document.getElementById("wo-full-set-type"),
     WORKOUT_SET_TYPES, set.setType || "working");
+  fillSelectOptions(document.getElementById("wo-full-effort"),
+    [["", "من غير جهد"], ["1", "1"], ["2", "2"], ["3", "3"], ["4", "4"], ["5", "5"]],
+    set.effort ? String(set.effort) : "");
   fillSelectOptions(document.getElementById("wo-full-review-status"),
     WORKOUT_CONFIRM_STATUSES, set.reviewStatus || "مؤكد");
   document.getElementById("wo-full-notes").value = set.notes || "";
@@ -2283,3 +2321,85 @@ function initWorkoutMessageSettings() {
   });
 }
 initWorkoutMessageSettings();
+
+// ==========================================
+// 11. جهد وملحوظات شد/وجع (Slice 3C B4) — سجل بيانات بس، مش تشخيص.
+// ==========================================
+// نفس عضلة في سجل وجع في 3 جلسات مسجلة متتالية (جلسات مؤرخة فيها مجموعات).
+function workoutPainRepeatMuscle(sessions, sets, painLogs) {
+  const sessionsWithSets = {};
+  (sets || []).forEach(function (set) { sessionsWithSets[set.sessionId] = true; });
+  const logged = (sessions || []).filter(function (s) {
+    return workoutSessionIsDated(s) && sessionsWithSets[s.id];
+  }).slice().sort(function (a, b) {
+    return a.date < b.date ? -1 : (a.date > b.date ? 1 : a.id - b.id);
+  });
+  if (logged.length < 3) return null;
+  const last3 = logged.slice(-3);
+  const musclesBySession = last3.map(function (session) {
+    const muscles = {};
+    (painLogs || []).forEach(function (row) {
+      if (row.sessionId === session.id && row.muscleGroup) muscles[row.muscleGroup] = true;
+    });
+    return muscles;
+  });
+  const common = Object.keys(musclesBySession[0]).filter(function (muscle) {
+    return musclesBySession[1][muscle] && musclesBySession[2][muscle];
+  });
+  return common.length ? common[0] : null;
+}
+async function renderPainRepeatLine() {
+  const line = document.getElementById("wo-pain-repeat-line");
+  if (!line) return;
+  if (!loadWorkoutMessageSettings().painRepeat || !db.painLogs) {
+    line.style.display = "none"; return;
+  }
+  const muscle = workoutPainRepeatMuscle(
+    await db.sessions.toArray(), await db.sets.toArray(), await db.painLogs.toArray());
+  if (!muscle) { line.style.display = "none"; return; }
+  line.textContent = "سجّلت شد في " + muscle +
+    " 3 جلسات متتالية — اعرضها على أخصائي لو مستمر. " +
+    "ده سجل بيانات مش تشخيص. لو الوجع مستمر استشر أخصائي.";
+  line.style.display = "block";
+}
+async function showPainCard() {
+  const card = document.getElementById("wo-pain-card");
+  if (!card || !woCurrentSessionId || !db.painLogs) return;
+  const exercises = await db.exercises.toArray();
+  const groups = [];
+  exercises.forEach(function (e) {
+    const group = (e.muscleGroup || "").trim();
+    if (group && groups.indexOf(group) === -1) groups.push(group);
+  });
+  fillSelectOptions(document.getElementById("wo-pain-muscle"),
+    groups.length ? groups : ["غير مصنّف"], groups[0] || "غير مصنّف");
+  document.getElementById("wo-pain-note").value = "";
+  card.style.display = "block";
+  await renderPainRepeatLine();
+}
+function hidePainCard() {
+  const card = document.getElementById("wo-pain-card");
+  if (card) card.style.display = "none";
+}
+async function savePainLog() {
+  if (!woCurrentSessionId || !db.painLogs) return;
+  const session = await db.sessions.get(woCurrentSessionId);
+  const row = {
+    sessionId: woCurrentSessionId,
+    muscleGroup: document.getElementById("wo-pain-muscle").value,
+    level: Number(document.getElementById("wo-pain-level").value) || 1,
+    note: document.getElementById("wo-pain-note").value.trim(),
+    date: session && session.date ? session.date : workoutTodayString(),
+    createdAt: Date.now()
+  };
+  await db.transaction("rw", db.painLogs, async function () {
+    await db.painLogs.add(row);
+  });
+  hidePainCard();
+  await renderPainRepeatLine();
+  showFastToast("اتسجل. ده سجل بيانات مش تشخيص. لو الوجع مستمر استشر أخصائي.", false, null);
+}
+const woPainSaveBtn = document.getElementById("wo-pain-save-btn");
+const woPainSkipBtn = document.getElementById("wo-pain-skip-btn");
+if (woPainSaveBtn) woPainSaveBtn.addEventListener("click", savePainLog);
+if (woPainSkipBtn) woPainSkipBtn.addEventListener("click", hidePainCard);

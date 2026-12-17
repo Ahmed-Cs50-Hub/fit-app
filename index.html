@@ -311,6 +311,26 @@
         <div id="wo-planned-exercises"></div>
         <div id="wo-session-sets"></div>
         <button type="button" id="wo-add-exercise-to-session-btn" style="margin-top: 12px;">+ إضافة تمرين</button>
+        <div id="wo-pain-card" style="display: none; margin-top: 12px;">
+          <h3 style="margin: 0 0 8px;">في شد أو وجع؟</h3>
+          <p class="dish-sub">ده سجل بيانات مش تشخيص. لو الوجع مستمر استشر أخصائي.</p>
+          <label>العضلة
+            <select id="wo-pain-muscle"></select>
+          </label>
+          <label>المستوى (1-5)
+            <select id="wo-pain-level">
+              <option value="1">1</option><option value="2">2</option>
+              <option value="3">3</option><option value="4">4</option>
+              <option value="5">5</option>
+            </select>
+          </label>
+          <label>ملاحظة (اختياري)
+            <input type="text" id="wo-pain-note">
+          </label>
+          <button type="button" id="wo-pain-save-btn">حفظ السجل</button>
+          <button type="button" id="wo-pain-skip-btn" class="cancel-btn" style="margin-top: 8px;">تخطي</button>
+        </div>
+        <p id="wo-pain-repeat-line" class="wo-history-note" style="display: none;"></p>
         <button type="button" id="wo-end-session-btn" class="secondary-btn" style="width: 100%; margin-top: 8px;">إنهاء الجلسة</button>
         <button type="button" id="wo-delete-session-btn" class="delete-btn" style="width: 100%; margin-top: 8px;">مسح الجلسة كلها</button>
       </section>
@@ -359,6 +379,9 @@
         <label>نوع المجموعة
           <select id="wo-full-set-type"></select>
         </label>
+        <label>الجهد (اختياري، 1-5)
+          <select id="wo-full-effort"></select>
+        </label>
         <label>حالة المراجعة
           <select id="wo-full-review-status"></select>
         </label>
@@ -404,6 +427,9 @@
         </label>
         <label>ملاحظات (اختياري)
           <input type="text" id="wo-exercise-notes">
+        </label>
+        <label>تحذير شخصي ليك (اختياري، انت اللي بتكتبه)
+          <input type="text" id="wo-exercise-personal-warning">
         </label>
         <button type="button" id="wo-exercise-save-btn">حفظ التمرين</button>
         <button type="button" id="wo-exercise-cancel-btn" class="cancel-btn" style="margin-top: 8px;">إلغاء</button>
@@ -782,6 +808,9 @@
         </label>
         <label>طريقة اللعب
           <select id="wo-set-mode"></select>
+        </label>
+        <label>الجهد (اختياري، 1-5)
+          <select id="wo-set-effort"></select>
         </label>
       </details>
       <details style="margin-bottom: 12px;">

@@ -39,3 +39,20 @@ db.version(4).stores({
   sessions: "++id, date, legacyKey",
   sets: "++id, sessionId, exerciseId, machineId"
 });
+
+// النسخة 5: سجل الشد/الوجع (Slice 3C B4) — إضافة بس، النسخ 1-4 زي ما هي.
+db.version(5).stores({
+  weights: "++id, date",
+  categories: "++id, name",
+  dishes: "++id, name, categoryId",
+  eatingOccasions: "++id, date",
+  occasionItems: "++id, occasionId, dishId",
+  savedMeals: "++id, name",
+  gyms: "++id, name",
+  machines: "++id, gymId, name",
+  plateConversion: "++id, machineId, &[machineId+plateNumber]",
+  exercises: "++id, legacyKey, muscleGroup, originalName",
+  sessions: "++id, date, legacyKey",
+  sets: "++id, sessionId, exerciseId, machineId",
+  painLogs: "++id, sessionId, muscleGroup, date"
+});

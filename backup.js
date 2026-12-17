@@ -35,6 +35,7 @@ async function buildBackupData() {
     exercises: await db.exercises.toArray(),
     sessions: await db.sessions.toArray(),
     sets: await db.sets.toArray(),
+    painLogs: db.painLogs ? await db.painLogs.toArray() : [],
     reminderTimes: (typeof loadReminderTimes === "function") ? loadReminderTimes() : undefined,
     personalLimits: (typeof loadReportLimits === "function") ? loadReportLimits() : undefined,
     restTargets: (typeof loadRestTargets === "function") ? loadRestTargets() : undefined,
@@ -118,7 +119,7 @@ importFile.addEventListener("change", async function () {
     await db.transaction(
       "rw",
       [db.weights, db.categories, db.dishes, db.eatingOccasions, db.occasionItems, db.savedMeals,
-       db.gyms, db.machines, db.plateConversion, db.exercises, db.sessions, db.sets],
+       db.gyms, db.machines, db.plateConversion, db.exercises, db.sessions, db.sets, db.painLogs],
       async function () {
         // استرجاع الأوزان
         await db.weights.clear();
@@ -169,6 +170,11 @@ importFile.addEventListener("change", async function () {
         if (Array.isArray(data.sets)) {
           await db.sets.clear();
           await db.sets.bulkAdd(data.sets);
+        }
+        // سجل الوجع: الباك أب القديم ما فيهوش، فما نمسحش اللي موجود
+        if (Array.isArray(data.painLogs) && db.painLogs) {
+          await db.painLogs.clear();
+          await db.painLogs.bulkAdd(data.painLogs);
         }
       }
     );
