@@ -282,6 +282,7 @@
       <section id="wo-sessions-section">
         <h2>جلسات التمرين</h2>
         <button type="button" id="wo-new-session-btn">+ جلسة جديدة</button>
+        <button type="button" id="wo-start-from-last-btn" class="secondary-btn" style="width: 100%; margin-top: 8px;">ابدأ من آخر جلسة</button>
         <div id="wo-session-list" style="margin-top: 12px;"></div>
       </section>
 
@@ -307,6 +308,7 @@
           <p id="wo-legacy-filter-count" class="dish-sub" style="margin: 6px 0 0;"></p>
         </div>
         <p id="wo-session-meta" class="dish-sub"></p>
+        <div id="wo-planned-exercises"></div>
         <div id="wo-session-sets"></div>
         <button type="button" id="wo-add-exercise-to-session-btn" style="margin-top: 12px;">+ إضافة تمرين</button>
         <button type="button" id="wo-end-session-btn" class="secondary-btn" style="width: 100%; margin-top: 8px;">إنهاء الجلسة</button>
@@ -354,6 +356,9 @@
             <input type="number" id="wo-full-play-order" step="1" inputmode="numeric">
           </label>
         </div>
+        <label>نوع المجموعة
+          <select id="wo-full-set-type"></select>
+        </label>
         <label>حالة المراجعة
           <select id="wo-full-review-status"></select>
         </label>
@@ -722,16 +727,7 @@
         <label style="flex: 1;">الوزن
           <input type="number" id="wo-set-weight" step="0.5" inputmode="decimal">
         </label>
-        <label style="flex: 1;">الوحدة
-          <select id="wo-set-unit"></select>
-        </label>
       </div>
-      <label>الوزن ده محسوب إزاي؟
-        <select id="wo-set-basis"></select>
-      </label>
-      <label>طريقة اللعب
-        <select id="wo-set-mode"></select>
-      </label>
       <div id="wo-set-reps-both-row">
         <label>العدّات
           <input type="number" id="wo-set-reps-both" step="1" inputmode="numeric">
@@ -745,9 +741,26 @@
           <input type="number" id="wo-set-reps-left" step="1" inputmode="numeric">
         </label>
       </div>
+      <div style="display: flex; gap: 8px; margin: 8px 0;">
+        <button type="button" class="wo-set-type-chip secondary-btn" data-type="warmup">إحماء</button>
+        <button type="button" class="wo-set-type-chip secondary-btn wo-chip-active" data-type="working">أساسية</button>
+        <button type="button" class="wo-set-type-chip secondary-btn" data-type="failure">للفشل</button>
+      </div>
       <label>الجهاز (اختياري)
         <select id="wo-set-machine"></select>
       </label>
+      <details style="margin-bottom: 12px;">
+        <summary style="cursor: pointer; font-size: 0.85rem; color: #0f766e;">تفاصيل</summary>
+        <label>الوحدة
+          <select id="wo-set-unit"></select>
+        </label>
+        <label>الوزن ده محسوب إزاي؟
+          <select id="wo-set-basis"></select>
+        </label>
+        <label>طريقة اللعب
+          <select id="wo-set-mode"></select>
+        </label>
+      </details>
       <details style="margin-bottom: 12px;">
         <summary style="cursor: pointer; font-size: 0.85rem; color: #0f766e;">+ ملاحظة</summary>
         <input type="text" id="wo-set-notes" style="margin-top: 6px;">

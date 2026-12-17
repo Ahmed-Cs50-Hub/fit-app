@@ -1098,3 +1098,5 @@ main {
 .wo-rest-bar.wo-rest-done { background: #b45309; }
 .wo-rest-bar input { width: 64px; }
 .wo-rest-bar button { width: auto; margin: 0; padding: 6px 12px; }
+
+.wo-chip-active { background: #0f766e !important; color: #fff !important; }
