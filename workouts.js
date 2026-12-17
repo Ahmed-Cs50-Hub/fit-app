@@ -749,6 +749,55 @@ function lastSetForExercise(sets, sessionsById) {
   return best;
 }
 
+// ذاكرة لكل جيم (Slice 3B A2): أرقام البلطات ما تتعبّاش من جيم تاني.
+function workoutSetGymId(set, sessionsById, machinesById) {
+  const machine = set && set.machineId && machinesById ? machinesById[set.machineId] : null;
+  if (machine && machine.gymId) return machine.gymId;
+  const session = set && sessionsById ? sessionsById[set.sessionId] : null;
+  return session && session.gymId ? session.gymId : null;
+}
+function workoutSetSortKey(set, sessionsById) {
+  const session = sessionsById ? sessionsById[set.sessionId] : null;
+  return ((session && session.date) || "0000-00-00") + "|" +
+    String(set.sessionId).padStart(10, "0") + "|" + String(set.id || 0).padStart(10, "0");
+}
+function sortSetsRecentFirst(sets, sessionsById) {
+  return (sets || []).slice().sort(function (a, b) {
+    const ka = workoutSetSortKey(a, sessionsById), kb = workoutSetSortKey(b, sessionsById);
+    return ka < kb ? 1 : (ka > kb ? -1 : 0);
+  });
+}
+// يقرر التعبئة: نفس الجيم كامل، جيم تاني كجم بس، بلطات/سجل سابق مرجع فقط.
+function chooseSetPrefill(sets, sessionsById, machinesById, currentSession) {
+  const sorted = sortSetsRecentFirst(sets, sessionsById);
+  const currentGymId = currentSession && currentSession.gymId ? currentSession.gymId : null;
+  const isLegacy = function (set) {
+    const session = sessionsById ? sessionsById[set.sessionId] : null;
+    return !session || session.legacyKey === "legacy-log" || !session.date;
+  };
+  const same = currentGymId ? sorted.filter(function (set) {
+    return !isLegacy(set) && workoutSetGymId(set, sessionsById, machinesById) === currentGymId;
+  }) : [];
+  if (same.length) return { mode: "same", source: same[0], shown: same.slice(0, 3), clearMachine: false };
+  const other = sorted.filter(function (set) { return !isLegacy(set); });
+  if (other.length) {
+    const ref = other[0];
+    const foreignMachine = !!(currentGymId && ref.machineId && machinesById &&
+      machinesById[ref.machineId] && machinesById[ref.machineId].gymId !== currentGymId);
+    return { mode: ref.weightUnit === "kg" ? "other-kg" : "other-plates",
+      source: ref, shown: other.slice(0, 3), clearMachine: foreignMachine };
+  }
+  const legacy = sorted.filter(isLegacy);
+  if (legacy.length) return { mode: "legacy", source: legacy[0], shown: legacy.slice(0, 3), clearMachine: true };
+  return { mode: "none", source: null, shown: [], clearMachine: false };
+}
+function workoutGymNameForSet(set, sessionsById, machinesById, gymsById) {
+  const session = sessionsById ? sessionsById[set.sessionId] : null;
+  if (!session || session.legacyKey === "legacy-log" || !session.date) return "سجل سابق";
+  const gymId = workoutSetGymId(set, sessionsById, machinesById);
+  return gymId && gymsById && gymsById[gymId] ? gymsById[gymId].name : "من غير جيم";
+}
+
 function nextWorkoutSetNumber(sets) {
   let max = 0;
   (sets || []).forEach(function (set) {
@@ -1359,8 +1408,9 @@ async function renderSetMachineOptions(select, selectedMachineId) {
   const options = [["", "من غير جهاز"]].concat(machines.map(function (machine) {
     return [String(machine.id), machine.name];
   }));
-  fillSelectOptions(select, options,
-    selectedMachineId ? String(selectedMachineId) : "");
+  const valid = machines.some(function (m) { return String(m.id) === String(selectedMachineId); });
+  fillSelectOptions(select, options, valid ? String(selectedMachineId) : "");
+  if (!valid) select.value = "";
   return machines;
 }
 
@@ -1375,22 +1425,51 @@ async function openSetSheet(exercise, editingSet) {
   const sessions = await db.sessions.toArray();
   const sessionsById = {};
   sessions.forEach(function (session) { sessionsById[session.id] = session; });
-  const last = lastSetForExercise(sets, sessionsById);
+  const gyms = await db.gyms.toArray();
+  const gymsById = {};
+  gyms.forEach(function (gym) { gymsById[gym.id] = gym; });
+  const allMachines = await db.machines.toArray();
+  const machinesById = {};
+  allMachines.forEach(function (machine) { machinesById[machine.id] = machine; });
+  const currentSession = woCurrentSessionId ? sessionsById[woCurrentSessionId] : null;
+  const choice = editingSet
+    ? { mode: "editing", source: editingSet, shown: [], clearMachine: false }
+    : chooseSetPrefill(sets, sessionsById, machinesById, currentSession);
+  const reference = choice.source;
+  const prefillNumbers = choice.mode === "editing" || choice.mode === "same" || choice.mode === "other-kg";
+  const source = reference;
 
-  // آخر مجموعات للتمرين (P3)
-  const recentSets = sets.slice().sort(function (a, b) {
-    const ka = ((sessionsById[a.sessionId] || {}).date || "0000-00-00") + "|" +
-      String(a.id).padStart(10, "0");
-    const kb = ((sessionsById[b.sessionId] || {}).date || "0000-00-00") + "|" +
-      String(b.id).padStart(10, "0");
-    return ka < kb ? 1 : -1;
-  }).slice(0, 3);
-  woSetLast.textContent = recentSets.length > 0
-    ? "آخر مجموعات: " + recentSets.map(formatSetLine).join(" | ")
-    : "لسه مفيش مجموعات مسجلة للتمرين ده";
+  if (editingSet) {
+    woSetLast.textContent = "";
+  } else if (choice.mode === "none") {
+    woSetLast.textContent = "لسه مفيش مجموعات مسجلة للتمرين ده";
+  } else {
+    const lines = choice.shown.map(function (set) {
+      return formatSetLine(set) + " (" +
+        workoutGymNameForSet(set, sessionsById, machinesById, gymsById) + ")";
+    });
+    let headline = "آخر مجموعات: " + lines.join(" | ");
+    if (choice.mode === "other-kg" && reference) {
+      headline = "آخر مرة (جيم " +
+        workoutGymNameForSet(reference, sessionsById, machinesById, gymsById) + "): " +
+        workoutShowNumber(reference.weight) + " كجم";
+    } else if (choice.mode === "other-plates" && reference) {
+      const unitWord = reference.weightUnit === "plates" ? "بلطة" : workoutUnitLabel(reference.weightUnit);
+      headline = "آخر مرة في جيم " +
+        workoutGymNameForSet(reference, sessionsById, machinesById, gymsById) + ": " +
+        workoutShowNumber(reference.weight) + " " + unitWord +
+        " — الأرقام بتختلف بين الجيمات، سجّل أول مجموعة خفيفة";
+    } else if (choice.mode === "legacy" && reference) {
+      headline = "مرجع من سجل سابق: " + formatSetLine(reference) +
+        " — ده مرجع بس، سجّل أرقامك بنفسك";
+    }
+    if (choice.clearMachine && currentSession && currentSession.gymId) {
+      headline += " اختار جهاز من الجيم الحالي.";
+    }
+    woSetLast.textContent = headline;
+  }
 
-  const source = editingSet || last;
-  woSetWeight.value = source && source.weight !== null && source.weight !== undefined
+  woSetWeight.value = prefillNumbers && source && source.weight !== null && source.weight !== undefined
     ? source.weight : "";
   fillSelectOptions(woSetUnit, WORKOUT_WEIGHT_UNITS,
     source ? source.weightUnit : "unknown");
@@ -1398,21 +1477,33 @@ async function openSetSheet(exercise, editingSet) {
     source ? source.weightBasis : "unspecified");
   fillSelectOptions(woSetMode, WORKOUT_PLAY_MODES,
     source ? source.playMode : "unspecified");
-  woSetRepsBoth.value = source && source.repsBoth !== null && source.repsBoth !== undefined
+  woSetRepsBoth.value = prefillNumbers && source && source.repsBoth !== null && source.repsBoth !== undefined
     ? source.repsBoth : "";
-  woSetRepsRight.value = source && source.repsRight !== null && source.repsRight !== undefined
+  woSetRepsRight.value = prefillNumbers && source && source.repsRight !== null && source.repsRight !== undefined
     ? source.repsRight : "";
-  woSetRepsLeft.value = source && source.repsLeft !== null && source.repsLeft !== undefined
+  woSetRepsLeft.value = prefillNumbers && source && source.repsLeft !== null && source.repsLeft !== undefined
     ? source.repsLeft : "";
   toggleRepsRows(woSetMode.value, woSetRepsBothRow, woSetRepsSidesRow);
   const machines = await renderSetMachineOptions(woSetMachine,
-    source ? source.machineId : null);
+    source && !choice.clearMachine ? source.machineId : null);
   // لو اخترت جهاز، وحدته تبقى الافتراضية من غير ما نفرض تحويل.
-  woSetMachine.onchange = function () {
+  // وتلميح مكافئ الكجم يظهر بس لو الجهازين عندهم تحويل بلطات.
+  woSetMachine.onchange = async function () {
     const machine = machines.find(function (m) {
       return String(m.id) === woSetMachine.value;
     });
     if (machine && machine.weightUnit) woSetUnit.value = machine.weightUnit;
+    if (machine && reference && reference.weightUnit === "plates" && reference.machineId &&
+        choice.mode === "other-plates") {
+      const rows = await db.plateConversion.toArray();
+      const prev = rows.find(function (r) {
+        return r.machineId === reference.machineId && Number(r.plateNumber) === Number(reference.weight);
+      });
+      const currentHas = rows.some(function (r) { return r.machineId === machine.id; });
+      if (prev && currentHas && woSetLast.textContent.indexOf("≈") === -1) {
+        woSetLast.textContent += " (المرجع ≈ " + prev.kg + " كجم، تلميح بس)";
+      }
+    }
   };
   woSetNotes.value = editingSet ? (editingSet.notes || "") : "";
   woSetSaveBtn.textContent = editingSet ? "حفظ التعديل" : "حفظ";

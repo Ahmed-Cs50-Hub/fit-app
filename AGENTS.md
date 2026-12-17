@@ -71,7 +71,7 @@ Weight record: `{ id, date: "YYYY-MM-DD", value: number (kg), condition: string,
 
 ## 6. Offline cache rules (critical)
 
-`sw.js` caches the app files listed in its `FILES` array under `CACHE_NAME` (currently `fit-app-v30`).
+`sw.js` caches the app files listed in its `FILES` array under `CACHE_NAME` (currently `fit-app-v31`).
 
 Every time you add, rename or change any app file:
 1. Add new files to the `FILES` array.
@@ -138,6 +138,9 @@ Slice 4 (weekly report, read-only — never changes user data, no new table or D
 - Stage B done (2026-12-17, cache `fit-app-v28`): readiness from `getFoodVerdict()` — before 14 logged days only «لسه بدري — متسجل X من 14 يوم» with a progress bar and no verdict or evaluation words. After 14, a neutral descriptive verdict over the last two weeks ending with the selected week, compared with the previous two weeks when data exists (user-approved proposal): weight change and per-week rate only with two weigh-ins at least 7 days apart in the period (else «محتاج وزنتين على الأقل»), food calorie/protein averages with «ناقص» notes, workout sessions per week. Wording is neutral (زاد/قل/ثابت تقريبًا), never advice. Per-exercise progress compares the week's best set with the most recent earlier session of the same exercise, machine, unit and basis only; otherwise «غير قابل للمقارنة» with a short reason; plates convert to kg for display only when that machine has a conversion. Thresholds are named constants at the top of `report.js`.
 - Stage C done (2026-12-17, cache `fit-app-v29`, user-approved proposal): optional personal calorie limit and protein goal fields in Settings, hidden until 14 logged days, empty by default with no suggested values, stored in localStorage (`reportPersonalLimitsV1`, try/catch) and included in backups as the optional `personalLimits` field (older backups without it restore fine and leave current values). When a calorie limit is set, the food section lists each logged day as تحت الحد/فوق الحد with the over-limit day count; unset changes nothing. «📋 نسخ ملخص الأسبوع» copies a plain Arabic summary of the selected week matching the screen (toast «اتنسخ», read-only fallback box if the clipboard is refused). Alerts and treadmill compensation remain commented, inactive placeholders.
 - Stage D done (2026-12-17, cache `fit-app-v30`): final check of the whole report against empty / weights-only / meals-only / sessions-only data and a restored old backup (no errors, no wrong zeros); `backup.js` still exports all 12 tables plus optional `personalLimits`/`reminderTimes`, keeps `formatVersion: 2`, restores older files and saves the automatic safety copy before restore, and restoring now also refreshes the report screen. Slice 4 is complete; the home dashboard, charts and visual polish remain phase 5.
+
+Slice 3B (workout logging core):
+- Stage A2 done (2026-12-17, cache `fit-app-v31`): per-gym memory in the set sheet — last sets and pre-fill come first from the current session's gym (via machine or session gymId) with the gym name shown beside each set; from another gym, kg may pre-fill as a reference but plates/unknown never pre-fill the number («الأرقام بتختلف بين الجيمات») and a foreign machine is cleared with a prompt to choose a current-gym machine; a kg-equivalent hint shows only when both machines have plate conversions; the undated «سجل سابق» is reference only and never pre-fills.
 
 The full approved design is a 14-table design kept in the user's Claude project documents. Do not redesign it on your own. If you need details that are not in this file, ask the user.
 
