@@ -188,6 +188,57 @@ function reportWorkoutStats(sessions, sets, exercises, gyms, startStr, endStr) {
   };
 }
 
+// حجم العضلات الأسبوعي (Slice 3C B3): عدد المجموعات الأساسية بس، من غير حكم.
+function reportMuscleVolume(sessions, sets, exercises, startStr, endStr) {
+  const exercisesById = {};
+  (exercises || []).forEach(function (e) { exercisesById[e.id] = e; });
+  const inRange = {};
+  (sessions || []).forEach(function (s) {
+    if (s && s.date && s.legacyKey !== "legacy-log" && s.date >= startStr && s.date <= endStr) {
+      inRange[s.id] = true;
+    }
+  });
+  const counts = {};
+  const order = [];
+  (sets || []).forEach(function (set) {
+    if (!inRange[set.sessionId]) return;
+    const type = set.setType || "working";
+    if (type !== "working") return;
+    const exercise = exercisesById[set.exerciseId];
+    const group = exercise && (exercise.muscleGroup || "").trim()
+      ? exercise.muscleGroup.trim() : "غير مصنّف";
+    if (!counts[group]) { counts[group] = 0; order.push(group); }
+    counts[group] += 1;
+  });
+  return order.map(function (group) { return { muscleGroup: group, count: counts[group] }; });
+}
+
+// أيام التدريب/الراحة وآخر تمرين: تواريخ مميزة لجلسات مؤرخة فيها مجموعة على الأقل.
+function reportTrainingDays(sessions, sets, startStr, endStr, referenceStr) {
+  const sessionsWithSets = {};
+  (sets || []).forEach(function (set) { sessionsWithSets[set.sessionId] = true; });
+  const datesInWeek = {};
+  let lastDate = null;
+  (sessions || []).forEach(function (s) {
+    if (!s || !s.date || s.legacyKey === "legacy-log" || !sessionsWithSets[s.id]) return;
+    if (s.date >= startStr && s.date <= endStr) datesInWeek[s.date] = true;
+    if (s.date <= endStr && (!lastDate || s.date > lastDate)) lastDate = s.date;
+  });
+  const trainingDays = Object.keys(datesInWeek).length;
+  let daysSinceLast = null;
+  if (lastDate && referenceStr) {
+    daysSinceLast = Math.round(
+      (reportParseDate(referenceStr) - reportParseDate(lastDate)) / 86400000);
+    if (daysSinceLast < 0) daysSinceLast = null;
+  }
+  return {
+    trainingDays: trainingDays,
+    restDays: 7 - trainingDays,
+    lastDate: lastDate,
+    daysSinceLast: daysSinceLast
+  };
+}
+
 // ==========================================
 // 1. شاشة التقرير (المرحلة A)
 // ==========================================
@@ -225,6 +276,9 @@ async function buildReportModel(weekSaturday) {
     foodDays: foodDays,
     food: reportFoodStats(foodDays),
     workouts: reportWorkoutStats(sessions, sets, exercises, gyms, range.startStr, range.endStr),
+    muscleVolume: reportMuscleVolume(sessions, sets, exercises, range.startStr, range.endStr),
+    trainingDays: reportTrainingDays(sessions, sets, range.startStr, range.endStr,
+      reportDateText(new Date()) < range.endStr ? reportDateText(new Date()) : range.endStr),
     allWeights: weights,
     allSessions: sessions,
     allSets: sets,
@@ -306,6 +360,20 @@ function renderReportFoodSection(container, model) {
 function renderReportWorkoutsSection(container, model) {
   const wo = model.workouts;
   container.innerHTML = "";
+  const days = model.trainingDays;
+  if (days) {
+    container.appendChild(reportEl("p", "report-line",
+      "أيام تدريب: " + days.trainingDays + " | أيام راحة: " + days.restDays +
+      (days.daysSinceLast === null
+        ? " | آخر تمرين: —"
+        : " | آخر تمرين من " + days.daysSinceLast + " أيام (" + days.lastDate + ")")));
+  }
+  if (model.muscleVolume && model.muscleVolume.length) {
+    container.appendChild(reportEl("p", "report-line",
+      "مجموعات أساسية لكل عضلة: " + model.muscleVolume.map(function (row) {
+        return row.muscleGroup + " " + row.count;
+      }).join("، ")));
+  }
   if (wo.sessionCount === 0) {
     container.appendChild(reportEl("p", "report-empty", "مفيش جلسات تمارين مؤرخة الأسبوع ده — الجلسات: —"));
     return;
@@ -753,6 +821,17 @@ function buildReportSummaryText(model, limits) {
     }
   }
   const wo = model.workouts;
+  if (model.trainingDays) {
+    lines.push("أيام تدريب: " + model.trainingDays.trainingDays +
+      " | أيام راحة: " + model.trainingDays.restDays +
+      (model.trainingDays.daysSinceLast === null ? " | آخر تمرين: —"
+        : " | آخر تمرين من " + model.trainingDays.daysSinceLast + " أيام"));
+  }
+  if (model.muscleVolume && model.muscleVolume.length) {
+    lines.push("مجموعات أساسية لكل عضلة: " + model.muscleVolume.map(function (row) {
+      return row.muscleGroup + " " + row.count;
+    }).join("، "));
+  }
   if (wo.sessionCount === 0) {
     lines.push("التمارين: مفيش جلسات مؤرخة الأسبوع ده");
   } else {

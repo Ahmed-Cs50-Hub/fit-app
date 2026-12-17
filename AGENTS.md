@@ -71,7 +71,7 @@ Weight record: `{ id, date: "YYYY-MM-DD", value: number (kg), condition: string,
 
 ## 6. Offline cache rules (critical)
 
-`sw.js` caches the app files listed in its `FILES` array under `CACHE_NAME` (currently `fit-app-v35`).
+`sw.js` caches the app files listed in its `FILES` array under `CACHE_NAME` (currently `fit-app-v36`).
 
 Every time you add, rename or change any app file:
 1. Add new files to the `FILES` array.
@@ -149,6 +149,7 @@ Slice 3B (workout logging core):
 - Stage A5 done (2026-12-17, cache `fit-app-v34`): «ابدأ من آخر جلسة» creates a new session in the last used gym listing only the exercise names of the last dated session (`plannedExerciseIds` on the session, carried by backup; no sets or weights copied, «سجل سابق» untouched, names disappear once logged); optional `setType` warmup/working/failure (default and missing = working) with chips in the set sheet and a select in the full editor, stored now for future PR/progress exclusion of warm-ups; `playOrder` auto-fills 1,2,3… at creation and old sets are never renumbered; unit/basis/play-mode moved under a collapsed «تفاصيل» in the set sheet, still pre-filled from the last set, so the main view is weight + reps + save. Slice 3B complete.
 
 Slice 3C (insights, descriptive only):
+- Stage B3 done (2026-12-17, cache `fit-app-v36`): report workouts section shows weekly working-set count per muscle group (Saturday–Friday, «غير مصنّف» when no group, count only with no judgement), training/rest days in the week and «آخر تمرين من N أيام» from distinct dated session dates with at least one set; included in the copyable summary.
 - Stage B2 done (2026-12-17, cache `fit-app-v35`): exercise history screen (last 10 dated sessions, same machine/unit/basis, best working/failure set per session; legacy excluded, otherwise «غير قابل للمقارنة»), PR toast once per session only with comparable dated history, outlier bottom sheet (>2.5x or <0.4x median of last 5 comparable sets, never blocks), and Settings «الرسائل» toggles stored in localStorage `workoutMessageSettingsV1` and included in backup as optional `messageSettings`. Also fixed `previousBySetId` scope in session-set rendering.
 
 The full approved design is a 14-table design kept in the user's Claude project documents. Do not redesign it on your own. If you need details that are not in this file, ask the user.
