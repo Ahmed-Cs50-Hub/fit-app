@@ -1105,7 +1105,12 @@ async function renderSessions() {
     const exerciseCount = new Set(sessionSets.map(function (s) { return s.exerciseId; })).size;
     const item = workoutEl("li", "wo-row");
     const info = workoutEl("div", "dish-info");
-    info.appendChild(workoutEl("strong", null, workoutSessionTitle(session)));
+    const titleLine = workoutEl("strong", null, workoutSessionTitle(session));
+    if (session.legacyKey === "legacy-log") {
+      const legacyBadge = workoutEl("span", "badge wo-badge-review", "للمراجعة");
+      titleLine.appendChild(legacyBadge);
+    }
+    info.appendChild(titleLine);
     const subParts = [];
     if (session.date) subParts.push(session.date);
     if (session.gymId && gymsById[session.gymId]) subParts.push(gymsById[session.gymId].name);
@@ -1205,6 +1210,10 @@ async function renderSessionMetaLine() {
   if (woEndSessionBtn) {
     woEndSessionBtn.style.display =
       session.legacyKey === "legacy-log" || session.endedAt ? "none" : "block";
+  }
+  const legacyLabel = document.getElementById("wo-legacy-label");
+  if (legacyLabel) {
+    legacyLabel.style.display = session.legacyKey === "legacy-log" ? "block" : "none";
   }
 }
 

@@ -51,6 +51,7 @@ Read this file fully at the start of every session, before touching any file.
 | `manifest.json` | PWA manifest |
 | `icon-192.png`, `icon-512.png` | App icons (temporary, simple dumbbell) |
 | `dexie.min.js` | Local copy of Dexie |
+| `RULES.md` | One-page app rules (Slice 3D C5): feature changes need a brief; the app records and describes only. Repo document, not cached by the service worker |
 
 Element ids are referenced from JavaScript. Do not rename an id without updating every file that uses it.
 
@@ -71,7 +72,7 @@ Weight record: `{ id, date: "YYYY-MM-DD", value: number (kg), condition: string,
 
 ## 6. Offline cache rules (critical)
 
-`sw.js` caches the app files listed in its `FILES` array under `CACHE_NAME` (currently `fit-app-v41`).
+`sw.js` caches the app files listed in its `FILES` array under `CACHE_NAME` (currently `fit-app-v42`).
 
 Every time you add, rename or change any app file:
 1. Add new files to the `FILES` array.
@@ -160,6 +161,8 @@ Slice 3D (hardening):
 - Stage C3 done (2026-12-17, cache `fit-app-v40`): backup reminders and sharing — after ending a session a one-line card shows «آخر نسخة احتياطية من N يوم» (or that none was ever made) with a button jumping to the backup section in Settings; «شارك النسخة» shares the backup file via the Web Share API when `navigator.canShare({files})` allows it, otherwise downloads normally (a user-cancelled share does nothing); an in-app dot on the Settings tab shows when the last backup is over 7 days old or never made; persistent-storage status is shown in plain words (ممنوح/غير ممنوح) and the request is kept.
 
 - Stage C4 done (2026-12-17, cache `fit-app-v41`): in-app gym-day reminder — Settings checkboxes Saturday–Friday plus an optional preferred-time text label (no alarms), stored in localStorage `gymDaysV1` and included in backup as optional `gymDays` (old backups restore fine); on a chosen day with no dated session logged yet, a small dismissible «النهاردة يوم الجيم» card shows on the Workouts tab (dismissal stored per date). Settings text says honestly there are no notifications while the app is closed (needs a server) and that the app does not schedule or suggest what to train.
+
+- Stage C5 done (2026-12-17, cache `fit-app-v42`): data hygiene — «سجل سابق» stays «للمراجعة», visibly badged in the sessions list and labeled on its session page, and excluded from PR, plateau, muscle volume and all comparisons (report workout stats and exercise progress now also exclude it by `legacyKey` even if it ever had a date; verified by harness tests). Duplicate-name guard (`findDuplicateWorkoutName` + `normalizeArabic` for exercises/gyms/machines-in-gym) verified, not rebuilt. Unit safety verified: no screen sums weights across units; mixed-unit lists label each set with its own unit and comparisons require the same unit. `RULES.md` added (feature changes need a brief; the app records and describes only; owner-approved changes listed: rest timer, reminders, PR messages, pain log, gym-day card). Slice 3D complete.
 
 The full approved design is a 14-table design kept in the user's Claude project documents. Do not redesign it on your own. If you need details that are not in this file, ask the user.
 

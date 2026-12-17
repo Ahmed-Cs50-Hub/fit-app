@@ -140,7 +140,10 @@ function reportWorkoutStats(sessions, sets, exercises, gyms, startStr, endStr) {
   (gyms || []).forEach(function (g) { gymsById[g.id] = g; });
 
   const inRange = (sessions || [])
-    .filter(function (s) { return s && s.date && s.date >= startStr && s.date <= endStr; })
+    .filter(function (s) {
+      return s && s.date && s.legacyKey !== "legacy-log" &&
+        s.date >= startStr && s.date <= endStr;
+    })
     .slice()
     .sort(function (a, b) { return a.date < b.date ? -1 : (a.date > b.date ? 1 : (a.id || 0) - (b.id || 0)); });
 
@@ -594,7 +597,8 @@ function reportExerciseProgress(exerciseId, weekSets, allSets, sessionsById, wee
   const earlier = (allSets || []).filter(function (set) {
     if (set.exerciseId !== exerciseId) return false;
     const session = sessionsById ? sessionsById[set.sessionId] : null;
-    return session && session.date && session.date < weekStartStr;
+    return session && session.date && session.legacyKey !== "legacy-log" &&
+      session.date < weekStartStr;
   });
   if (earlier.length === 0) {
     return { comparable: false, reason: "مفيش جلسة سابقة", currentBest: currentBest };
