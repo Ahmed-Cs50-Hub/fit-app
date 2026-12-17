@@ -1159,6 +1159,7 @@ async function openSessionPage(sessionId) {
 }
 
 function closeSessionPage() {
+  if (typeof hideBackupReminderCard === "function") hideBackupReminderCard();
   hideRestTimer();
   releaseWorkoutWakeLock();
   woCurrentSessionId = null;
@@ -1219,8 +1220,10 @@ async function endCurrentSession() {
   await renderSessionMetaLine();
   await renderSessions();
   if (typeof showPainCard === "function") await showPainCard();
+  if (typeof showBackupReminderCard === "function") showBackupReminderCard();
   showFastToast("انتهت الجلسة", true, null, async function () {
     hidePainCard();
+    if (typeof hideBackupReminderCard === "function") hideBackupReminderCard();
     await db.transaction("rw", db.sessions, async function () {
       await db.sessions.update(woCurrentSessionId, { endedAt: previousEndedAt });
     });

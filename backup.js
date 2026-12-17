@@ -1,7 +1,7 @@
 // backup.js — حفظ واسترجاع نسخة احتياطية لكافة بيانات التطبيق
 
 // نسخة التطبيق المعروضة في الإعدادات (نفس رقم كاش sw.js).
-const APP_VERSION = "fit-app-v39";
+const APP_VERSION = "fit-app-v40";
 
 // كل جداول البيانات اللي النسخة الاحتياطية بتشملها.
 const BACKUP_TABLES = ["weights", "categories", "dishes", "eatingOccasions",
@@ -35,6 +35,7 @@ function showAppVersion() {
 }
 
 const exportBtn = document.getElementById("export-btn");
+const shareBtn = document.getElementById("share-backup-btn");
 const importFile = document.getElementById("import-file");
 const lastBackupEl = document.getElementById("last-backup");
 
@@ -44,6 +45,70 @@ function showLastBackup() {
     const saved = localStorage.getItem("lastBackup");
     if (saved) lastBackupEl.textContent = saved;
   } catch (e) {}
+}
+
+// تذكير النسخ الاحتياطي (Slice 3D C3): عمر آخر نسخة بالأيام من التاريخ المخزن.
+function backupAgeDays(lastBackupStr, todayStr) {
+  if (!lastBackupStr) return null;
+  const last = new Date(lastBackupStr + "T00:00:00");
+  const today = new Date((todayStr || backupDateText()) + "T00:00:00");
+  if (isNaN(last) || isNaN(today)) return null;
+  const days = Math.round((today - last) / 86400000);
+  return days < 0 ? 0 : days;
+}
+function backupReminderText(lastBackupStr, todayStr) {
+  const days = backupAgeDays(lastBackupStr, todayStr);
+  if (days === null) return "لسه ما عملتش نسخة احتياطية خالص";
+  if (days === 0) return "آخر نسخة احتياطية النهاردة";
+  if (days === 1) return "آخر نسخة احتياطية من يوم";
+  return "آخر نسخة احتياطية من " + days + " يوم";
+}
+function backupNeedsReminder(lastBackupStr, todayStr) {
+  const days = backupAgeDays(lastBackupStr, todayStr);
+  return days === null || days > 7;
+}
+function loadLastBackupDate() {
+  try { return localStorage.getItem("lastBackup"); } catch (e) { return null; }
+}
+function updateBackupReminderDot() {
+  const dot = document.getElementById("settings-backup-dot");
+  if (dot) dot.style.display = backupNeedsReminder(loadLastBackupDate()) ? "" : "none";
+}
+function markBackupDone(dateText) {
+  try { localStorage.setItem("lastBackup", dateText); } catch (e) {}
+  if (lastBackupEl) lastBackupEl.textContent = dateText;
+  updateBackupReminderDot();
+  refreshBackupReminderCard();
+}
+// بطاقة سطر واحد بعد إنهاء الجلسة، فيها رابط لزرار النسخ في الإعدادات.
+function refreshBackupReminderCard() {
+  const card = document.getElementById("wo-backup-reminder-card");
+  const text = document.getElementById("wo-backup-reminder-text");
+  if (!card || !text) return;
+  text.textContent = backupReminderText(loadLastBackupDate());
+}
+function showBackupReminderCard() {
+  refreshBackupReminderCard();
+  const card = document.getElementById("wo-backup-reminder-card");
+  if (card) card.style.display = "block";
+}
+function hideBackupReminderCard() {
+  const card = document.getElementById("wo-backup-reminder-card");
+  if (card) card.style.display = "none";
+}
+function goToBackupButton() {
+  if (typeof showTab === "function") showTab("settings");
+  const section = document.getElementById("backup");
+  if (section) section.scrollIntoView({ behavior: "smooth" });
+}
+// مشاركة النسخة: Web Share بملف لو مدعومة، وإلا تنزيل عادي.
+function backupShareMode(nav, file) {
+  try {
+    if (nav && nav.share && nav.canShare && file && nav.canShare({ files: [file] })) {
+      return "share";
+    }
+  } catch (e) {}
+  return "download";
 }
 
 function backupDateText() {
@@ -99,8 +164,8 @@ async function initPersistentStorage() {
   }
   if (statusEl) {
     statusEl.textContent = persisted
-      ? "التخزين الدائم: مفعّل"
-      : "التخزين الدائم: غير مفعّل (المتصفح قرر)";
+      ? "التخزين الدائم: ممنوح (المتصفح هيحافظ على بياناتك)"
+      : "التخزين الدائم: غير ممنوح (المتصفح ممكن يمسح البيانات لو المساحة ضاقت)";
   }
 }
 
@@ -109,12 +174,34 @@ exportBtn.addEventListener("click", async function () {
   const data = await buildBackupData();
   const dateText = backupDateText();
   downloadBackupData(data, "fit-backup-" + dateText + ".json");
-
-  try {
-    localStorage.setItem("lastBackup", dateText);
-  } catch (e) {}
-  lastBackupEl.textContent = dateText;
+  markBackupDone(dateText);
 });
+
+// مشاركة النسخة الاحتياطية بملف، وبديلها التنزيل العادي.
+if (shareBtn) shareBtn.addEventListener("click", async function () {
+  const data = await buildBackupData();
+  const dateText = backupDateText();
+  const filename = "fit-backup-" + dateText + ".json";
+  let file = null;
+  try {
+    file = new File([JSON.stringify(data, null, 2)], filename,
+      { type: "application/json" });
+  } catch (e) { file = null; }
+  if (backupShareMode(navigator, file) === "share") {
+    try {
+      await navigator.share({ files: [file], title: "نسخة احتياطية" });
+      markBackupDone(dateText);
+      return;
+    } catch (e) {
+      if (e && e.name === "AbortError") return; // المستخدم لغى المشاركة بنفسه
+    }
+  }
+  downloadBackupData(data, filename);
+  markBackupDone(dateText);
+});
+
+const backupReminderGoBtn = document.getElementById("wo-backup-reminder-go-btn");
+if (backupReminderGoBtn) backupReminderGoBtn.addEventListener("click", goToBackupButton);
 
 // استرجاع من نسخة احتياطية
 importFile.addEventListener("change", async function () {
@@ -194,4 +281,5 @@ importFile.addEventListener("change", async function () {
 
 showLastBackup();
 showAppVersion();
+updateBackupReminderDot();
 initPersistentStorage();

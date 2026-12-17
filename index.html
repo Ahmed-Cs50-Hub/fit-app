@@ -335,6 +335,10 @@
           <button type="button" id="wo-pain-skip-btn" class="cancel-btn" style="margin-top: 8px;">تخطي</button>
         </div>
         <p id="wo-pain-repeat-line" class="wo-history-note" style="display: none;"></p>
+        <div id="wo-backup-reminder-card" class="wo-history-note" style="display: none;">
+          <span id="wo-backup-reminder-text"></span>
+          <button type="button" id="wo-backup-reminder-go-btn" class="secondary-btn" style="width: auto; margin-inline-start: 8px;">اعمل نسخة</button>
+        </div>
         <button type="button" id="wo-end-session-btn" class="secondary-btn" style="width: 100%; margin-top: 8px;">إنهاء الجلسة</button>
         <button type="button" id="wo-delete-session-btn" class="delete-btn" style="width: 100%; margin-top: 8px;">مسح الجلسة كلها</button>
       </section>
@@ -599,12 +603,13 @@
       <section id="backup">
         <h2>النسخة الاحتياطية</h2>
         <button type="button" id="export-btn">حفظ نسخة احتياطية</button>
+        <button type="button" id="share-backup-btn" class="secondary-btn" style="width: 100%; margin-top: 8px;">شارك النسخة</button>
         <label>استرجاع من نسخة
           <input type="file" id="import-file" accept=".json">
         </label>
         <p>آخر نسخة: <span id="last-backup">لسه ما اتعملتش</span></p>
         <p id="workout-counts">بيانات التمارين: جاري التحميل…</p>
-        <p id="persistent-storage-status">التخزين الدائم: غير مفعّل (المتصفح قرر)</p>
+        <p id="persistent-storage-status">التخزين الدائم: غير ممنوح (المتصفح ممكن يمسح البيانات لو المساحة ضاقت)</p>
         <p id="app-version">نسخة التطبيق: —</p>
       </section>
     </div>
@@ -617,7 +622,7 @@
     <button type="button" data-tab="food">🍽️<span>الأكل</span><span id="food-reminder-dot" class="tab-dot" style="display: none;"></span></button>
     <button type="button" data-tab="workouts">🏋️<span>التمارين</span></button>
     <button type="button" data-tab="report">📊<span>التقرير</span></button>
-    <button type="button" data-tab="settings">⚙️<span>الإعدادات</span></button>
+    <button type="button" data-tab="settings">⚙️<span>الإعدادات</span><span id="settings-backup-dot" class="tab-dot" style="display: none;"></span></button>
   </nav>
 
   <!-- زرار الإضافة السريعة العائم (+) -->

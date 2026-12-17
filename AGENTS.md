@@ -71,7 +71,7 @@ Weight record: `{ id, date: "YYYY-MM-DD", value: number (kg), condition: string,
 
 ## 6. Offline cache rules (critical)
 
-`sw.js` caches the app files listed in its `FILES` array under `CACHE_NAME` (currently `fit-app-v39`).
+`sw.js` caches the app files listed in its `FILES` array under `CACHE_NAME` (currently `fit-app-v40`).
 
 Every time you add, rename or change any app file:
 1. Add new files to the `FILES` array.
@@ -156,6 +156,8 @@ Slice 3C (insights, descriptive only):
 
 Slice 3D (hardening):
 - Stage C2 done (2026-12-17, cache `fit-app-v39`): performance audit with 5,000 generated sets outside the real DB (slowest: sessions-list preparation filtering all sets per session, ~17 ms compute plus rendering every row; loading all sets ≈0.93 MB JSON). Sessions list now pages the last 50 dated sessions via the date index with «عرض أكتر» (undated «سجل سابق» always last) and fetches sets only for shown sessions via the `sessionId` index; the exercise picker caches its data per open and computes recent/frequent from the last 50 dated sessions; set sheet/PR/history/outlier fetch only the exercise's sets and their sessions by key; pain-repeat and return message scan recent dated sessions by index; the weekly report queries a 28-day window by date indexes plus earlier sets only for the week's exercises. Backup restore was refactored to a table loop (`restoreBackupTables`): absent tables in old backups (formatVersion 1/2, with or without 3B/3C fields) are left untouched, verified by harness tests. Settings shows the app version (cache number, `APP_VERSION` in `backup.js`, kept equal to `sw.js` CACHE_NAME).
+
+- Stage C3 done (2026-12-17, cache `fit-app-v40`): backup reminders and sharing — after ending a session a one-line card shows «آخر نسخة احتياطية من N يوم» (or that none was ever made) with a button jumping to the backup section in Settings; «شارك النسخة» shares the backup file via the Web Share API when `navigator.canShare({files})` allows it, otherwise downloads normally (a user-cancelled share does nothing); an in-app dot on the Settings tab shows when the last backup is over 7 days old or never made; persistent-storage status is shown in plain words (ممنوح/غير ممنوح) and the request is kept.
 
 The full approved design is a 14-table design kept in the user's Claude project documents. Do not redesign it on your own. If you need details that are not in this file, ask the user.
 
