@@ -283,6 +283,24 @@ function renderReportFoodSection(container, model) {
     macroLine += " | " + formatMissingMacrosText(f.missingMacrosCount);
   }
   container.appendChild(reportEl("p", "report-line", macroLine));
+
+  const limits = loadReportLimits();
+  const limitDays = reportLimitDays(model.foodDays, limits.calorieLimit);
+  if (limitDays) {
+    const list = reportEl("ul", "report-list");
+    limitDays.rows.forEach(function (row) {
+      list.appendChild(reportEl("li", "",
+        row.dateStr + ": ≈ " + row.calories + " سعر — " + (row.over ? "فوق الحد" : "تحت الحد")));
+    });
+    container.appendChild(list);
+    container.appendChild(reportEl("p", "report-line",
+      "أيام فوق حد " + limitDays.limit + " سعر: " + limitDays.overCount +
+      " من " + limitDays.rows.length + " يوم مسجل"));
+  }
+  if (limits.proteinGoal) {
+    container.appendChild(reportEl("p", "report-line",
+      "هدف البروتين اللي حطيته: " + limits.proteinGoal + " جم / يوم"));
+  }
 }
 
 function renderReportWorkoutsSection(container, model) {
@@ -602,4 +620,181 @@ async function renderReportProgressSection(container, model) {
     list.appendChild(reportEl("li", "", text));
   });
   container.appendChild(list);
+}
+
+// ==========================================
+// 3. حدود شخصية اختيارية ونسخ الملخص (المرحلة C)
+// ==========================================
+
+const REPORT_LIMITS_STORAGE_KEY = "reportPersonalLimitsV1";
+
+function reportParseLimit(value) {
+  if (value === null || value === undefined || value === "") return null;
+  const number = Number(value);
+  return (Number.isNaN(number) || number <= 0) ? null : number;
+}
+
+function reportNormalizeLimits(raw) {
+  const obj = (raw && typeof raw === "object") ? raw : {};
+  return {
+    calorieLimit: reportParseLimit(obj.calorieLimit),
+    proteinGoal: reportParseLimit(obj.proteinGoal)
+  };
+}
+
+function loadReportLimits() {
+  try {
+    const raw = localStorage.getItem(REPORT_LIMITS_STORAGE_KEY);
+    if (raw) return reportNormalizeLimits(JSON.parse(raw));
+  } catch (e) {}
+  return { calorieLimit: null, proteinGoal: null };
+}
+
+function saveReportLimits(limits) {
+  const normalized = reportNormalizeLimits(limits);
+  try {
+    localStorage.setItem(REPORT_LIMITS_STORAGE_KEY, JSON.stringify(normalized));
+  } catch (e) {}
+  return normalized;
+}
+
+// أيام فوق/تحت حد السعرات من الأيام المسجلة بس.
+function reportLimitDays(foodDays, calorieLimit) {
+  const limit = reportParseLimit(calorieLimit);
+  if (limit === null) return null;
+  const rows = (foodDays || [])
+    .filter(function (day) {
+      return day.summary.occasionCount >= REPORT_MIN_MEALS_PER_LOGGED_DAY;
+    })
+    .map(function (day) {
+      return {
+        dateStr: day.dateStr,
+        calories: day.summary.roundedCal,
+        over: day.summary.roundedCal > limit
+      };
+    });
+  return {
+    limit: limit,
+    rows: rows,
+    overCount: rows.filter(function (row) { return row.over; }).length
+  };
+}
+
+// الخانات مخفية لحد 14 يوم تسجيل، وفاضية افتراضيًا من غير أي رقم مقترح.
+async function refreshReportLimitsVisibility() {
+  const section = document.getElementById("report-limits-section");
+  if (!section) return;
+  const verdict = await getFoodVerdict();
+  const ready = reportReadiness(verdict.daysLogged).ready;
+  section.style.display = ready ? "" : "none";
+  if (ready) {
+    const limits = loadReportLimits();
+    const calInput = document.getElementById("report-calorie-limit");
+    const proteinInput = document.getElementById("report-protein-goal");
+    if (calInput) calInput.value = limits.calorieLimit === null ? "" : limits.calorieLimit;
+    if (proteinInput) proteinInput.value = limits.proteinGoal === null ? "" : limits.proteinGoal;
+  }
+}
+
+function initReportLimits() {
+  const saveBtn = document.getElementById("report-limits-save-btn");
+  if (saveBtn) {
+    saveBtn.addEventListener("click", function () {
+      saveReportLimits({
+        calorieLimit: document.getElementById("report-calorie-limit").value,
+        proteinGoal: document.getElementById("report-protein-goal").value
+      });
+      if (typeof showFastToast === "function") showFastToast("تم حفظ الحدود", false, null);
+      renderReport();
+    });
+  }
+  refreshReportLimitsVisibility();
+}
+
+// ملخص الأسبوع كنص عربي بسيط، بنفس أرقام الشاشة.
+function buildReportSummaryText(model, limits) {
+  const lines = [];
+  lines.push("ملخص الأسبوع: السبت " + model.range.startStr + " إلى الجمعة " + model.range.endStr);
+  const w = model.weight;
+  if (w.inWeek.length === 0) {
+    lines.push("الوزن: مفيش وزن الأسبوع ده");
+  } else {
+    lines.push("الوزن: " + w.inWeek.map(function (entry) {
+      return entry.date + " = " + reportFormatNumber(entry.value) + " كجم";
+    }).join("، "));
+  }
+  if (w.latest) {
+    let line = "آخر وزن: " + reportFormatNumber(w.latest.value) + " كجم (" + w.latest.date + ")";
+    if (w.diffFromPrevious !== null) {
+      line += " | الفرق عن اللي قبله: " + reportSignedNumber(w.diffFromPrevious) + " كجم";
+    }
+    line += " | الفرق عن هدف " + REPORT_GOAL_WEIGHT_KG + " كجم: " +
+      reportSignedNumber(w.diffFromGoal) + " كجم";
+    lines.push(line);
+  }
+  const f = model.food;
+  lines.push("الأكل: أيام مسجلة " + f.loggedDays + " من 7");
+  if (f.loggedDays > 0) {
+    let calLine = "متوسط السعرات: ≈ " + f.avgCalories + " سعر / يوم";
+    if (f.missingCaloriesCount > 0) calLine += " | " + formatMissingCountText(f.missingCaloriesCount);
+    calLine += " | موثوقية " + reliabilityText(f.weakestRel);
+    lines.push(calLine);
+    let macroLine = "متوسط البروتين: ≈ " + f.avgProtein + " جم | الكارب: ≈ " +
+      f.avgCarbs + " جم | الدهون: ≈ " + f.avgFat + " جم في اليوم";
+    if (f.missingMacrosCount > 0) macroLine += " | " + formatMissingMacrosText(f.missingMacrosCount);
+    lines.push(macroLine);
+    const limitDays = reportLimitDays(model.foodDays, limits && limits.calorieLimit);
+    if (limitDays) {
+      lines.push("حد السعرات " + limitDays.limit + ": أيام فوق الحد " +
+        limitDays.overCount + " من " + limitDays.rows.length + " يوم مسجل");
+    }
+    if (limits && limits.proteinGoal) {
+      lines.push("هدف البروتين: " + limits.proteinGoal + " جم / يوم");
+    }
+  }
+  const wo = model.workouts;
+  if (wo.sessionCount === 0) {
+    lines.push("التمارين: مفيش جلسات مؤرخة الأسبوع ده");
+  } else {
+    lines.push("التمارين: " + wo.sessionCount + " جلسة، " + wo.setCount + " مجموعة");
+    if (wo.muscleGroups.length) lines.push("العضلات: " + wo.muscleGroups.join("، "));
+    wo.perSession.forEach(function (row) {
+      lines.push("- " + row.date + " — " + row.gymName + " — " +
+        row.exerciseCount + " تمرين، " + row.setCount + " مجموعة");
+    });
+  }
+  return lines.join("\n");
+}
+
+function initReportCopySummary() {
+  const btn = document.getElementById("report-copy-summary-btn");
+  if (!btn) return;
+  btn.addEventListener("click", async function () {
+    if (!reportLastModel) await renderReport();
+    const text = buildReportSummaryText(reportLastModel, loadReportLimits());
+    const fallback = document.getElementById("report-summary-fallback");
+    try {
+      await navigator.clipboard.writeText(text);
+      if (fallback) fallback.style.display = "none";
+      if (typeof showFastToast === "function") showFastToast("اتنسخ", false, null);
+    } catch (e) {
+      if (fallback) {
+        fallback.value = text;
+        fallback.style.display = "block";
+        fallback.focus();
+        fallback.select();
+      }
+      if (typeof showFastToast === "function") {
+        showFastToast("انسخ الملخص من الخانة اللي ظهرت", false, null);
+      }
+    }
+  });
+}
+
+// ملحوظة مستقبلية (غير مفعلة): تنبيهات و"treadmill compensation" placeholders بس،
+// ما يشتغلوش إلا بقرار صريح من المستخدم بعد أسبوعين تسجيل.
+
+if (typeof document !== "undefined") {
+  initReportLimits();
+  initReportCopySummary();
 }

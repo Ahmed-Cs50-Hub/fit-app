@@ -406,6 +406,8 @@
           <button type="button" id="report-next-week-btn">الأسبوع التالي ▶</button>
         </div>
         <button type="button" id="report-this-week-btn" class="cancel-btn">هذا الأسبوع</button>
+        <button type="button" id="report-copy-summary-btn">📋 نسخ ملخص الأسبوع</button>
+        <textarea id="report-summary-fallback" readonly style="display: none; width: 100%; margin-top: 8px;" rows="10"></textarea>
       </section>
       <section>
         <h2>التقييم</h2>
@@ -451,6 +453,20 @@
           <button type="button" id="save-reminders-btn" style="flex: 2;">حفظ مواعيد التذكير</button>
           <button type="button" id="reset-reminders-btn" class="cancel-btn" style="flex: 1;">الافتراضي</button>
         </div>
+      </section>
+
+      <section id="report-limits-section" style="display: none;">
+        <h2>حدودي الشخصية (اختياري)</h2>
+        <p style="font-size: 0.85rem; color: #475569; margin: 0 0 10px;">
+          دي أرقامك انت لو حابب تحطها بعد أسبوعين تسجيل. سيبها فاضية لو مش عايز، ومفيش حاجة هتتغير.
+        </p>
+        <label>حد السعرات اليومي (سعر)
+          <input type="number" id="report-calorie-limit" step="10" inputmode="decimal">
+        </label>
+        <label>هدف البروتين اليومي (جم)
+          <input type="number" id="report-protein-goal" step="1" inputmode="decimal">
+        </label>
+        <button type="button" id="report-limits-save-btn">حفظ الحدود</button>
       </section>
 
       <section id="wo-gyms-section">

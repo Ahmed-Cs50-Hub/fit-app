@@ -35,7 +35,8 @@ async function buildBackupData() {
     exercises: await db.exercises.toArray(),
     sessions: await db.sessions.toArray(),
     sets: await db.sets.toArray(),
-    reminderTimes: (typeof loadReminderTimes === "function") ? loadReminderTimes() : undefined
+    reminderTimes: (typeof loadReminderTimes === "function") ? loadReminderTimes() : undefined,
+    personalLimits: (typeof loadReportLimits === "function") ? loadReportLimits() : undefined
   };
 }
 
@@ -173,6 +174,14 @@ importFile.addEventListener("change", async function () {
     if (Array.isArray(data.reminderTimes) && data.reminderTimes.length === 3 && typeof saveReminderTimes === "function") {
       saveReminderTimes(data.reminderTimes);
       if (typeof initRemindersUI === "function") initRemindersUI();
+    }
+
+    // الحدود الشخصية الاختيارية إن وجدت في النسخة (الباك أب القديم ما فيهاش فتفضل زي ما هي)
+    if (data.personalLimits && typeof saveReportLimits === "function") {
+      saveReportLimits(data.personalLimits);
+      if (typeof refreshReportLimitsVisibility === "function") {
+        await refreshReportLimitsVisibility();
+      }
     }
 
     // تحديث كل شاشات العرض بعد الاسترجاع
