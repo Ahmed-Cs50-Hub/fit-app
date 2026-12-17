@@ -71,7 +71,7 @@ Weight record: `{ id, date: "YYYY-MM-DD", value: number (kg), condition: string,
 
 ## 6. Offline cache rules (critical)
 
-`sw.js` caches the app files listed in its `FILES` array under `CACHE_NAME` (currently `fit-app-v38`).
+`sw.js` caches the app files listed in its `FILES` array under `CACHE_NAME` (currently `fit-app-v39`).
 
 Every time you add, rename or change any app file:
 1. Add new files to the `FILES` array.
@@ -153,6 +153,9 @@ Slice 3C (insights, descriptive only):
 - Stage B4 done (2026-12-17, cache `fit-app-v37`): optional set `effort` 1–5 in set-sheet details and full editor (never required); Dexie version 5 adds only `painLogs` (versions 1–4 untouched), optional «في شد أو وجع؟» card after ending a session (muscle group from the app list, level 1–5, optional note, one-tap skip, disclaimer «ده سجل بيانات مش تشخيص…»), included in backup/restore with old backups still restoring and session delete/undo carrying pain logs; owner-typed `personalWarning` on exercises (empty by default, never prefilled) shown as a yellow note in the picker and set sheet; neutral line when the same muscle has a pain log in 3 consecutive logged sessions.
 - Stage B3 done (2026-12-17, cache `fit-app-v36`): report workouts section shows weekly working-set count per muscle group (Saturday–Friday, «غير مصنّف» when no group, count only with no judgement), training/rest days in the week and «آخر تمرين من N أيام» from distinct dated session dates with at least one set; included in the copyable summary.
 - Stage B2 done (2026-12-17, cache `fit-app-v35`): exercise history screen (last 10 dated sessions, same machine/unit/basis, best working/failure set per session; legacy excluded, otherwise «غير قابل للمقارنة»), PR toast once per session only with comparable dated history, outlier bottom sheet (>2.5x or <0.4x median of last 5 comparable sets, never blocks), and Settings «الرسائل» toggles stored in localStorage `workoutMessageSettingsV1` and included in backup as optional `messageSettings`. Also fixed `previousBySetId` scope in session-set rendering.
+
+Slice 3D (hardening):
+- Stage C2 done (2026-12-17, cache `fit-app-v39`): performance audit with 5,000 generated sets outside the real DB (slowest: sessions-list preparation filtering all sets per session, ~17 ms compute plus rendering every row; loading all sets ≈0.93 MB JSON). Sessions list now pages the last 50 dated sessions via the date index with «عرض أكتر» (undated «سجل سابق» always last) and fetches sets only for shown sessions via the `sessionId` index; the exercise picker caches its data per open and computes recent/frequent from the last 50 dated sessions; set sheet/PR/history/outlier fetch only the exercise's sets and their sessions by key; pain-repeat and return message scan recent dated sessions by index; the weekly report queries a 28-day window by date indexes plus earlier sets only for the week's exercises. Backup restore was refactored to a table loop (`restoreBackupTables`): absent tables in old backups (formatVersion 1/2, with or without 3B/3C fields) are left untouched, verified by harness tests. Settings shows the app version (cache number, `APP_VERSION` in `backup.js`, kept equal to `sw.js` CACHE_NAME).
 
 The full approved design is a 14-table design kept in the user's Claude project documents. Do not redesign it on your own. If you need details that are not in this file, ask the user.
 

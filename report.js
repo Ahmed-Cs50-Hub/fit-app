@@ -264,24 +264,87 @@ async function reportLoadFoodDays(startDate, endDate) {
 
 async function buildReportModel(weekSaturday) {
   const range = reportWeekRange(weekSaturday);
-  const weights = await db.weights.toArray();
+  // أداء (Slice 3D C2): استعلامات بحدود وفهارس، مش تحميل كل الجلسات والمجموعات.
+  // نافذة التقييم: آخر أسبوعين والأسبوعين اللي قبلهم لحد نهاية الأسبوع المختار.
+  const windowStartStr = reportDateText(reportAddDays(range.friday, -27));
+  const periodWeights = await db.weights.where("date")
+    .between(windowStartStr, range.endStr, true, true).toArray();
+  const latestWeights = await db.weights.where("date")
+    .belowOrEqual(range.endStr).reverse().limit(2).toArray();
+  const weightsById = {};
+  periodWeights.concat(latestWeights).forEach(function (w) { weightsById[w.id] = w; });
+  const weights = Object.keys(weightsById).map(function (id) { return weightsById[id]; });
   const foodDays = await reportLoadFoodDays(range.saturday, range.friday);
-  const sessions = await db.sessions.toArray();
-  const sets = await db.sets.toArray();
+  const sessions = await db.sessions.where("date")
+    .between(windowStartStr, range.endStr, true, true).toArray();
+  const sessionIds = sessions.map(function (s) { return s.id; });
+  const sets = sessionIds.length
+    ? await db.sets.where("sessionId").anyOf(sessionIds).toArray() : [];
   const exercises = await db.exercises.toArray();
   const gyms = await db.gyms.toArray();
+  const workouts = reportWorkoutStats(sessions, sets, exercises, gyms,
+    range.startStr, range.endStr);
+  // تقدم التمارين: مجموعات سابقة للتمارين بتاعة الأسبوع ده بس، بفهرس exerciseId.
+  let progressSets = sets;
+  let progressSessions = sessions;
+  if (workouts.exerciseIds.length) {
+    const earlierSets = await db.sets.where("exerciseId")
+      .anyOf(workouts.exerciseIds).toArray();
+    const seenSet = {};
+    progressSets = sets.concat(earlierSets.filter(function (set) {
+      if (seenSet[set.id]) return false;
+      seenSet[set.id] = true;
+      return !sessionIds.includes(set.sessionId);
+    }));
+    const extraIds = [];
+    earlierSets.forEach(function (set) {
+      if (!sessionIds.includes(set.sessionId) && !extraIds.includes(set.sessionId)) {
+        extraIds.push(set.sessionId);
+      }
+    });
+    if (extraIds.length) {
+      const extraSessions = await db.sessions.bulkGet(extraIds);
+      progressSessions = sessions.concat(extraSessions.filter(Boolean));
+    }
+  }
+  const referenceStr = reportDateText(new Date()) < range.endStr
+    ? reportDateText(new Date()) : range.endStr;
+  const trainingDays = reportTrainingDays(sessions, sets, range.startStr,
+    range.endStr, referenceStr);
+  if (!trainingDays.lastDate) {
+    // آخر تمرين قبل النافذة: أحدث جلسة مؤرخة فيها مجموعات، بدفعات من فهرس التاريخ.
+    let offset = 0;
+    while (!trainingDays.lastDate) {
+      const batch = await db.sessions.where("date").below(windowStartStr)
+        .reverse().offset(offset).limit(50).toArray();
+      if (!batch.length) break;
+      for (const session of batch) {
+        if (session.legacyKey === "legacy-log") continue;
+        const count = await db.sets.where("sessionId").equals(session.id).count();
+        if (count > 0) { trainingDays.lastDate = session.date; break; }
+      }
+      offset += batch.length;
+      if (batch.length < 50) break;
+    }
+    if (trainingDays.lastDate) {
+      const gap = Math.round((reportParseDate(referenceStr) -
+        reportParseDate(trainingDays.lastDate)) / 86400000);
+      trainingDays.daysSinceLast = gap < 0 ? null : gap;
+    }
+  }
   return {
     range: range,
     weight: reportWeightStats(weights, range.startStr, range.endStr),
     foodDays: foodDays,
     food: reportFoodStats(foodDays),
-    workouts: reportWorkoutStats(sessions, sets, exercises, gyms, range.startStr, range.endStr),
+    workouts: workouts,
     muscleVolume: reportMuscleVolume(sessions, sets, exercises, range.startStr, range.endStr),
-    trainingDays: reportTrainingDays(sessions, sets, range.startStr, range.endStr,
-      reportDateText(new Date()) < range.endStr ? reportDateText(new Date()) : range.endStr),
+    trainingDays: trainingDays,
     allWeights: weights,
     allSessions: sessions,
     allSets: sets,
+    progressSets: progressSets,
+    progressSessions: progressSessions,
     allExercises: exercises,
     allGyms: gyms
   };
@@ -653,7 +716,7 @@ async function renderReportProgressSection(container, model) {
     return;
   }
   const sessionsById = {};
-  model.allSessions.forEach(function (s) { sessionsById[s.id] = s; });
+  (model.progressSessions || model.allSessions).forEach(function (s) { sessionsById[s.id] = s; });
   const exercisesById = {};
   model.allExercises.forEach(function (e) { exercisesById[e.id] = e; });
   const conversionRows = await db.plateConversion.toArray();
@@ -666,7 +729,8 @@ async function renderReportProgressSection(container, model) {
   wo.exerciseIds.forEach(function (exerciseId) {
     const exercise = exercisesById[exerciseId];
     const name = exercise ? exerciseDisplayName(exercise) : "تمرين";
-    const progress = reportExerciseProgress(exerciseId, wo.sets, model.allSets,
+    const progress = reportExerciseProgress(exerciseId, wo.sets,
+      model.progressSets || model.allSets,
       sessionsById, model.range.startStr);
     let text;
     if (!progress.comparable) {

@@ -1,5 +1,39 @@
 // backup.js — حفظ واسترجاع نسخة احتياطية لكافة بيانات التطبيق
 
+// نسخة التطبيق المعروضة في الإعدادات (نفس رقم كاش sw.js).
+const APP_VERSION = "fit-app-v39";
+
+// كل جداول البيانات اللي النسخة الاحتياطية بتشملها.
+const BACKUP_TABLES = ["weights", "categories", "dishes", "eatingOccasions",
+  "occasionItems", "savedMeals", "gyms", "machines", "plateConversion",
+  "exercises", "sessions", "sets", "painLogs"];
+
+// الجداول اللي هتتسترجع من ملف: الأوزان دايمًا، وأي جدول موجود كمصفوفة في الملف.
+// الجدول الغائب في باك أب قديم ما بيتمسحش من البيانات الحالية.
+function backupTablesToRestore(data) {
+  return BACKUP_TABLES.filter(function (table) {
+    return table === "weights" || Array.isArray(data && data[table]);
+  });
+}
+
+async function restoreBackupTables(database, data) {
+  const tables = backupTablesToRestore(data);
+  await database.transaction("rw",
+    tables.map(function (table) { return database[table]; }),
+    async function () {
+      for (const table of tables) {
+        await database[table].clear();
+        await database[table].bulkAdd(data[table]);
+      }
+    });
+  return tables;
+}
+
+function showAppVersion() {
+  const el = document.getElementById("app-version");
+  if (el) el.textContent = "نسخة التطبيق: " + APP_VERSION;
+}
+
 const exportBtn = document.getElementById("export-btn");
 const importFile = document.getElementById("import-file");
 const lastBackupEl = document.getElementById("last-backup");
@@ -20,28 +54,19 @@ function backupDateText() {
 }
 
 async function buildBackupData() {
-  return {
+  const data = {
     app: "MyFitnessSystem",
     formatVersion: 2,
-    weights: await db.weights.toArray(),
-    categories: await db.categories.toArray(),
-    dishes: await db.dishes.toArray(),
-    eatingOccasions: await db.eatingOccasions.toArray(),
-    occasionItems: await db.occasionItems.toArray(),
-    savedMeals: await db.savedMeals.toArray(),
-    gyms: await db.gyms.toArray(),
-    machines: await db.machines.toArray(),
-    plateConversion: await db.plateConversion.toArray(),
-    exercises: await db.exercises.toArray(),
-    sessions: await db.sessions.toArray(),
-    sets: await db.sets.toArray(),
-    painLogs: db.painLogs ? await db.painLogs.toArray() : [],
     reminderTimes: (typeof loadReminderTimes === "function") ? loadReminderTimes() : undefined,
     personalLimits: (typeof loadReportLimits === "function") ? loadReportLimits() : undefined,
     restTargets: (typeof loadRestTargets === "function") ? loadRestTargets() : undefined,
     restSettings: (typeof loadRestSettings === "function") ? loadRestSettings() : undefined,
     messageSettings: (typeof loadWorkoutMessageSettings === "function") ? loadWorkoutMessageSettings() : undefined
   };
+  for (const table of BACKUP_TABLES) {
+    data[table] = db[table] ? await db[table].toArray() : [];
+  }
+  return data;
 }
 
 function downloadBackupData(data, filename) {
@@ -115,69 +140,9 @@ importFile.addEventListener("change", async function () {
       return;
     }
 
-    // الاسترجاع بالكامل داخل Transaction واحدة لحماية البيانات
-    await db.transaction(
-      "rw",
-      [db.weights, db.categories, db.dishes, db.eatingOccasions, db.occasionItems, db.savedMeals,
-       db.gyms, db.machines, db.plateConversion, db.exercises, db.sessions, db.sets, db.painLogs],
-      async function () {
-        // استرجاع الأوزان
-        await db.weights.clear();
-        await db.weights.bulkAdd(data.weights);
-
-        // الجداول التي قد تنقص في نسخ الباك آب القديمة لا نمسحها إن لم تكن في الملف
-        if (Array.isArray(data.categories)) {
-          await db.categories.clear();
-          await db.categories.bulkAdd(data.categories);
-        }
-        if (Array.isArray(data.dishes)) {
-          await db.dishes.clear();
-          await db.dishes.bulkAdd(data.dishes);
-        }
-        if (Array.isArray(data.eatingOccasions)) {
-          await db.eatingOccasions.clear();
-          await db.eatingOccasions.bulkAdd(data.eatingOccasions);
-        }
-        if (Array.isArray(data.occasionItems)) {
-          await db.occasionItems.clear();
-          await db.occasionItems.bulkAdd(data.occasionItems);
-        }
-        if (Array.isArray(data.savedMeals)) {
-          await db.savedMeals.clear();
-          await db.savedMeals.bulkAdd(data.savedMeals);
-        }
-        // جداول التمارين: الباك أب القديم ما فيهاش، فما نمسحش اللي موجود
-        if (Array.isArray(data.gyms)) {
-          await db.gyms.clear();
-          await db.gyms.bulkAdd(data.gyms);
-        }
-        if (Array.isArray(data.machines)) {
-          await db.machines.clear();
-          await db.machines.bulkAdd(data.machines);
-        }
-        if (Array.isArray(data.plateConversion)) {
-          await db.plateConversion.clear();
-          await db.plateConversion.bulkAdd(data.plateConversion);
-        }
-        if (Array.isArray(data.exercises)) {
-          await db.exercises.clear();
-          await db.exercises.bulkAdd(data.exercises);
-        }
-        if (Array.isArray(data.sessions)) {
-          await db.sessions.clear();
-          await db.sessions.bulkAdd(data.sessions);
-        }
-        if (Array.isArray(data.sets)) {
-          await db.sets.clear();
-          await db.sets.bulkAdd(data.sets);
-        }
-        // سجل الوجع: الباك أب القديم ما فيهوش، فما نمسحش اللي موجود
-        if (Array.isArray(data.painLogs) && db.painLogs) {
-          await db.painLogs.clear();
-          await db.painLogs.bulkAdd(data.painLogs);
-        }
-      }
-    );
+    // الاسترجاع بالكامل داخل Transaction واحدة لحماية البيانات.
+    // الجداول الغائبة في باك أب قديم ما بتتمسحش.
+    await restoreBackupTables(db, data);
 
     // تحديث مواعيد التذكير إن وجدت في ملف النسخة (متوافق مع النسخ القديمة)
     if (Array.isArray(data.reminderTimes) && data.reminderTimes.length === 3 && typeof saveReminderTimes === "function") {
@@ -228,4 +193,5 @@ importFile.addEventListener("change", async function () {
 });
 
 showLastBackup();
+showAppVersion();
 initPersistentStorage();

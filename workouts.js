@@ -886,6 +886,39 @@ const woSessionMeta = document.getElementById("wo-session-meta");
 
 let woCurrentSessionId = null;
 
+// أداء (Slice 3D C2): قائمة الجلسات بحد 50 جلسة مؤرخة و«عرض أكتر»،
+// والمجموعات بتتجيب بفهرس sessionId للجلسات المعروضة بس، مش كل المجموعات.
+const WORKOUT_SESSIONS_PAGE_SIZE = 50;
+let woSessionsShown = WORKOUT_SESSIONS_PAGE_SIZE;
+function workoutSessionPage(datedSorted, undated, limit) {
+  const dated = datedSorted || [];
+  const shownDated = dated.slice(0, limit);
+  return {
+    shown: shownDated.concat(undated || []),
+    hasMore: dated.length > shownDated.length,
+    totalDated: dated.length
+  };
+}
+function workoutGroupSetsBySession(sets) {
+  const bySession = {};
+  (sets || []).forEach(function (set) {
+    if (!bySession[set.sessionId]) bySession[set.sessionId] = [];
+    bySession[set.sessionId].push(set);
+  });
+  return bySession;
+}
+// جلسات مجموعات معينة بس، بمفاتيحها، بدل تحميل كل الجلسات.
+async function workoutSessionsByIdForSets(sets) {
+  const ids = [];
+  (sets || []).forEach(function (set) {
+    if (ids.indexOf(set.sessionId) === -1) ids.push(set.sessionId);
+  });
+  const rows = ids.length ? await db.sessions.bulkGet(ids) : [];
+  const byId = {};
+  rows.forEach(function (session) { if (session) byId[session.id] = session; });
+  return byId;
+}
+
 // أوقات التسجيل (Slice 3B A3): اختيارية، والقديم الغائب يظهر «—» ولا يُحسب به.
 function workoutLocalDateString(timestamp) {
   const d = new Date(timestamp);
@@ -1045,8 +1078,17 @@ function saveLastWorkoutGymId(gymId) {
 
 async function renderSessions() {
   if (!woSessionList) return;
-  const sessions = sortWorkoutSessions(await db.sessions.toArray());
-  const sets = await db.sets.toArray();
+  // آخر جلسات مؤرخة بفهرس التاريخ وبحد الصفحة، واللي من غير تاريخ («سجل سابق») في الآخر دايمًا.
+  const dated = sortWorkoutSessions(
+    await db.sessions.orderBy("date").reverse().limit(woSessionsShown + 1).toArray());
+  const undated = sortWorkoutSessions(
+    await db.sessions.filter(function (s) { return !s.date; }).toArray());
+  const page = workoutSessionPage(dated, undated, woSessionsShown);
+  const sessions = page.shown;
+  const shownIds = sessions.map(function (s) { return s.id; });
+  const sets = shownIds.length
+    ? await db.sets.where("sessionId").anyOf(shownIds).toArray() : [];
+  const setsBySession = workoutGroupSetsBySession(sets);
   const gyms = await db.gyms.toArray();
   const gymsById = {};
   gyms.forEach(function (gym) { gymsById[gym.id] = gym; });
@@ -1059,7 +1101,7 @@ async function renderSessions() {
 
   const list = workoutEl("ul", "wo-list");
   sessions.forEach(function (session) {
-    const sessionSets = sets.filter(function (s) { return s.sessionId === session.id; });
+    const sessionSets = setsBySession[session.id] || [];
     const exerciseCount = new Set(sessionSets.map(function (s) { return s.exerciseId; })).size;
     const item = workoutEl("li", "wo-row");
     const info = workoutEl("div", "dish-info");
@@ -1077,6 +1119,17 @@ async function renderSessions() {
     list.appendChild(item);
   });
   woSessionList.appendChild(list);
+  if (page.hasMore) {
+    const moreBtn = workoutEl("button", "secondary-btn", "عرض أكتر");
+    moreBtn.type = "button";
+    moreBtn.style.width = "100%";
+    moreBtn.style.marginTop = "10px";
+    moreBtn.addEventListener("click", function () {
+      woSessionsShown += WORKOUT_SESSIONS_PAGE_SIZE;
+      renderSessions();
+    });
+    woSessionList.appendChild(moreBtn);
+  }
 }
 
 async function renderSessionGymOptions(selectedGymId) {
@@ -1361,8 +1414,8 @@ async function renderPlannedExercises(session, sessionSets) {
 
 // «ابدأ من آخر جلسة»: أسماء تمارين آخر جلسة مؤرخة بس، من غير مجموعات أو أوزان.
 async function startFromLastSession() {
-  const sessions = await db.sessions.toArray();
-  const last = lastDatedSession(sessions);
+  const recent = await db.sessions.orderBy("date").reverse().limit(50).toArray();
+  const last = lastDatedSession(recent);
   if (!last) {
     showFastToast("لسه مفيش جلسة مؤرخة تبدأ منها", false, null);
     return;
@@ -1551,11 +1604,26 @@ const woPickerNewMuscle = document.getElementById("wo-picker-new-muscle");
 const woPickerNewEquipment = document.getElementById("wo-picker-new-equipment");
 const woPickerNewSaveBtn = document.getElementById("wo-picker-new-save-btn");
 
+let woPickerCache = null;
+async function loadExercisePickerData() {
+  const exercises = await db.exercises.toArray();
+  // إحصائيات آخر/أكثر تكرارًا من آخر 50 جلسة مؤرخة بس، بفهرس sessionId.
+  const recentSessions = await db.sessions.orderBy("date").reverse()
+    .limit(WORKOUT_SESSIONS_PAGE_SIZE).toArray();
+  const recentIds = recentSessions.map(function (s) { return s.id; });
+  const sets = recentIds.length
+    ? await db.sets.where("sessionId").anyOf(recentIds).toArray() : [];
+  const sessionsById = {};
+  recentSessions.forEach(function (session) { sessionsById[session.id] = session; });
+  return { exercises: exercises, stats: exerciseUsageStats(sets, sessionsById) };
+}
+
 async function openExercisePicker() {
   woPickerSearch.value = "";
   woPickerAddBox.style.display = "none";
   fillSelectOptions(woPickerNewEquipment, WORKOUT_EQUIPMENT_TYPES, WORKOUT_EQUIPMENT_TYPES[3]);
   woPickerModal.style.display = "flex";
+  woPickerCache = await loadExercisePickerData();
   await renderExercisePicker();
   woPickerSearch.focus();
 }
@@ -1597,12 +1665,9 @@ function pickerExerciseRow(exercise) {
 }
 
 async function renderExercisePicker() {
-  const exercises = await db.exercises.toArray();
-  const sets = await db.sets.toArray();
-  const sessions = await db.sessions.toArray();
-  const sessionsById = {};
-  sessions.forEach(function (session) { sessionsById[session.id] = session; });
-  const stats = exerciseUsageStats(sets, sessionsById);
+  if (!woPickerCache) woPickerCache = await loadExercisePickerData();
+  const exercises = woPickerCache.exercises;
+  const stats = woPickerCache.stats;
   const query = woPickerSearch.value.trim();
   const visible = exercises.filter(function (exercise) {
     return exerciseMatchesSearch(exercise, query);
@@ -1690,6 +1755,7 @@ async function savePickerNewExercise() {
   await db.transaction("rw", db.exercises, async function () {
     exerciseId = await db.exercises.add(data);
   });
+  woPickerCache = null;
   await renderExerciseLibrary();
   await refreshWorkoutCountsLine();
   closeExercisePicker();
@@ -1758,9 +1824,11 @@ async function openSetSheet(exercise, editingSet) {
     exerciseDisplayName(exercise);
 
   const sets = await db.sets.where("exerciseId").equals(exercise.id).toArray();
-  const sessions = await db.sessions.toArray();
-  const sessionsById = {};
-  sessions.forEach(function (session) { sessionsById[session.id] = session; });
+  const sessionsById = await workoutSessionsByIdForSets(sets);
+  if (woCurrentSessionId && !sessionsById[woCurrentSessionId]) {
+    const current = await db.sessions.get(woCurrentSessionId);
+    if (current) sessionsById[current.id] = current;
+  }
   const gyms = await db.gyms.toArray();
   const gymsById = {};
   gyms.forEach(function (gym) { gymsById[gym.id] = gym; });
@@ -1903,9 +1971,11 @@ async function saveSetSheet() {
       id: woSetSheetEditingSet ? woSetSheetEditingSet.id : null,
       sessionId: woCurrentSessionId, exerciseId: woSetSheetExercise.id });
     const sets = await db.sets.where("exerciseId").equals(woSetSheetExercise.id).toArray();
-    const sessions = await db.sessions.toArray();
-    const sessionsById = {};
-    sessions.forEach(function (s) { sessionsById[s.id] = s; });
+    const sessionsById = await workoutSessionsByIdForSets(sets);
+    if (!sessionsById[woCurrentSessionId]) {
+      const current = await db.sessions.get(woCurrentSessionId);
+      if (current) sessionsById[current.id] = current;
+    }
     const check = workoutOutlierCheck(candidate, sets, sessionsById);
     if (check.outlier && !(await workoutConfirmOutlier(check.reason))) return;
   }
@@ -2227,9 +2297,11 @@ function workoutOutlierCheck(candidate, sets, sessionsById) {
 async function workoutPrTextForCandidate(candidate) {
   if (!loadWorkoutMessageSettings().pr) return null;
   const sets = await db.sets.where("exerciseId").equals(candidate.exerciseId).toArray();
-  const sessions = await db.sessions.toArray();
-  const sessionsById = {};
-  sessions.forEach(function (s) { sessionsById[s.id] = s; });
+  const sessionsById = await workoutSessionsByIdForSets(sets);
+  if (!sessionsById[candidate.sessionId]) {
+    const current = await db.sessions.get(candidate.sessionId);
+    if (current) sessionsById[current.id] = current;
+  }
   if (!workoutIsPr(candidate, sets, sessionsById)) return null;
   if (!workoutClaimMotivationalMessage(candidate.sessionId)) return null;
   return "ريكورد جديد: " + formatSetLine(candidate);
@@ -2247,9 +2319,7 @@ async function openExerciseHistory(exercise) {
   if (!section) return;
   title.textContent = "تاريخ التمرين: " + exerciseDisplayName(exercise);
   const sets = await db.sets.where("exerciseId").equals(exercise.id).toArray();
-  const sessions = await db.sessions.toArray();
-  const sessionsById = {};
-  sessions.forEach(function (s) { sessionsById[s.id] = s; });
+  const sessionsById = await workoutSessionsByIdForSets(sets);
   const machines = await db.machines.toArray();
   const machinesById = {};
   machines.forEach(function (m) { machinesById[m.id] = m; });
@@ -2369,8 +2439,22 @@ async function renderPainRepeatLine() {
   if (!loadWorkoutMessageSettings().painRepeat || !db.painLogs) {
     line.style.display = "none"; return;
   }
-  const muscle = workoutPainRepeatMuscle(
-    await db.sessions.toArray(), await db.sets.toArray(), await db.painLogs.toArray());
+  const recentSessions = await db.sessions.orderBy("date").reverse().limit(50).toArray();
+  const loggedSessions = [];
+  const loggedSets = [];
+  for (const session of recentSessions) {
+    if (!workoutSessionIsDated(session)) continue;
+    const own = await db.sets.where("sessionId").equals(session.id).toArray();
+    if (own.length) {
+      loggedSessions.push(session);
+      own.forEach(function (set) { loggedSets.push(set); });
+      if (loggedSessions.length >= 3) break;
+    }
+  }
+  const painRows = loggedSessions.length
+    ? await db.painLogs.where("sessionId")
+        .anyOf(loggedSessions.map(function (s) { return s.id; })).toArray() : [];
+  const muscle = workoutPainRepeatMuscle(loggedSessions, loggedSets, painRows);
   if (!muscle) { line.style.display = "none"; return; }
   line.textContent = "سجّلت شد في " + muscle +
     " 3 جلسات متتالية — اعرضها على أخصائي لو مستمر. " +
@@ -2471,6 +2555,9 @@ function workoutReturnGapDays(sessions, sets, todayStr, currentSessionId) {
     if (!sessionsWithSets[s.id] || s.date >= todayStr) return;
     if (!lastDate || s.date > lastDate) lastDate = s.date;
   });
+  return workoutGapFromLastDate(lastDate, todayStr);
+}
+function workoutGapFromLastDate(lastDate, todayStr) {
   if (!lastDate) return null;
   const gap = Math.round((new Date(todayStr) - new Date(lastDate)) / 86400000);
   return gap >= 7 ? gap : null;
@@ -2480,8 +2567,16 @@ async function maybeShowReturnMessage(sessionId) {
   if (!banner) return;
   banner.style.display = "none";
   if (!loadWorkoutMessageSettings().returnMessage) return;
-  const gap = workoutReturnGapDays(await db.sessions.toArray(),
-    await db.sets.toArray(), workoutTodayString(), sessionId);
+  const todayStr = workoutTodayString();
+  const earlier = await db.sessions.where("date").below(todayStr).reverse()
+    .limit(50).toArray();
+  let lastDate = null;
+  for (const session of earlier) {
+    if (!workoutSessionIsDated(session) || session.id === sessionId) continue;
+    const count = await db.sets.where("sessionId").equals(session.id).count();
+    if (count > 0) { lastDate = session.date; break; }
+  }
+  const gap = workoutGapFromLastDate(lastDate, todayStr);
   if (gap === null) return;
   if (!workoutClaimMotivationalMessage(sessionId)) return;
   document.getElementById("wo-return-text").textContent = "رجعت بعد " + gap + " أيام.";
