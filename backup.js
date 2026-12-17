@@ -1,7 +1,7 @@
 // backup.js — حفظ واسترجاع نسخة احتياطية لكافة بيانات التطبيق
 
 // نسخة التطبيق المعروضة في الإعدادات (نفس رقم كاش sw.js).
-const APP_VERSION = "fit-app-v40";
+const APP_VERSION = "fit-app-v41";
 
 // كل جداول البيانات اللي النسخة الاحتياطية بتشملها.
 const BACKUP_TABLES = ["weights", "categories", "dishes", "eatingOccasions",
@@ -126,7 +126,8 @@ async function buildBackupData() {
     personalLimits: (typeof loadReportLimits === "function") ? loadReportLimits() : undefined,
     restTargets: (typeof loadRestTargets === "function") ? loadRestTargets() : undefined,
     restSettings: (typeof loadRestSettings === "function") ? loadRestSettings() : undefined,
-    messageSettings: (typeof loadWorkoutMessageSettings === "function") ? loadWorkoutMessageSettings() : undefined
+    messageSettings: (typeof loadWorkoutMessageSettings === "function") ? loadWorkoutMessageSettings() : undefined,
+    gymDays: (typeof loadGymDaySettings === "function") ? loadGymDaySettings() : undefined
   };
   for (const table of BACKUP_TABLES) {
     data[table] = db[table] ? await db[table].toArray() : [];
@@ -252,6 +253,10 @@ importFile.addEventListener("change", async function () {
       saveWorkoutMessageSettings(data.messageSettings);
       if (typeof initWorkoutMessageSettings === "function") initWorkoutMessageSettings();
     }
+    if (data.gymDays && typeof saveGymDaySettings === "function") {
+      saveGymDaySettings(data.gymDays);
+      if (typeof initGymDaySettingsUI === "function") initGymDaySettingsUI();
+    }
 
     // تحديث كل شاشات العرض بعد الاسترجاع
     if (typeof showWeights === "function") await showWeights();
@@ -270,6 +275,7 @@ importFile.addEventListener("change", async function () {
     if (typeof renderGyms === "function") await renderGyms();
     if (typeof renderMachines === "function") await renderMachines();
     if (typeof renderSessions === "function") await renderSessions();
+    if (typeof renderGymDayCard === "function") await renderGymDayCard();
     if (typeof renderReport === "function") await renderReport();
 
     showBackupMessage("تم الاسترجاع بنجاح");

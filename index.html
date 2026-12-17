@@ -281,6 +281,10 @@
     <div class="tab-page" id="tab-workouts">
       <section id="wo-sessions-section">
         <h2>جلسات التمرين</h2>
+        <div id="wo-gym-day-card" class="wo-history-note" style="display: none;">
+          <span id="wo-gym-day-text">النهاردة يوم الجيم</span>
+          <button type="button" id="wo-gym-day-dismiss-btn" class="cancel-btn" style="width: auto; margin-inline-start: 8px;">تمام</button>
+        </div>
         <button type="button" id="wo-new-session-btn">+ جلسة جديدة</button>
         <button type="button" id="wo-start-from-last-btn" class="secondary-btn" style="width: 100%; margin-top: 8px;">ابدأ من آخر جلسة</button>
         <div id="wo-session-list" style="margin-top: 12px;"></div>
@@ -539,6 +543,23 @@
         <label><input type="checkbox" id="wo-msg-return"> رسالة الرجوع بعد غياب</label>
         <label><input type="checkbox" id="wo-msg-left-right"> ملحوظة فرق الشمال واليمين</label>
         <label><input type="checkbox" id="wo-msg-alternatives"> قائمة تمارين نفس العضلة</label>
+      </section>
+
+      <section id="wo-gym-days-section">
+        <h2>أيام الجيم</h2>
+        <p style="font-size: 0.85rem; color: #475569; margin: 0 0 10px;">
+          اختار أيام جيمك المعتادة. في اليوم اللي تختاره، لو لسه ما سجلتش جلسة، هتظهر بطاقة صغيرة «النهاردة يوم الجيم» في تاب التمارين. دي جوه التطبيق بس: مفيش إشعارات والتطبيق مقفول، لأن دي محتاجة سيرفر. والوقت المفضل مجرد نص للتذكير، مش منبه. التطبيق ما بيجدولش تمارين ولا بيقترح تتمرن إيه.
+        </p>
+        <label><input type="checkbox" class="wo-gym-day-check" value="6"> السبت</label>
+        <label><input type="checkbox" class="wo-gym-day-check" value="0"> الأحد</label>
+        <label><input type="checkbox" class="wo-gym-day-check" value="1"> الاثنين</label>
+        <label><input type="checkbox" class="wo-gym-day-check" value="2"> الثلاثاء</label>
+        <label><input type="checkbox" class="wo-gym-day-check" value="3"> الأربعاء</label>
+        <label><input type="checkbox" class="wo-gym-day-check" value="4"> الخميس</label>
+        <label><input type="checkbox" class="wo-gym-day-check" value="5"> الجمعة</label>
+        <label>الوقت المفضل (اختياري، نص بس)
+          <input type="text" id="wo-gym-day-time" placeholder="مثلاً: 7 بالليل">
+        </label>
       </section>
 
       <section id="wo-gyms-section">

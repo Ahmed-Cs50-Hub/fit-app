@@ -1119,6 +1119,7 @@ async function renderSessions() {
     list.appendChild(item);
   });
   woSessionList.appendChild(list);
+  if (typeof renderGymDayCard === "function") renderGymDayCard();
   if (page.hasMore) {
     const moreBtn = workoutEl("button", "secondary-btn", "عرض أكتر");
     moreBtn.type = "button";
@@ -2614,3 +2615,87 @@ async function renderPickerAlternatives(exercise) {
   box.appendChild(list);
   box.scrollIntoView({ behavior: "smooth" });
 }
+
+// ==========================================
+// 13. تذكير أيام الجيم (Slice 3D C4) — جوه التطبيق بس، من غير إشعارات أو جدولة.
+// ==========================================
+// أيام الأسبوع بأرقام JavaScript: الأحد 0 لحد السبت 6. العرض من السبت للجمعة.
+function normalizeGymDaySettings(raw) {
+  const obj = (raw && typeof raw === "object") ? raw : {};
+  const days = Array.isArray(obj.days)
+    ? obj.days.map(Number).filter(function (d) { return d >= 0 && d <= 6; }) : [];
+  return {
+    days: days.filter(function (d, i) { return days.indexOf(d) === i; }),
+    time: typeof obj.time === "string" ? obj.time.trim() : ""
+  };
+}
+function loadGymDaySettings() {
+  try {
+    return normalizeGymDaySettings(JSON.parse(localStorage.getItem("gymDaysV1") || "null"));
+  } catch (e) { return { days: [], time: "" }; }
+}
+function saveGymDaySettings(settings) {
+  const normalized = normalizeGymDaySettings(settings);
+  try { localStorage.setItem("gymDaysV1", JSON.stringify(normalized)); } catch (e) {}
+  return normalized;
+}
+function gymDayShouldShow(settings, weekday, hasSessionToday, dismissedDate, todayStr) {
+  const normalized = normalizeGymDaySettings(settings);
+  if (normalized.days.indexOf(weekday) === -1) return false;
+  if (hasSessionToday) return false;
+  if (dismissedDate && dismissedDate === todayStr) return false;
+  return true;
+}
+async function renderGymDayCard() {
+  const card = document.getElementById("wo-gym-day-card");
+  if (!card) return;
+  const settings = loadGymDaySettings();
+  const todayStr = workoutTodayString();
+  let dismissed = null;
+  try { dismissed = localStorage.getItem("gymDayDismissedDateV1"); } catch (e) {}
+  let hasSessionToday = false;
+  if (settings.days.indexOf(new Date().getDay()) !== -1) {
+    const count = await db.sessions.where("date").equals(todayStr)
+      .filter(function (s) { return s.legacyKey !== "legacy-log"; }).count();
+    hasSessionToday = count > 0;
+  }
+  const show = gymDayShouldShow(settings, new Date().getDay(),
+    hasSessionToday, dismissed, todayStr);
+  if (show) {
+    document.getElementById("wo-gym-day-text").textContent =
+      "النهاردة يوم الجيم" + (settings.time ? " · الوقت المفضل: " + settings.time : "");
+  }
+  card.style.display = show ? "block" : "none";
+}
+function initGymDaySettingsUI() {
+  const checks = document.querySelectorAll(".wo-gym-day-check");
+  const timeInput = document.getElementById("wo-gym-day-time");
+  const settings = loadGymDaySettings();
+  checks.forEach(function (check) {
+    check.checked = settings.days.indexOf(Number(check.value)) !== -1;
+    check.addEventListener("change", function () {
+      const days = [];
+      checks.forEach(function (other) {
+        if (other.checked) days.push(Number(other.value));
+      });
+      saveGymDaySettings({ days: days, time: timeInput ? timeInput.value : "" });
+      renderGymDayCard();
+    });
+  });
+  if (timeInput) {
+    timeInput.value = settings.time;
+    timeInput.addEventListener("change", function () {
+      const current = loadGymDaySettings();
+      current.time = timeInput.value;
+      saveGymDaySettings(current);
+      renderGymDayCard();
+    });
+  }
+  const dismissBtn = document.getElementById("wo-gym-day-dismiss-btn");
+  if (dismissBtn) dismissBtn.addEventListener("click", function () {
+    try { localStorage.setItem("gymDayDismissedDateV1", workoutTodayString()); } catch (e) {}
+    renderGymDayCard();
+  });
+  renderGymDayCard();
+}
+initGymDaySettingsUI();
