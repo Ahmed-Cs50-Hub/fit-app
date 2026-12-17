@@ -71,7 +71,7 @@ Weight record: `{ id, date: "YYYY-MM-DD", value: number (kg), condition: string,
 
 ## 6. Offline cache rules (critical)
 
-`sw.js` caches the app files listed in its `FILES` array under `CACHE_NAME` (currently `fit-app-v31`).
+`sw.js` caches the app files listed in its `FILES` array under `CACHE_NAME` (currently `fit-app-v32`).
 
 Every time you add, rename or change any app file:
 1. Add new files to the `FILES` array.
@@ -141,6 +141,8 @@ Slice 4 (weekly report, read-only — never changes user data, no new table or D
 
 Slice 3B (workout logging core):
 - Stage A2 done (2026-12-17, cache `fit-app-v31`): per-gym memory in the set sheet — last sets and pre-fill come first from the current session's gym (via machine or session gymId) with the gym name shown beside each set; from another gym, kg may pre-fill as a reference but plates/unknown never pre-fill the number («الأرقام بتختلف بين الجيمات») and a foreign machine is cleared with a prompt to choose a current-gym machine; a kg-equivalent hint shows only when both machines have plate conversions; the undated «سجل سابق» is reference only and never pre-fills.
+
+- Stage A3 done (2026-12-17, cache `fit-app-v32`): optional timestamps — `set.loggedAt` set at creation and never overwritten on edit, `session.startedAt`/`endedAt`; old records keep them absent, show «—» and are never computed with; «إنهاء الجلسة» sets `endedAt` with an 8-second undo to re-open; session date is the local date of `startedAt` (before-midnight sessions stay on their start day); set count and duration (only when both timestamps exist) show on the session card and page. Backup already carries the fields inside sessions/sets.
 
 The full approved design is a 14-table design kept in the user's Claude project documents. Do not redesign it on your own. If you need details that are not in this file, ask the user.
 

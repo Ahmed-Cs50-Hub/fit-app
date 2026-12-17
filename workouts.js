@@ -836,8 +836,29 @@ const woSessionNotes = document.getElementById("wo-session-notes");
 const woSessionSets = document.getElementById("wo-session-sets");
 const woAddExerciseToSessionBtn = document.getElementById("wo-add-exercise-to-session-btn");
 const woDeleteSessionBtn = document.getElementById("wo-delete-session-btn");
+const woEndSessionBtn = document.getElementById("wo-end-session-btn");
+const woSessionMeta = document.getElementById("wo-session-meta");
 
 let woCurrentSessionId = null;
+
+// أوقات التسجيل (Slice 3B A3): اختيارية، والقديم الغائب يظهر «—» ولا يُحسب به.
+function workoutLocalDateString(timestamp) {
+  const d = new Date(timestamp);
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") +
+    "-" + String(d.getDate()).padStart(2, "0");
+}
+function workoutDurationText(startedAt, endedAt) {
+  if (!startedAt || !endedAt || endedAt < startedAt) return null;
+  const minutes = Math.round((endedAt - startedAt) / 60000);
+  if (minutes < 60) return minutes + " دقيقة";
+  const h = Math.floor(minutes / 60), m = minutes % 60;
+  return h + " ساعة" + (m ? " و" + m + " دقيقة" : "");
+}
+function workoutTimeText(timestamp) {
+  if (!timestamp) return "—";
+  const d = new Date(timestamp);
+  return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+}
 
 function workoutTodayString() {
   const now = new Date();
@@ -886,6 +907,8 @@ async function renderSessions() {
     if (session.date) subParts.push(session.date);
     if (session.gymId && gymsById[session.gymId]) subParts.push(gymsById[session.gymId].name);
     subParts.push(exerciseCount + " تمرين · " + sessionSets.length + " مجموعة");
+    const duration = workoutDurationText(session.startedAt, session.endedAt);
+    if (duration) subParts.push("المدة " + duration);
     info.appendChild(workoutEl("div", "dish-sub", subParts.join(" · ")));
     item.appendChild(info);
     item.style.cursor = "pointer";
@@ -917,6 +940,7 @@ async function openSessionPage(sessionId) {
   woSessionsSection.style.display = "none";
   woSessionPage.style.display = "block";
   if (typeof showTab === "function") showTab("workouts");
+  await renderSessionMetaLine();
   await renderSessionSets();
 }
 
@@ -930,8 +954,11 @@ function closeSessionPage() {
 async function saveSessionMeta() {
   if (!woCurrentSessionId) return;
   const gymId = woSessionGym.value ? Number(woSessionGym.value) : null;
+  const existing = await db.sessions.get(woCurrentSessionId);
   const data = {
-    date: woSessionDate.value || null,
+    date: existing && existing.startedAt
+      ? workoutLocalDateString(existing.startedAt)
+      : (woSessionDate.value || null),
     gymId: gymId,
     name: woSessionName.value.trim(),
     notes: woSessionNotes.value.trim()
@@ -943,6 +970,44 @@ async function saveSessionMeta() {
   const session = await db.sessions.get(woCurrentSessionId);
   woSessionTitle.textContent = workoutSessionTitle(session);
   await renderSessionSets();
+}
+
+async function renderSessionMetaLine() {
+  if (!woCurrentSessionId) return;
+  const session = await db.sessions.get(woCurrentSessionId);
+  if (!session) return;
+  const sets = await db.sets.where("sessionId").equals(woCurrentSessionId).toArray();
+  const duration = workoutDurationText(session.startedAt, session.endedAt);
+  if (woSessionMeta) {
+    woSessionMeta.textContent = sets.length + " مجموعة" +
+      (session.startedAt ? " · بدأت " + workoutTimeText(session.startedAt) : "") +
+      (duration ? " · المدة " + duration : "") +
+      (session.endedAt ? " · انتهت " + workoutTimeText(session.endedAt) : "");
+  }
+  if (woEndSessionBtn) {
+    woEndSessionBtn.style.display =
+      session.legacyKey === "legacy-log" || session.endedAt ? "none" : "block";
+  }
+}
+
+async function endCurrentSession() {
+  if (!woCurrentSessionId) return;
+  const session = await db.sessions.get(woCurrentSessionId);
+  if (!session || session.endedAt) return;
+  const previousEndedAt = session.endedAt || null;
+  await db.transaction("rw", db.sessions, async function () {
+    await db.sessions.update(woCurrentSessionId, { endedAt: Date.now() });
+  });
+  await renderSessionMetaLine();
+  await renderSessions();
+  showFastToast("انتهت الجلسة", true, null, async function () {
+    await db.transaction("rw", db.sessions, async function () {
+      await db.sessions.update(woCurrentSessionId, { endedAt: previousEndedAt });
+    });
+    await renderSessionMetaLine();
+    await renderSessions();
+    showFastToast("رجعت الجلسة مفتوحة", false, null);
+  });
 }
 
 async function renderSessionSets() {
@@ -1026,6 +1091,7 @@ async function renderSessionSets() {
       info.appendChild(line);
       const badge = workoutReviewBadge(set.reviewStatus);
       if (badge) info.appendChild(badge);
+      info.appendChild(workoutEl("div", "dish-sub", "اتسجلت: " + workoutTimeText(set.loggedAt)));
       if (set.notes) info.appendChild(workoutEl("div", "dish-sub", set.notes));
       item.appendChild(info);
       item.style.cursor = "pointer";
@@ -1045,7 +1111,7 @@ async function renderSessionSets() {
     });
     woSessionSets.appendChild(list);
   });
-
+  await renderSessionMetaLine();
 }
 
 // عرض تحويل البلطات بالكجم جنب الرقم (عرض فقط، المرحلة D بتكمّلها).
@@ -1072,8 +1138,11 @@ async function startNewWorkoutSession() {
   const gymId = loadLastWorkoutGymId();
   let sessionId = null;
   await db.transaction("rw", db.sessions, async function () {
+    const startedAt = Date.now();
     sessionId = await db.sessions.add({
-      date: workoutTodayString(),
+      date: workoutLocalDateString(startedAt),
+      startedAt: startedAt,
+      endedAt: null,
       gymId: gymId,
       name: "",
       notes: "",
@@ -1152,6 +1221,7 @@ async function copyLastSetInSession(lastSet) {
   const copy = Object.assign({}, lastSet);
   delete copy.id;
   copy.setNumber = nextWorkoutSetNumber(sessionSets);
+  copy.loggedAt = Date.now();
   copy.source = "app";
   copy.reviewStatus = "مؤكد";
 
@@ -1195,6 +1265,7 @@ if (woNewSessionBtn) {
 }
 if (woSessionBackBtn) woSessionBackBtn.addEventListener("click", closeSessionPage);
 if (woDeleteSessionBtn) woDeleteSessionBtn.addEventListener("click", deleteCurrentSession);
+if (woEndSessionBtn) woEndSessionBtn.addEventListener("click", endCurrentSession);
 [woSessionDate, woSessionGym, woSessionName, woSessionNotes].forEach(function (input) {
   if (input) input.addEventListener("change", saveSessionMeta);
 });
@@ -1560,6 +1631,7 @@ async function saveSetSheet() {
     exerciseId: woSetSheetExercise.id,
     setNumber: nextWorkoutSetNumber(sessionSets),
     playOrder: null,
+    loggedAt: Date.now(),
     source: "app",
     reviewStatus: "مؤكد"
   });
