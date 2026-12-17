@@ -201,6 +201,7 @@ importFile.addEventListener("change", async function () {
     if (typeof renderGyms === "function") await renderGyms();
     if (typeof renderMachines === "function") await renderMachines();
     if (typeof renderSessions === "function") await renderSessions();
+    if (typeof renderReport === "function") await renderReport();
 
     showBackupMessage("تم الاسترجاع بنجاح");
   } catch (e) {
