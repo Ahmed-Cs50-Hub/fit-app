@@ -188,6 +188,10 @@ importFile.addEventListener("change", async function () {
     }
 
     if (typeof showWorkoutCounts === "function") await showWorkoutCounts();
+    if (typeof renderExerciseLibrary === "function") await renderExerciseLibrary();
+    if (typeof renderGyms === "function") await renderGyms();
+    if (typeof renderMachines === "function") await renderMachines();
+    if (typeof renderSessions === "function") await renderSessions();
 
     showBackupMessage("تم الاسترجاع بنجاح");
   } catch (e) {

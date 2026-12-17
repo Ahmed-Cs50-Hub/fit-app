@@ -859,6 +859,7 @@ async function openSessionPage(sessionId) {
   const session = await db.sessions.get(sessionId);
   if (!session) return;
   woCurrentSessionId = sessionId;
+  woLegacyReviewOnly = false;
   woSessionTitle.textContent = workoutSessionTitle(session);
   woSessionDate.value = session.date || "";
   await renderSessionGymOptions(session.gymId);
@@ -899,15 +900,24 @@ async function renderSessionSets() {
   if (!woCurrentSessionId || !woSessionSets) return;
   await loadPlateConversionCache();
   const session = await db.sessions.get(woCurrentSessionId);
-  const sets = await db.sets.where("sessionId").equals(woCurrentSessionId).toArray();
+  let sets = await db.sets.where("sessionId").equals(woCurrentSessionId).toArray();
+  if (session && session.legacyKey === "legacy-log" &&
+      typeof filterReviewSets === "function") {
+    sets = filterReviewSets(sets, woLegacyReviewOnly);
+  }
   const exercises = await db.exercises.toArray();
   const exercisesById = {};
   exercises.forEach(function (exercise) { exercisesById[exercise.id] = exercise; });
 
   woSessionSets.innerHTML = "";
+  if (typeof renderLegacyReviewFilter === "function") {
+    renderLegacyReviewFilter();
+  }
   if (sets.length === 0) {
     woSessionSets.appendChild(workoutEl("p", "empty-msg",
-      "لسه مفيش مجموعات في الجلسة دي، ضيف أول تمرين تحت"));
+      woLegacyReviewOnly
+        ? "مفيش مجموعات محتاجة مراجعة"
+        : "لسه مفيش مجموعات في الجلسة دي، ضيف أول تمرين تحت"));
     return;
   }
 
@@ -987,10 +997,6 @@ async function renderSessionSets() {
     woSessionSets.appendChild(list);
   });
 
-  if (session && session.legacyKey === "legacy-log" &&
-      typeof renderLegacyReviewFilter === "function") {
-    renderLegacyReviewFilter();
-  }
 }
 
 // عرض تحويل البلطات بالكجم جنب الرقم (عرض فقط، المرحلة D بتكمّلها).
@@ -1563,5 +1569,47 @@ if (woFullDeleteBtn) {
     const set = Object.assign({}, woFullEditingSet);
     closeFullSetEditor();
     await deleteSetWithUndo(set);
+  });
+}
+
+// ==========================================
+// 9. مراجعة السجل القديم (المرحلة D)
+// ==========================================
+let woLegacyReviewOnly = false;
+
+function filterReviewSets(sets, onlyReview) {
+  if (!onlyReview) return (sets || []).slice();
+  return (sets || []).filter(function (set) {
+    return set.reviewStatus === "يحتاج مراجعة" || set.reviewStatus === "غير معروف";
+  });
+}
+
+const woLegacyFilterBox = document.getElementById("wo-legacy-filter-box");
+const woLegacyFilterBtn = document.getElementById("wo-legacy-filter-btn");
+const woLegacyFilterCount = document.getElementById("wo-legacy-filter-count");
+
+// زرار فلتر «يحتاج مراجعة» بيظهر في جلسة «سجل سابق» بس.
+async function renderLegacyReviewFilter() {
+  if (!woLegacyFilterBox || !woCurrentSessionId) return;
+  const session = await db.sessions.get(woCurrentSessionId);
+  if (!session || session.legacyKey !== "legacy-log") {
+    woLegacyFilterBox.style.display = "none";
+    return;
+  }
+  const sets = await db.sets.where("sessionId").equals(woCurrentSessionId).toArray();
+  const reviewCount = filterReviewSets(sets, true).length;
+  woLegacyFilterBox.style.display = "block";
+  woLegacyFilterBtn.textContent = woLegacyReviewOnly
+    ? "عرض كل المجموعات"
+    : "عرض «يحتاج مراجعة» بس";
+  woLegacyFilterCount.textContent = reviewCount > 0
+    ? "لسه في " + reviewCount + " مجموعة محتاجة مراجعة. دوس على أي مجموعة عشان تعدّلها وتخليها «مؤكد»."
+    : "كل مجموعات السجل القديم بقت مؤكدة.";
+}
+
+if (woLegacyFilterBtn) {
+  woLegacyFilterBtn.addEventListener("click", async function () {
+    woLegacyReviewOnly = !woLegacyReviewOnly;
+    await renderSessionSets();
   });
 }
