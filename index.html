@@ -369,6 +369,14 @@
         <button type="button" id="wo-full-delete-btn" class="delete-btn" style="width: 100%; margin-top: 8px;">مسح المجموعة</button>
       </section>
 
+      <section id="wo-history-section" style="display: none;">
+        <button type="button" id="wo-history-back-btn" class="cancel-btn">← رجوع</button>
+        <h2 id="wo-history-title" style="margin-top: 12px;">تاريخ التمرين</h2>
+        <p id="wo-history-context" class="dish-sub"></p>
+        <div id="wo-history-notes"></div>
+        <div id="wo-history-list"></div>
+      </section>
+
       <section id="wo-exercises-section">
         <h2>مكتبة التمارين</h2>
         <input type="text" id="wo-exercise-search" placeholder="🔍 ابحث باسم التمرين أو العضلة...">
@@ -483,6 +491,20 @@
         </p>
         <label><input type="checkbox" id="wo-rest-enabled"> تشغيل مؤقت الراحة بعد كل مجموعة</label>
         <label><input type="checkbox" id="wo-rest-sound"> صوت عند الوصول للهدف</label>
+      </section>
+
+      <section id="wo-messages-section">
+        <h2>الرسائل</h2>
+        <p style="font-size: 0.85rem; color: #475569; margin: 0 0 10px;">
+          الرسائل دي وصف للي اتسجل بس. تقدر تقفل أي نوع منها.
+        </p>
+        <label><input type="checkbox" id="wo-msg-pr"> رسالة الريكورد الجديد</label>
+        <label><input type="checkbox" id="wo-msg-outlier"> تنبيه الرقم البعيد عن المعتاد</label>
+        <label><input type="checkbox" id="wo-msg-pain-repeat"> ملحوظة تكرار الشد 3 جلسات</label>
+        <label><input type="checkbox" id="wo-msg-plateau"> ملحوظة نفس الأداء 3 جلسات</label>
+        <label><input type="checkbox" id="wo-msg-return"> رسالة الرجوع بعد غياب</label>
+        <label><input type="checkbox" id="wo-msg-left-right"> ملحوظة فرق الشمال واليمين</label>
+        <label><input type="checkbox" id="wo-msg-alternatives"> قائمة تمارين نفس العضلة</label>
       </section>
 
       <section id="wo-gyms-section">
@@ -723,6 +745,7 @@
         <button type="button" id="wo-set-close" class="sheet-close-btn" aria-label="إغلاق">✕</button>
       </div>
       <div id="wo-set-last" class="dish-sub" style="margin: 8px 0;"></div>
+      <div id="wo-set-personal-warning" class="wo-personal-warning" style="display: none;"></div>
       <div style="display: flex; gap: 8px;">
         <label style="flex: 1;">الوزن
           <input type="number" id="wo-set-weight" step="0.5" inputmode="decimal">
@@ -766,6 +789,17 @@
         <input type="text" id="wo-set-notes" style="margin-top: 6px;">
       </details>
       <button type="button" id="wo-set-save-btn">حفظ</button>
+    </div>
+  </div>
+
+  <div id="wo-outlier-modal" class="bottom-sheet-modal" style="display: none;">
+    <div class="bottom-sheet-backdrop"></div>
+    <div class="bottom-sheet-content">
+      <div class="sheet-handle"></div>
+      <h3 style="margin: 0 0 8px;">الرقم ده بعيد عن المعتاد، متأكد؟</h3>
+      <p id="wo-outlier-text" class="dish-sub"></p>
+      <button type="button" id="wo-outlier-confirm-btn">أيوه، متأكد واحفظ</button>
+      <button type="button" id="wo-outlier-cancel-btn" class="cancel-btn" style="margin-top: 8px;">رجوع للتعديل</button>
     </div>
   </div>
 

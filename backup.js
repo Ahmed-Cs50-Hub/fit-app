@@ -38,7 +38,8 @@ async function buildBackupData() {
     reminderTimes: (typeof loadReminderTimes === "function") ? loadReminderTimes() : undefined,
     personalLimits: (typeof loadReportLimits === "function") ? loadReportLimits() : undefined,
     restTargets: (typeof loadRestTargets === "function") ? loadRestTargets() : undefined,
-    restSettings: (typeof loadRestSettings === "function") ? loadRestSettings() : undefined
+    restSettings: (typeof loadRestSettings === "function") ? loadRestSettings() : undefined,
+    messageSettings: (typeof loadWorkoutMessageSettings === "function") ? loadWorkoutMessageSettings() : undefined
   };
 }
 
@@ -189,6 +190,10 @@ importFile.addEventListener("change", async function () {
     // أهداف مؤقت الراحة إن وجدت (الباك أب القديم ما فيهاش فتفضل زي ما هي)
     if (data.restTargets && typeof saveRestTargets === "function") saveRestTargets(data.restTargets);
     if (data.restSettings && typeof saveRestSettings === "function") saveRestSettings(data.restSettings);
+    if (data.messageSettings && typeof saveWorkoutMessageSettings === "function") {
+      saveWorkoutMessageSettings(data.messageSettings);
+      if (typeof initWorkoutMessageSettings === "function") initWorkoutMessageSettings();
+    }
 
     // تحديث كل شاشات العرض بعد الاسترجاع
     if (typeof showWeights === "function") await showWeights();

@@ -116,12 +116,6 @@ let woEditingExerciseId = null;
 
 async function renderExerciseLibrary() {
   if (!woExerciseList) return;
-  const allSessionSets = (await db.sets.where("sessionId").equals(woCurrentSessionId).toArray())
-    .sort(function (a, b) { return a.id - b.id; });
-  const previousBySetId = {};
-  allSessionSets.forEach(function (set, index) {
-    previousBySetId[set.id] = index > 0 ? allSessionSets[index - 1] : null;
-  });
   const exercises = await db.exercises.toArray();
   const query = woExerciseSearch ? woExerciseSearch.value : "";
   const visible = exercises.filter(function (exercise) {
@@ -169,6 +163,12 @@ async function renderExerciseLibrary() {
       item.appendChild(info);
 
       const actions = workoutEl("div", "dish-actions");
+      const historyBtn = workoutEl("button", "edit-btn", "تاريخ التمرين");
+      historyBtn.type = "button";
+      historyBtn.addEventListener("click", function () {
+        openExerciseHistory(exercise);
+      });
+      actions.appendChild(historyBtn);
       const editBtn = workoutEl("button", "edit-btn", "تعديل");
       editBtn.type = "button";
       editBtn.addEventListener("click", function () {
@@ -1179,6 +1179,12 @@ async function renderSessionSets() {
   const exercises = await db.exercises.toArray();
   const exercisesById = {};
   exercises.forEach(function (exercise) { exercisesById[exercise.id] = exercise; });
+  const allSessionSets = (await db.sets.where("sessionId").equals(woCurrentSessionId).toArray())
+    .sort(function (a, b) { return a.id - b.id; });
+  const previousBySetId = {};
+  allSessionSets.forEach(function (set, index) {
+    previousBySetId[set.id] = index > 0 ? allSessionSets[index - 1] : null;
+  });
 
   woSessionSets.innerHTML = "";
   if (typeof renderLegacyReviewFilter === "function") {
@@ -1233,6 +1239,12 @@ async function renderSessionSets() {
     deleteExerciseBtn.addEventListener("click", function () {
       deleteExerciseFromSession(exercise, exerciseSets);
     });
+    if (exercise) {
+      const historyBtn = workoutEl("button", "edit-btn", "تاريخ التمرين");
+      historyBtn.type = "button";
+      historyBtn.addEventListener("click", function () { openExerciseHistory(exercise); });
+      headerActions.appendChild(historyBtn);
+    }
     headerActions.appendChild(sameBtn);
     headerActions.appendChild(addBtn);
     headerActions.appendChild(deleteExerciseBtn);
@@ -1438,6 +1450,7 @@ async function copyLastSetInSession(lastSet) {
   copy.source = "app";
   copy.reviewStatus = "مؤكد";
 
+  const prText = await workoutPrTextForCandidate(copy);
   let newId = null;
   await db.transaction("rw", db.sets, async function () {
     newId = await db.sets.add(copy);
@@ -1445,12 +1458,12 @@ async function copyLastSetInSession(lastSet) {
   await renderSessionSets();
   await refreshWorkoutCountsLine();
   const savedSet = Object.assign({}, copy, { id: newId });
-  showSetSavedToast(savedSet);
+  showSetSavedToast(savedSet, null, prText);
   startRestTimer(savedSet.exerciseId);
 }
 
-function showSetSavedToast(savedSet, previousSet) {
-  showFastToast(previousSet ? "تم تعديل المجموعة" : "تم حفظ المجموعة",
+function showSetSavedToast(savedSet, previousSet, prText) {
+  showFastToast(prText || (previousSet ? "تم تعديل المجموعة" : "تم حفظ المجموعة"),
     true, null,
     async function () {
       await db.transaction("rw", db.sets, async function () {
@@ -1835,6 +1848,17 @@ function readSetFormValues(prefix) {
 async function saveSetSheet() {
   if (!woSetSheetExercise || !woCurrentSessionId) return;
   const values = readSetFormValues("wo-set-");
+  if (loadWorkoutMessageSettings().outlier) {
+    const candidate = Object.assign({}, values, {
+      id: woSetSheetEditingSet ? woSetSheetEditingSet.id : null,
+      sessionId: woCurrentSessionId, exerciseId: woSetSheetExercise.id });
+    const sets = await db.sets.where("exerciseId").equals(woSetSheetExercise.id).toArray();
+    const sessions = await db.sessions.toArray();
+    const sessionsById = {};
+    sessions.forEach(function (s) { sessionsById[s.id] = s; });
+    const check = workoutOutlierCheck(candidate, sets, sessionsById);
+    if (check.outlier && !(await workoutConfirmOutlier(check.reason))) return;
+  }
 
   if (woSetSheetEditingSet) {
     const previous = Object.assign({}, woSetSheetEditingSet);
@@ -1860,6 +1884,7 @@ async function saveSetSheet() {
     source: "app",
     reviewStatus: "مؤكد"
   });
+  const prText = await workoutPrTextForCandidate(data);
   let newId = null;
   await db.transaction("rw", db.sets, async function () {
     newId = await db.sets.add(data);
@@ -1867,7 +1892,7 @@ async function saveSetSheet() {
   closeSetSheet();
   await renderSessionSets();
   await refreshWorkoutCountsLine();
-  showSetSavedToast(Object.assign({}, data, { id: newId }));
+  showSetSavedToast(Object.assign({}, data, { id: newId }), null, prText);
   startRestTimer(data.exerciseId);
 }
 
@@ -2012,3 +2037,249 @@ if (woLegacyFilterBtn) {
     await renderSessionSets();
   });
 }
+
+// ==========================================
+// 10. رؤى وصفية (Slice 3C B2): تاريخ تمرين + ريكورد + حارس رقم شاذ
+// المقارنات فقط: نفس تمرين + جهاز + وحدة + أساس، working/failure، جلسات مؤرخة.
+// ==========================================
+const WORKOUT_MESSAGE_DEFAULTS = {
+  pr: true, outlier: true, painRepeat: true, plateau: true,
+  returnMessage: true, leftRight: true, alternatives: true
+};
+function loadWorkoutMessageSettings() {
+  try {
+    const saved = JSON.parse(localStorage.getItem("workoutMessageSettingsV1") || "null");
+    return Object.assign({}, WORKOUT_MESSAGE_DEFAULTS, saved || {});
+  } catch (e) { return Object.assign({}, WORKOUT_MESSAGE_DEFAULTS); }
+}
+function saveWorkoutMessageSettings(settings) {
+  const normalized = Object.assign({}, WORKOUT_MESSAGE_DEFAULTS, settings || {});
+  try { localStorage.setItem("workoutMessageSettingsV1", JSON.stringify(normalized)); } catch (e) {}
+  return normalized;
+}
+let woMotivationalShownSessionId = null;
+function workoutClaimMotivationalMessage(sessionId) {
+  if (!sessionId || woMotivationalShownSessionId === sessionId) return false;
+  woMotivationalShownSessionId = sessionId;
+  return true;
+}
+function workoutSetTypeOf(set) { return set && set.setType ? set.setType : "working"; }
+function workoutIsComparableType(set) {
+  const type = workoutSetTypeOf(set);
+  return type === "working" || type === "failure";
+}
+function workoutComparableKey(set) {
+  return [set.exerciseId, set.machineId || "", set.weightUnit || "unknown",
+    set.weightBasis || "unspecified"].join("|");
+}
+function workoutSessionIsDated(session) {
+  return !!(session && session.date && session.legacyKey !== "legacy-log");
+}
+function workoutRepsTotal(set) {
+  if (!set) return null;
+  const parts = [set.repsBoth, set.repsRight, set.repsLeft]
+    .filter(function (v) { return v !== null && v !== undefined; });
+  if (!parts.length) return null;
+  return parts.reduce(function (sum, v) { return sum + Number(v); }, 0);
+}
+function workoutBestSet(sets) {
+  let best = null;
+  (sets || []).forEach(function (set) {
+    if (!set || set.weight === null || set.weight === undefined) return;
+    if (!best || Number(set.weight) > Number(best.weight) ||
+        (Number(set.weight) === Number(best.weight) &&
+         (workoutRepsTotal(set) || 0) > (workoutRepsTotal(best) || 0))) best = set;
+  });
+  return best;
+}
+// مجموعات قابلة للمقارنة مع مرشح، من جلسات مؤرخة فقط، مرتبة الأحدث أولًا.
+function workoutComparableSets(candidate, sets, sessionsById, excludeSetId) {
+  if (!candidate) return [];
+  const key = workoutComparableKey(candidate);
+  return sortSetsRecentFirst((sets || []).filter(function (set) {
+    if (excludeSetId && set.id === excludeSetId) return false;
+    if (!workoutIsComparableType(set)) return false;
+    if (workoutComparableKey(set) !== key) return false;
+    return workoutSessionIsDated(sessionsById ? sessionsById[set.sessionId] : null);
+  }), sessionsById);
+}
+// تاريخ تمرين: آخر 10 جلسات مؤرخة على نفس جهاز/وحدة/أساس آخر مجموعة قابلة للمقارنة.
+function workoutExerciseHistory(exerciseId, sets, sessionsById) {
+  const dated = sortSetsRecentFirst((sets || []).filter(function (set) {
+    return set.exerciseId === exerciseId && workoutIsComparableType(set) &&
+      workoutSessionIsDated(sessionsById ? sessionsById[set.sessionId] : null);
+  }), sessionsById);
+  if (!dated.length) return { comparable: false, reason: "مفيش جلسات مؤرخة قابلة للمقارنة", rows: [], reference: null };
+  const reference = dated[0];
+  const comparable = workoutComparableSets(reference, sets, sessionsById, null);
+  const bySession = {};
+  const order = [];
+  comparable.forEach(function (set) {
+    if (!bySession[set.sessionId]) { bySession[set.sessionId] = []; order.push(set.sessionId); }
+    bySession[set.sessionId].push(set);
+  });
+  const rows = order.slice(0, 10).map(function (sessionId) {
+    const session = sessionsById[sessionId];
+    return { session: session, date: session.date, best: workoutBestSet(bySession[sessionId]),
+      sets: bySession[sessionId] };
+  }).filter(function (row) { return row.best; });
+  if (!rows.length) return { comparable: false, reason: "الوزن مش مسجل في الجلسات المؤرخة", rows: [], reference: reference };
+  return { comparable: true, reason: "", rows: rows, reference: reference };
+}
+// ريكورد: يتفوق على كل القابلة للمقارنة السابقة. بلا تاريخ قابل للمقارنة لا يظهر.
+function workoutIsPr(candidate, sets, sessionsById) {
+  if (!candidate || candidate.weight === null || candidate.weight === undefined) return false;
+  if (!workoutIsComparableType(candidate)) return false;
+  const current = sessionsById ? sessionsById[candidate.sessionId] : null;
+  if (!workoutSessionIsDated(current)) return false;
+  const previous = workoutComparableSets(candidate, sets, sessionsById, candidate.id || null)
+    .filter(function (set) { return set.weight !== null && set.weight !== undefined; });
+  if (!previous.length) return false;
+  const best = workoutBestSet(previous);
+  if (Number(candidate.weight) !== Number(best.weight)) {
+    return Number(candidate.weight) > Number(best.weight);
+  }
+  const candidateReps = workoutRepsTotal(candidate);
+  const bestReps = workoutRepsTotal(best);
+  return candidateReps !== null && bestReps !== null && candidateReps > bestReps;
+}
+function workoutMedian(values) {
+  const sorted = values.slice().sort(function (a, b) { return a - b; });
+  if (!sorted.length) return null;
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+// شذوذ: أبعد من 2.5× أو أقل من 0.4× وسيط آخر 5 مجموعات قابلة للمقارنة.
+function workoutOutlierCheck(candidate, sets, sessionsById) {
+  const recent = workoutComparableSets(candidate, sets, sessionsById, candidate.id || null).slice(0, 5);
+  if (!recent.length) return { outlier: false, reason: "" };
+  const weightMedian = workoutMedian(recent
+    .filter(function (s) { return s.weight !== null && s.weight !== undefined; })
+    .map(function (s) { return Number(s.weight); }));
+  if (candidate.weight !== null && candidate.weight !== undefined && weightMedian > 0 &&
+      (Number(candidate.weight) > weightMedian * 2.5 ||
+       Number(candidate.weight) < weightMedian * 0.4)) {
+    return { outlier: true, reason: "الوزن " + candidate.weight + " والمعتاد حوالين " + weightMedian };
+  }
+  const candidateReps = workoutRepsTotal(candidate);
+  const repsMedian = workoutMedian(recent
+    .map(function (s) { return workoutRepsTotal(s); })
+    .filter(function (v) { return v !== null && v > 0; }));
+  if (candidateReps !== null && repsMedian > 0 &&
+      (candidateReps > repsMedian * 2.5 || candidateReps < repsMedian * 0.4)) {
+    return { outlier: true, reason: "العدّات " + candidateReps + " والمعتاد حوالين " + repsMedian };
+  }
+  return { outlier: false, reason: "" };
+}
+async function workoutPrTextForCandidate(candidate) {
+  if (!loadWorkoutMessageSettings().pr) return null;
+  const sets = await db.sets.where("exerciseId").equals(candidate.exerciseId).toArray();
+  const sessions = await db.sessions.toArray();
+  const sessionsById = {};
+  sessions.forEach(function (s) { sessionsById[s.id] = s; });
+  if (!workoutIsPr(candidate, sets, sessionsById)) return null;
+  if (!workoutClaimMotivationalMessage(candidate.sessionId)) return null;
+  return "ريكورد جديد: " + formatSetLine(candidate);
+}
+
+let woHistoryExercise = null;
+async function openExerciseHistory(exercise) {
+  if (!exercise) return;
+  woHistoryExercise = exercise;
+  const section = document.getElementById("wo-history-section");
+  const title = document.getElementById("wo-history-title");
+  const context = document.getElementById("wo-history-context");
+  const notes = document.getElementById("wo-history-notes");
+  const listBox = document.getElementById("wo-history-list");
+  if (!section) return;
+  title.textContent = "تاريخ التمرين: " + exerciseDisplayName(exercise);
+  const sets = await db.sets.where("exerciseId").equals(exercise.id).toArray();
+  const sessions = await db.sessions.toArray();
+  const sessionsById = {};
+  sessions.forEach(function (s) { sessionsById[s.id] = s; });
+  const machines = await db.machines.toArray();
+  const machinesById = {};
+  machines.forEach(function (m) { machinesById[m.id] = m; });
+  const history = workoutExerciseHistory(exercise.id, sets, sessionsById);
+  notes.innerHTML = "";
+  listBox.innerHTML = "";
+  if (!history.comparable) {
+    context.textContent = "غير قابل للمقارنة (" + history.reason + ")";
+    listBox.appendChild(workoutEl("p", "empty-msg", "لسه مفيش تاريخ مؤرخ يتعرض هنا"));
+  } else {
+    const ref = history.reference;
+    const machine = ref.machineId ? machinesById[ref.machineId] : null;
+    context.textContent = "نفس الجهاز والوحدة والأساس: " +
+      (machine ? machine.name : "من غير جهاز") + " · " + workoutUnitLabel(ref.weightUnit) +
+      " · " + workoutBasisLabel(ref.weightBasis);
+    if (typeof workoutHistoryInsightLines === "function") {
+      workoutHistoryInsightLines(history, sets, sessionsById).forEach(function (line) {
+        notes.appendChild(workoutEl("p", "wo-history-note", line));
+      });
+    }
+    const list = workoutEl("ul", "wo-list");
+    history.rows.forEach(function (row) {
+      const item = workoutEl("li", "wo-row");
+      const info = workoutEl("div", "dish-info");
+      info.appendChild(workoutEl("strong", null, row.date));
+      info.appendChild(workoutEl("div", "dish-sub",
+        "أفضل مجموعة أساسية: " + formatSetLine(row.best)));
+      item.appendChild(info);
+      list.appendChild(item);
+    });
+    listBox.appendChild(list);
+  }
+  section.style.display = "block";
+  section.scrollIntoView({ behavior: "smooth" });
+}
+const woHistoryBackBtn = document.getElementById("wo-history-back-btn");
+if (woHistoryBackBtn) woHistoryBackBtn.addEventListener("click", function () {
+  document.getElementById("wo-history-section").style.display = "none";
+});
+
+// حارس الشذوذ: شيت تأكيدي، عمره ما يمنع الحفظ.
+let woOutlierResolve = null;
+function workoutConfirmOutlier(reason) {
+  return new Promise(function (resolve) {
+    const modal = document.getElementById("wo-outlier-modal");
+    const text = document.getElementById("wo-outlier-text");
+    if (!modal) { resolve(true); return; }
+    if (text) text.textContent = reason + ". ده تنبيه بس، تقدر تحفظ زي ما هو.";
+    woOutlierResolve = resolve;
+    modal.style.display = "flex";
+  });
+}
+function workoutCloseOutlier(answer) {
+  const modal = document.getElementById("wo-outlier-modal");
+  if (modal) modal.style.display = "none";
+  if (woOutlierResolve) { const resolve = woOutlierResolve; woOutlierResolve = null; resolve(answer); }
+}
+const woOutlierConfirmBtn = document.getElementById("wo-outlier-confirm-btn");
+const woOutlierCancelBtn = document.getElementById("wo-outlier-cancel-btn");
+if (woOutlierConfirmBtn) woOutlierConfirmBtn.addEventListener("click", function () { workoutCloseOutlier(true); });
+if (woOutlierCancelBtn) woOutlierCancelBtn.addEventListener("click", function () { workoutCloseOutlier(false); });
+
+function initWorkoutMessageSettings() {
+  const map = [
+    ["wo-msg-pr", "pr"], ["wo-msg-outlier", "outlier"],
+    ["wo-msg-pain-repeat", "painRepeat"], ["wo-msg-plateau", "plateau"],
+    ["wo-msg-return", "returnMessage"], ["wo-msg-left-right", "leftRight"],
+    ["wo-msg-alternatives", "alternatives"]
+  ];
+  const settings = loadWorkoutMessageSettings();
+  map.forEach(function (pair) {
+    const input = document.getElementById(pair[0]);
+    if (!input) return;
+    input.checked = settings[pair[1]] !== false;
+    input.addEventListener("change", function () {
+      const current = loadWorkoutMessageSettings();
+      current[pair[1]] = input.checked;
+      saveWorkoutMessageSettings(current);
+      if (pair[1] === "alternatives" && typeof renderExercisePicker === "function" &&
+          document.getElementById("wo-picker-modal").style.display !== "none") {
+        renderExercisePicker();
+      }
+    });
+  });
+}
+initWorkoutMessageSettings();

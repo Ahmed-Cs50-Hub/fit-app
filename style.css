@@ -1100,3 +1100,7 @@ main {
 .wo-rest-bar button { width: auto; margin: 0; padding: 6px 12px; }
 
 .wo-chip-active { background: #0f766e !important; color: #fff !important; }
+
+.wo-personal-warning { background: #fef9c3; border: 1px solid #facc15; border-radius: 8px; padding: 8px 10px; margin: 8px 0; }
+.wo-history-note { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 10px; margin: 8px 0; }
+#wo-messages-section label { display: block; margin: 8px 0; }
