@@ -116,6 +116,12 @@ let woEditingExerciseId = null;
 
 async function renderExerciseLibrary() {
   if (!woExerciseList) return;
+  const allSessionSets = (await db.sets.where("sessionId").equals(woCurrentSessionId).toArray())
+    .sort(function (a, b) { return a.id - b.id; });
+  const previousBySetId = {};
+  allSessionSets.forEach(function (set, index) {
+    previousBySetId[set.id] = index > 0 ? allSessionSets[index - 1] : null;
+  });
   const exercises = await db.exercises.toArray();
   const query = woExerciseSearch ? woExerciseSearch.value : "";
   const visible = exercises.filter(function (exercise) {
@@ -237,6 +243,7 @@ async function saveExerciseForm() {
   });
 
   closeExerciseForm();
+  initRestTimerUI();
   await renderExerciseLibrary();
   await refreshWorkoutCountsLine();
   showFastToast("اتحفظ التمرين", false, null);
@@ -860,6 +867,122 @@ function workoutTimeText(timestamp) {
   return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
 }
 
+// مؤقت الراحة (Slice 3B A4): الحساب من الوقت الحقيقي مش عدّات، فالقفل ما يبوّظوش.
+const REST_DEFAULT_TARGET_SECONDS = 90;
+function restElapsedSeconds(startedAt, now) {
+  if (!startedAt) return 0;
+  return Math.max(0, Math.floor(((now || Date.now()) - startedAt) / 1000));
+}
+function formatRestClock(totalSeconds) {
+  const m = Math.floor(totalSeconds / 60), sec = totalSeconds % 60;
+  return String(m).padStart(2, "0") + ":" + String(sec).padStart(2, "0");
+}
+function restTargetFor(targets, exerciseId) {
+  const value = targets ? Number(targets[exerciseId]) : NaN;
+  return value > 0 ? value : REST_DEFAULT_TARGET_SECONDS;
+}
+function actualRestText(previousSet, set) {
+  if (!previousSet || !set || !previousSet.loggedAt || !set.loggedAt ||
+      set.loggedAt <= previousSet.loggedAt) return null;
+  return "راحة تقريبي " + formatRestClock(restElapsedSeconds(previousSet.loggedAt, set.loggedAt));
+}
+function loadRestTargets() {
+  try { return JSON.parse(localStorage.getItem("restTargetsV1") || "{}") || {}; }
+  catch (e) { return {}; }
+}
+function saveRestTargets(targets) {
+  try { localStorage.setItem("restTargetsV1", JSON.stringify(targets || {})); } catch (e) {}
+}
+function loadRestSettings() {
+  try {
+    const saved = JSON.parse(localStorage.getItem("restSettingsV1") || "null");
+    return { enabled: !saved || saved.enabled !== false, sound: !!(saved && saved.sound) };
+  } catch (e) { return { enabled: true, sound: false }; }
+}
+function saveRestSettings(settings) {
+  try { localStorage.setItem("restSettingsV1", JSON.stringify(settings)); } catch (e) {}
+}
+let woRestStartedAt = null, woRestExerciseId = null, woRestInterval = null, woRestNotified = false;
+let woWakeLock = null;
+async function requestWorkoutWakeLock() {
+  try {
+    if (navigator.wakeLock && navigator.wakeLock.request && !woWakeLock) {
+      woWakeLock = await navigator.wakeLock.request("screen");
+    }
+  } catch (e) { woWakeLock = null; }
+}
+async function releaseWorkoutWakeLock() {
+  try { if (woWakeLock) await woWakeLock.release(); } catch (e) {}
+  woWakeLock = null;
+}
+function updateRestBar() {
+  const bar = document.getElementById("wo-rest-bar");
+  if (!bar || !woRestStartedAt) return;
+  const elapsed = restElapsedSeconds(woRestStartedAt, Date.now());
+  const target = restTargetFor(loadRestTargets(), woRestExerciseId);
+  document.getElementById("wo-rest-clock").textContent = formatRestClock(elapsed);
+  document.getElementById("wo-rest-target-label").textContent = "الهدف " + formatRestClock(target);
+  const done = elapsed >= target;
+  bar.classList.toggle("wo-rest-done", done);
+  if (done && !woRestNotified) {
+    woRestNotified = true;
+    try { if (navigator.vibrate) navigator.vibrate(200); } catch (e) {}
+    if (loadRestSettings().sound) {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator(); osc.frequency.value = 880;
+        osc.connect(ctx.destination); osc.start(); osc.stop(ctx.currentTime + 0.2);
+      } catch (e) {}
+    }
+  }
+}
+function startRestTimer(exerciseId) {
+  if (!loadRestSettings().enabled) return;
+  woRestStartedAt = Date.now(); woRestExerciseId = exerciseId; woRestNotified = false;
+  const bar = document.getElementById("wo-rest-bar");
+  const input = document.getElementById("wo-rest-target-input");
+  if (input) input.value = restTargetFor(loadRestTargets(), exerciseId);
+  if (bar) bar.style.display = "flex";
+  if (woRestInterval) clearInterval(woRestInterval);
+  woRestInterval = setInterval(updateRestBar, 500);
+  updateRestBar();
+  requestWorkoutWakeLock();
+}
+function hideRestTimer() {
+  woRestStartedAt = null;
+  if (woRestInterval) clearInterval(woRestInterval);
+  woRestInterval = null;
+  const bar = document.getElementById("wo-rest-bar");
+  if (bar) bar.style.display = "none";
+}
+function initRestTimerUI() {
+  const skip = document.getElementById("wo-rest-skip-btn");
+  if (skip) skip.addEventListener("click", hideRestTimer);
+  const input = document.getElementById("wo-rest-target-input");
+  if (input) input.addEventListener("change", function () {
+    const value = Number(input.value);
+    if (woRestExerciseId && value > 0) {
+      const targets = loadRestTargets(); targets[woRestExerciseId] = value;
+      saveRestTargets(targets); woRestNotified = false; updateRestBar();
+    }
+  });
+  const enabled = document.getElementById("wo-rest-enabled");
+  const sound = document.getElementById("wo-rest-sound");
+  const settings = loadRestSettings();
+  if (enabled) { enabled.checked = settings.enabled;
+    enabled.addEventListener("change", function () {
+      const cur = loadRestSettings(); cur.enabled = enabled.checked; saveRestSettings(cur);
+      if (!enabled.checked) hideRestTimer();
+    }); }
+  if (sound) { sound.checked = settings.sound;
+    sound.addEventListener("change", function () {
+      const cur = loadRestSettings(); cur.sound = sound.checked; saveRestSettings(cur);
+    }); }
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden) { updateRestBar(); if (woCurrentSessionId) requestWorkoutWakeLock(); }
+  });
+}
+
 function workoutTodayString() {
   const now = new Date();
   const month = String(now.getMonth() + 1).padStart(2, "0");
@@ -945,6 +1068,8 @@ async function openSessionPage(sessionId) {
 }
 
 function closeSessionPage() {
+  hideRestTimer();
+  releaseWorkoutWakeLock();
   woCurrentSessionId = null;
   woSessionPage.style.display = "none";
   woSessionsSection.style.display = "block";
@@ -998,6 +1123,8 @@ async function endCurrentSession() {
   await db.transaction("rw", db.sessions, async function () {
     await db.sessions.update(woCurrentSessionId, { endedAt: Date.now() });
   });
+  hideRestTimer();
+  releaseWorkoutWakeLock();
   await renderSessionMetaLine();
   await renderSessions();
   showFastToast("انتهت الجلسة", true, null, async function () {
@@ -1091,7 +1218,9 @@ async function renderSessionSets() {
       info.appendChild(line);
       const badge = workoutReviewBadge(set.reviewStatus);
       if (badge) info.appendChild(badge);
-      info.appendChild(workoutEl("div", "dish-sub", "اتسجلت: " + workoutTimeText(set.loggedAt)));
+      const restText = actualRestText(previousBySetId[set.id], set);
+      info.appendChild(workoutEl("div", "dish-sub",
+        "اتسجلت: " + workoutTimeText(set.loggedAt) + (restText ? " · " + restText : "")));
       if (set.notes) info.appendChild(workoutEl("div", "dish-sub", set.notes));
       item.appendChild(info);
       item.style.cursor = "pointer";
@@ -1151,6 +1280,7 @@ async function startNewWorkoutSession() {
   });
   await refreshWorkoutCountsLine();
   await openSessionPage(sessionId);
+  requestWorkoutWakeLock();
   await openExercisePicker();
 }
 
@@ -1233,6 +1363,7 @@ async function copyLastSetInSession(lastSet) {
   await refreshWorkoutCountsLine();
   const savedSet = Object.assign({}, copy, { id: newId });
   showSetSavedToast(savedSet);
+  startRestTimer(savedSet.exerciseId);
 }
 
 function showSetSavedToast(savedSet, previousSet) {
@@ -1643,6 +1774,7 @@ async function saveSetSheet() {
   await renderSessionSets();
   await refreshWorkoutCountsLine();
   showSetSavedToast(Object.assign({}, data, { id: newId }));
+  startRestTimer(data.exerciseId);
 }
 
 if (woSetMode) {

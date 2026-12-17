@@ -471,6 +471,15 @@
         <button type="button" id="report-limits-save-btn">حفظ الحدود</button>
       </section>
 
+      <section id="wo-rest-settings-section">
+        <h2>مؤقت الراحة</h2>
+        <p style="font-size: 0.85rem; color: #475569; margin: 0 0 10px;">
+          المؤقت بيشتغل والتطبيق مفتوح بس، ومفيش إشعار لو قفلت التطبيق.
+        </p>
+        <label><input type="checkbox" id="wo-rest-enabled"> تشغيل مؤقت الراحة بعد كل مجموعة</label>
+        <label><input type="checkbox" id="wo-rest-sound"> صوت عند الوصول للهدف</label>
+      </section>
+
       <section id="wo-gyms-section">
         <h2>الجيمات</h2>
         <ul id="wo-gym-list" class="wo-list"></ul>
@@ -745,6 +754,13 @@
       </details>
       <button type="button" id="wo-set-save-btn">حفظ</button>
     </div>
+  </div>
+
+  <div id="wo-rest-bar" class="wo-rest-bar" style="display: none;">
+    <span>راحة <strong id="wo-rest-clock">00:00</strong></span>
+    <span id="wo-rest-target-label"></span>
+    <label>الهدف (ثانية) <input type="number" id="wo-rest-target-input" step="5" min="5" inputmode="numeric"></label>
+    <button type="button" id="wo-rest-skip-btn">تخطي</button>
   </div>
 
   <!-- توست التأكيد مع التراجع والتعديل (Toast) -->
