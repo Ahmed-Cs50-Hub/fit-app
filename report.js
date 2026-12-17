@@ -318,6 +318,8 @@ async function renderReport() {
   renderReportWeightSection(document.getElementById("report-weight-body"), model);
   renderReportFoodSection(document.getElementById("report-food-body"), model);
   renderReportWorkoutsSection(document.getElementById("report-workouts-body"), model);
+  await renderReportVerdictSection(document.getElementById("report-verdict-body"), model);
+  await renderReportProgressSection(document.getElementById("report-progress-body"), model);
 }
 
 function initReportScreen() {
@@ -343,4 +345,261 @@ function initReportScreen() {
 
 if (typeof document !== "undefined") {
   initReportScreen();
+}
+
+// ==========================================
+// 2. الجاهزية والتقييم الوصفي (المرحلة B)
+// ==========================================
+
+// فترة التقييم: آخر أسبوعين لحد نهاية الأسبوع المختار.
+const REPORT_VERDICT_PERIOD_DAYS = 14;
+// أقل فرق بالأيام بين وزنتين عشان نحسب تغير الوزن.
+const REPORT_MIN_WEIGHIN_GAP_DAYS = 7;
+// تغير وزن أقل من كده في الفترة يتوصف إنه ثابت تقريبًا.
+const REPORT_STABLE_WEIGHT_CHANGE_KG = 0.2;
+
+function reportReadiness(daysLogged) {
+  const days = Math.max(0, Number(daysLogged) || 0);
+  return {
+    ready: days >= REPORT_READY_LOGGED_DAYS,
+    daysLogged: days,
+    needed: REPORT_READY_LOGGED_DAYS,
+    percent: Math.min(100, Math.round((days / REPORT_READY_LOGGED_DAYS) * 100))
+  };
+}
+
+function reportDirectionWord(change, stableThreshold) {
+  if (change === null || change === undefined) return "—";
+  if (Math.abs(change) < (stableThreshold || 0)) return "ثابت تقريبًا";
+  return change > 0 ? "زاد" : "قل";
+}
+
+// تغير الوزن في آخر أسبوعين: أول وآخر وزنة في الفترة، بشرط الفرق بينهما 7 أيام أو أكثر.
+function reportWeightVerdict(weights, endStr) {
+  const end = reportParseDate(endStr);
+  const startStr = reportDateText(reportAddDays(end, -(REPORT_VERDICT_PERIOD_DAYS - 1)));
+  const inPeriod = (weights || [])
+    .filter(function (w) {
+      return w && w.date >= startStr && w.date <= endStr &&
+        w.value !== null && w.value !== undefined;
+    })
+    .slice()
+    .sort(function (a, b) { return a.date < b.date ? -1 : (a.date > b.date ? 1 : (a.id || 0) - (b.id || 0)); });
+  if (inPeriod.length < 2) return { ok: false, reason: "محتاج وزنتين على الأقل" };
+  const first = inPeriod[0];
+  const last = inPeriod[inPeriod.length - 1];
+  const gapDays = Math.round((reportParseDate(last.date) - reportParseDate(first.date)) / 86400000);
+  if (gapDays < REPORT_MIN_WEIGHIN_GAP_DAYS) {
+    return { ok: false, reason: "محتاج وزنتين على الأقل بينهما 7 أيام" };
+  }
+  const change = Number(last.value) - Number(first.value);
+  return {
+    ok: true,
+    first: first,
+    last: last,
+    gapDays: gapDays,
+    change: change,
+    perWeek: change / (gapDays / 7),
+    word: reportDirectionWord(change, REPORT_STABLE_WEIGHT_CHANGE_KG)
+  };
+}
+
+function reportRepsTotal(set) {
+  if (!set) return null;
+  const parts = [set.repsBoth, set.repsRight, set.repsLeft]
+    .filter(function (v) { return v !== null && v !== undefined; });
+  if (parts.length === 0) return null;
+  return parts.reduce(function (sum, v) { return sum + Number(v); }, 0);
+}
+
+// أفضل مجموعة = أعلى وزن، وعند التساوي أعلى عدّات. الوزن الناقص مش بيتحسب.
+function reportBestSet(sets) {
+  let best = null;
+  (sets || []).forEach(function (set) {
+    if (!set || set.weight === null || set.weight === undefined) return;
+    if (!best || Number(set.weight) > Number(best.weight) ||
+        (Number(set.weight) === Number(best.weight) &&
+         (reportRepsTotal(set) || 0) > (reportRepsTotal(best) || 0))) {
+      best = set;
+    }
+  });
+  return best;
+}
+
+function reportSetKgDisplay(set, conversionsByKey) {
+  if (!set || set.weightUnit !== "plates" || !set.machineId ||
+      set.weight === null || set.weight === undefined || !conversionsByKey) return null;
+  const kg = conversionsByKey[set.machineId + "|" + set.weight];
+  return kg === undefined ? null : kg;
+}
+
+// تقدم تمرين واحد: مقارنة أفضل مجموعة الأسبوع ده بأحدث جلسة سابقة
+// لنفس التمرين ونفس الجهاز والوحدة والأساس بس. غير كده: غير قابل للمقارنة + السبب.
+function reportExerciseProgress(exerciseId, weekSets, allSets, sessionsById, weekStartStr) {
+  const currentBest = reportBestSet((weekSets || []).filter(function (s) {
+    return s.exerciseId === exerciseId;
+  }));
+  if (!currentBest) {
+    return { comparable: false, reason: "الوزن مش مسجل الأسبوع ده", currentBest: null };
+  }
+  const earlier = (allSets || []).filter(function (set) {
+    if (set.exerciseId !== exerciseId) return false;
+    const session = sessionsById ? sessionsById[set.sessionId] : null;
+    return session && session.date && session.date < weekStartStr;
+  });
+  if (earlier.length === 0) {
+    return { comparable: false, reason: "مفيش جلسة سابقة", currentBest: currentBest };
+  }
+  const sameKey = function (set) {
+    return (set.machineId || null) === (currentBest.machineId || null) &&
+      (set.weightUnit || "unknown") === (currentBest.weightUnit || "unknown") &&
+      (set.weightBasis || "unspecified") === (currentBest.weightBasis || "unspecified");
+  };
+  const comparableSets = earlier.filter(sameKey);
+  if (comparableSets.length === 0) {
+    // السبب من أحدث مجموعة سابقة للتمرين
+    const sorted = earlier.slice().sort(function (a, b) {
+      const da = sessionsById[a.sessionId].date, db2 = sessionsById[b.sessionId].date;
+      return da < db2 ? -1 : (da > db2 ? 1 : (a.id || 0) - (b.id || 0));
+    });
+    const latest = sorted[sorted.length - 1];
+    let reason = "الأساس مختلف";
+    if ((latest.machineId || null) !== (currentBest.machineId || null)) reason = "الجهاز مختلف";
+    else if ((latest.weightUnit || "unknown") !== (currentBest.weightUnit || "unknown")) reason = "الوحدة مختلفة";
+    return { comparable: false, reason: reason, currentBest: currentBest };
+  }
+  // أحدث جلسة سابقة قابلة للمقارنة، وأفضل مجموعة فيها
+  let latestDate = "";
+  comparableSets.forEach(function (set) {
+    const date = sessionsById[set.sessionId].date;
+    if (date > latestDate) latestDate = date;
+  });
+  const previousBest = reportBestSet(comparableSets.filter(function (set) {
+    return sessionsById[set.sessionId].date === latestDate;
+  }));
+  if (!previousBest) {
+    return { comparable: false, reason: "الوزن مش مسجل في الجلسة السابقة", currentBest: currentBest };
+  }
+  const weightChange = Number(currentBest.weight) - Number(previousBest.weight);
+  const currentReps = reportRepsTotal(currentBest);
+  const previousReps = reportRepsTotal(previousBest);
+  return {
+    comparable: true,
+    currentBest: currentBest,
+    previousBest: previousBest,
+    previousDate: latestDate,
+    weightChange: weightChange,
+    repsChange: (currentReps !== null && previousReps !== null)
+      ? currentReps - previousReps : null,
+    word: reportDirectionWord(weightChange, 0)
+  };
+}
+
+async function renderReportVerdictSection(container, model) {
+  container.innerHTML = "";
+  const verdict = await getFoodVerdict();
+  const readiness = reportReadiness(verdict.daysLogged);
+  if (!readiness.ready) {
+    container.appendChild(reportEl("p", "report-line",
+      "لسه بدري — متسجل " + readiness.daysLogged + " من " + readiness.needed + " يوم"));
+    const bar = reportEl("div", "report-progress");
+    const fill = reportEl("div", "report-progress-fill");
+    fill.style.width = readiness.percent + "%";
+    bar.appendChild(fill);
+    container.appendChild(bar);
+    return;
+  }
+
+  const end = model.range.friday;
+  const lastStart = reportAddDays(end, -(REPORT_VERDICT_PERIOD_DAYS - 1));
+  const prevEnd = reportAddDays(lastStart, -1);
+  const prevStart = reportAddDays(prevEnd, -(REPORT_VERDICT_PERIOD_DAYS - 1));
+  const lastFood = reportFoodStats(await reportLoadFoodDays(lastStart, end));
+  const prevFood = reportFoodStats(await reportLoadFoodDays(prevStart, prevEnd));
+
+  const weightVerdict = reportWeightVerdict(model.allWeights, model.range.endStr);
+  if (weightVerdict.ok) {
+    container.appendChild(reportEl("p", "report-line",
+      "الوزن: " + weightVerdict.word + " " + reportFormatNumber(Math.abs(weightVerdict.change)) +
+      " كجم في آخر أسبوعين (" + reportSignedNumber(weightVerdict.perWeek) + " كجم في الأسبوع)"));
+  } else {
+    container.appendChild(reportEl("p", "report-line", "الوزن: " + weightVerdict.reason));
+  }
+
+  if (lastFood.loggedDays > 0) {
+    let foodLine = "الأكل في آخر أسبوعين: متوسط السعرات ≈ " + lastFood.avgCalories +
+      " سعر / يوم، ومتوسط البروتين ≈ " + lastFood.avgProtein + " جم / يوم";
+    if (lastFood.missingCaloriesCount > 0) {
+      foodLine += " | " + formatMissingCountText(lastFood.missingCaloriesCount);
+    }
+    if (lastFood.missingMacrosCount > 0) {
+      foodLine += " | " + formatMissingMacrosText(lastFood.missingMacrosCount);
+    }
+    container.appendChild(reportEl("p", "report-line", foodLine));
+    if (prevFood.loggedDays > 0) {
+      const calChange = lastFood.avgCalories - prevFood.avgCalories;
+      const proteinChange = lastFood.avgProtein - prevFood.avgProtein;
+      container.appendChild(reportEl("p", "report-line",
+        "مقارنة بالأسبوعين اللي قبلهم: السعرات " + reportDirectionWord(calChange, 0) +
+        " " + reportSignedNumber(calChange) + " سعر / يوم، والبروتين " +
+        reportDirectionWord(proteinChange, 0) + " " + reportSignedNumber(proteinChange) + " جم / يوم"));
+    } else {
+      container.appendChild(reportEl("p", "report-line",
+        "مفيش أيام أكل مسجلة في الأسبوعين اللي قبلهم للمقارنة"));
+    }
+  } else {
+    container.appendChild(reportEl("p", "report-line",
+      "الأكل: مفيش أيام مسجلة في آخر أسبوعين — المتوسطات: —"));
+  }
+
+  const lastWorkouts = reportWorkoutStats(model.allSessions, model.allSets,
+    model.allExercises, model.allGyms, reportDateText(lastStart), model.range.endStr);
+  container.appendChild(reportEl("p", "report-line",
+    "التمارين في آخر أسبوعين: " + lastWorkouts.sessionCount + " جلسة (" +
+    reportFormatNumber(lastWorkouts.sessionCount / 2) + " جلسة في الأسبوع)"));
+}
+
+async function renderReportProgressSection(container, model) {
+  container.innerHTML = "";
+  const wo = model.workouts;
+  if (wo.exerciseIds.length === 0) {
+    container.appendChild(reportEl("p", "report-empty", "مفيش تمارين مؤرخة الأسبوع ده للمقارنة"));
+    return;
+  }
+  const sessionsById = {};
+  model.allSessions.forEach(function (s) { sessionsById[s.id] = s; });
+  const exercisesById = {};
+  model.allExercises.forEach(function (e) { exercisesById[e.id] = e; });
+  const conversionRows = await db.plateConversion.toArray();
+  const conversionsByKey = {};
+  conversionRows.forEach(function (row) {
+    conversionsByKey[row.machineId + "|" + row.plateNumber] = row.kg;
+  });
+
+  const list = reportEl("ul", "report-list");
+  wo.exerciseIds.forEach(function (exerciseId) {
+    const exercise = exercisesById[exerciseId];
+    const name = exercise ? exerciseDisplayName(exercise) : "تمرين";
+    const progress = reportExerciseProgress(exerciseId, wo.sets, model.allSets,
+      sessionsById, model.range.startStr);
+    let text;
+    if (!progress.comparable) {
+      text = name + ": غير قابل للمقارنة (" + progress.reason + ")";
+    } else {
+      const unit = workoutUnitLabel(progress.currentBest.weightUnit);
+      text = name + ": أفضل مجموعة الأسبوع ده " + formatSetLine(progress.currentBest) +
+        "، وفي " + progress.previousDate + " كانت " + formatSetLine(progress.previousBest) +
+        " | الوزن " + progress.word + " " + reportSignedNumber(progress.weightChange) + " " + unit;
+      if (progress.repsChange !== null) {
+        text += " | العدّات " + reportSignedNumber(progress.repsChange);
+      }
+      const currentKg = reportSetKgDisplay(progress.currentBest, conversionsByKey);
+      const previousKg = reportSetKgDisplay(progress.previousBest, conversionsByKey);
+      if (currentKg !== null && previousKg !== null) {
+        text += " | بالكجم للعرض: " + previousKg + " ← " + currentKg + " كجم";
+      }
+    }
+    list.appendChild(reportEl("li", "", text));
+  });
+  container.appendChild(list);
 }
