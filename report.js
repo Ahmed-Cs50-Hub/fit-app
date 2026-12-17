@@ -1,0 +1,346 @@
+// report.js — التقرير الأسبوعي (Slice 4)
+// الشريحة دي بتقرأ البيانات بس: ما بتغيّرش أي وزن أو وجبة أو جلسة أو مجموعة.
+
+// ==========================================
+// 0. ثوابت ودوال حساب صغيرة (قابلة للاختبار لوحدها)
+// ==========================================
+
+// عدد الأيام المسجلة المطلوب قبل ظهور التقييم (نفس قاعدة getFoodVerdict).
+const REPORT_READY_LOGGED_DAYS = 14;
+// اليوم المسجل في الأكل = يوم فيه وجبتين على الأقل.
+const REPORT_MIN_MEALS_PER_LOGGED_DAY = 2;
+// هدف الوزن بالكجم (نفس GOAL_WEIGHT في app.js).
+const REPORT_GOAL_WEIGHT_KG = 80;
+
+function reportAddDays(dateObj, days) {
+  return new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate() + days);
+}
+
+function reportDateText(dateObj) {
+  if (typeof formatDateString === "function") return formatDateString(dateObj);
+  const month = String(dateObj.getMonth() + 1).padStart(2, "0");
+  const day = String(dateObj.getDate()).padStart(2, "0");
+  return dateObj.getFullYear() + "-" + month + "-" + day;
+}
+
+function reportParseDate(dateStr) {
+  const parts = String(dateStr || "").split("-").map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return null;
+  return new Date(parts[0], parts[1] - 1, parts[2]);
+}
+
+// أسبوع التقرير: من السبت للجمعة. بيعيد استخدام getSaturdayOfWeek من food.js.
+function reportWeekRange(anyDate) {
+  const saturday = (typeof getSaturdayOfWeek === "function")
+    ? getSaturdayOfWeek(anyDate)
+    : reportAddDays(anyDate, -((anyDate.getDay() + 1) % 7));
+  const friday = reportAddDays(saturday, 6);
+  return {
+    saturday: saturday,
+    friday: friday,
+    startStr: reportDateText(saturday),
+    endStr: reportDateText(friday)
+  };
+}
+
+function reportDatesBetween(startDate, endDate) {
+  const dates = [];
+  let current = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate());
+  const end = new Date(endDate.getFullYear(), endDate.getMonth(), endDate.getDate());
+  while (current <= end) {
+    dates.push(reportDateText(current));
+    current = reportAddDays(current, 1);
+  }
+  return dates;
+}
+
+function reportRound5(value) {
+  return Math.round(value / 5) * 5;
+}
+
+function reportFormatNumber(value) {
+  if (value === null || value === undefined || Number.isNaN(Number(value))) return "—";
+  const rounded = Math.round(Number(value) * 10) / 10;
+  return String(rounded);
+}
+
+function reportSignedNumber(value) {
+  if (value === null || value === undefined || Number.isNaN(Number(value))) return "—";
+  const rounded = Math.round(Number(value) * 10) / 10;
+  return (rounded > 0 ? "+" : "") + String(rounded);
+}
+
+// ملخص أكل لفترة من ملخصات أيام جاهزة (من getDaySummary في food.js).
+// المتوسطات على الأيام المسجلة بس (وجبتين أو أكثر)، والناقص بيتحسب وبيتقال.
+function reportFoodStats(daySummaries) {
+  const logged = (daySummaries || []).filter(function (day) {
+    return day && day.summary && day.summary.occasionCount >= REPORT_MIN_MEALS_PER_LOGGED_DAY;
+  });
+  const stats = {
+    loggedDays: logged.length,
+    totalDays: (daySummaries || []).length,
+    avgCalories: null,
+    avgProtein: null,
+    avgCarbs: null,
+    avgFat: null,
+    missingCaloriesCount: 0,
+    missingMacrosCount: 0,
+    weakestRel: null,
+    loggedDates: logged.map(function (day) { return day.dateStr; })
+  };
+  if (logged.length === 0) return stats;
+
+  let totalCal = 0, totalProtein = 0, totalCarbs = 0, totalFat = 0;
+  let weakestRank = 3;
+  logged.forEach(function (day) {
+    const s = day.summary;
+    totalCal += s.roundedCal || 0;
+    totalProtein += s.protein || 0;
+    totalCarbs += s.carbs || 0;
+    totalFat += s.fat || 0;
+    stats.missingCaloriesCount += s.missingCount || 0;
+    stats.missingMacrosCount += s.missingMacrosCount || 0;
+    const rel = (typeof normalizeReliability === "function")
+      ? normalizeReliability(s.weakestRel) : s.weakestRel;
+    const rank = rel === "high" ? 3 : (rel === "medium" ? 2 : 1);
+    if (rank < weakestRank) weakestRank = rank;
+  });
+  stats.avgCalories = reportRound5(totalCal / logged.length);
+  stats.avgProtein = Math.round(totalProtein / logged.length);
+  stats.avgCarbs = Math.round(totalCarbs / logged.length);
+  stats.avgFat = Math.round(totalFat / logged.length);
+  stats.weakestRel = weakestRank === 3 ? "high" : (weakestRank === 2 ? "medium" : "low");
+  return stats;
+}
+
+// قسم الوزن: وزنات الأسبوع + آخر وزن لحد نهاية الأسبوع وفرقه عن اللي قبله وعن الهدف.
+function reportWeightStats(weights, startStr, endStr) {
+  const sorted = (weights || [])
+    .filter(function (w) { return w && w.date && w.value !== null && w.value !== undefined; })
+    .slice()
+    .sort(function (a, b) { return a.date < b.date ? -1 : (a.date > b.date ? 1 : (a.id || 0) - (b.id || 0)); });
+  const inWeek = sorted.filter(function (w) { return w.date >= startStr && w.date <= endStr; });
+  const upToEnd = sorted.filter(function (w) { return w.date <= endStr; });
+  const latest = upToEnd.length ? upToEnd[upToEnd.length - 1] : null;
+  const previous = upToEnd.length > 1 ? upToEnd[upToEnd.length - 2] : null;
+  return {
+    inWeek: inWeek,
+    latest: latest,
+    previous: previous,
+    diffFromPrevious: (latest && previous) ? Number(latest.value) - Number(previous.value) : null,
+    diffFromGoal: latest ? Number(latest.value) - REPORT_GOAL_WEIGHT_KG : null
+  };
+}
+
+// قسم التمارين: جلسات مؤرخة جوه الفترة بس؛ «سجل سابق» من غير تاريخ بره الحساب دايمًا.
+function reportWorkoutStats(sessions, sets, exercises, gyms, startStr, endStr) {
+  const exercisesById = {};
+  (exercises || []).forEach(function (e) { exercisesById[e.id] = e; });
+  const gymsById = {};
+  (gyms || []).forEach(function (g) { gymsById[g.id] = g; });
+
+  const inRange = (sessions || [])
+    .filter(function (s) { return s && s.date && s.date >= startStr && s.date <= endStr; })
+    .slice()
+    .sort(function (a, b) { return a.date < b.date ? -1 : (a.date > b.date ? 1 : (a.id || 0) - (b.id || 0)); });
+
+  const sessionIds = {};
+  inRange.forEach(function (s) { sessionIds[s.id] = true; });
+  const rangeSets = (sets || []).filter(function (set) { return sessionIds[set.sessionId]; });
+
+  const exerciseIds = {};
+  const muscleGroups = {};
+  rangeSets.forEach(function (set) {
+    exerciseIds[set.exerciseId] = true;
+    const exercise = exercisesById[set.exerciseId];
+    const group = exercise && (exercise.muscleGroup || "").trim();
+    if (group) muscleGroups[group] = true;
+  });
+
+  const perSession = inRange.map(function (session) {
+    const ownSets = rangeSets.filter(function (set) { return set.sessionId === session.id; });
+    const ownExercises = {};
+    ownSets.forEach(function (set) { ownExercises[set.exerciseId] = true; });
+    const gym = session.gymId ? gymsById[session.gymId] : null;
+    return {
+      session: session,
+      date: session.date,
+      gymName: gym ? gym.name : "من غير جيم",
+      exerciseCount: Object.keys(ownExercises).length,
+      setCount: ownSets.length
+    };
+  });
+
+  return {
+    sessionCount: inRange.length,
+    setCount: rangeSets.length,
+    exerciseIds: Object.keys(exerciseIds).map(Number),
+    exerciseNames: Object.keys(exerciseIds).map(function (id) {
+      const exercise = exercisesById[id];
+      return exercise
+        ? ((typeof exerciseDisplayName === "function") ? exerciseDisplayName(exercise) : exercise.originalName)
+        : "تمرين";
+    }),
+    muscleGroups: Object.keys(muscleGroups),
+    perSession: perSession,
+    sets: rangeSets,
+    sessions: inRange
+  };
+}
+
+// ==========================================
+// 1. شاشة التقرير (المرحلة A)
+// ==========================================
+
+let reportWeekSaturday = null;
+let reportLastModel = null;
+
+function reportEl(tag, className, text) {
+  const el = document.createElement(tag);
+  if (className) el.className = className;
+  if (text !== undefined && text !== null) el.textContent = text;
+  return el;
+}
+
+async function reportLoadFoodDays(startDate, endDate) {
+  const dates = reportDatesBetween(startDate, endDate);
+  const days = [];
+  for (const dateStr of dates) {
+    days.push({ dateStr: dateStr, summary: await getDaySummary(dateStr) });
+  }
+  return days;
+}
+
+async function buildReportModel(weekSaturday) {
+  const range = reportWeekRange(weekSaturday);
+  const weights = await db.weights.toArray();
+  const foodDays = await reportLoadFoodDays(range.saturday, range.friday);
+  const sessions = await db.sessions.toArray();
+  const sets = await db.sets.toArray();
+  const exercises = await db.exercises.toArray();
+  const gyms = await db.gyms.toArray();
+  return {
+    range: range,
+    weight: reportWeightStats(weights, range.startStr, range.endStr),
+    foodDays: foodDays,
+    food: reportFoodStats(foodDays),
+    workouts: reportWorkoutStats(sessions, sets, exercises, gyms, range.startStr, range.endStr),
+    allWeights: weights,
+    allSessions: sessions,
+    allSets: sets,
+    allExercises: exercises,
+    allGyms: gyms
+  };
+}
+
+function renderReportWeightSection(container, model) {
+  const w = model.weight;
+  container.innerHTML = "";
+  if (w.inWeek.length === 0) {
+    container.appendChild(reportEl("p", "report-empty", "مفيش وزن الأسبوع ده"));
+  } else {
+    const list = reportEl("ul", "report-list");
+    w.inWeek.forEach(function (entry) {
+      list.appendChild(reportEl("li", "", entry.date + " — " + reportFormatNumber(entry.value) + " كجم"));
+    });
+    container.appendChild(list);
+  }
+  if (!w.latest) {
+    container.appendChild(reportEl("p", "report-empty", "لسه مفيش أي وزن مسجل — آخر وزن: —"));
+    return;
+  }
+  let line = "آخر وزن: " + reportFormatNumber(w.latest.value) + " كجم (" + w.latest.date + ")";
+  if (w.diffFromPrevious !== null) {
+    line += " | الفرق عن الوزن اللي قبله: " + reportSignedNumber(w.diffFromPrevious) + " كجم";
+  }
+  line += " | الفرق عن هدف " + REPORT_GOAL_WEIGHT_KG + " كجم: " +
+    reportSignedNumber(w.diffFromGoal) + " كجم";
+  container.appendChild(reportEl("p", "report-line", line));
+}
+
+function renderReportFoodSection(container, model) {
+  const f = model.food;
+  container.innerHTML = "";
+  container.appendChild(reportEl("p", "report-line",
+    "أيام مسجلة: " + f.loggedDays + " من 7 (اليوم المسجل = وجبتين أو أكثر)"));
+  if (f.loggedDays === 0) {
+    container.appendChild(reportEl("p", "report-empty", "مفيش أيام أكل مسجلة الأسبوع ده — المتوسطات: —"));
+    return;
+  }
+  let calLine = "متوسط السعرات: ≈ " + f.avgCalories + " سعر / يوم";
+  if (f.missingCaloriesCount > 0) {
+    calLine += " | " + formatMissingCountText(f.missingCaloriesCount);
+  }
+  const calP = reportEl("p", "report-line", calLine + " ");
+  const badge = reportEl("span", "badge " + reliabilityBadgeClass(f.weakestRel),
+    "موثوقية " + reliabilityText(f.weakestRel));
+  calP.appendChild(badge);
+  container.appendChild(calP);
+
+  let macroLine = "متوسط البروتين: ≈ " + f.avgProtein + " جم | الكارب: ≈ " +
+    f.avgCarbs + " جم | الدهون: ≈ " + f.avgFat + " جم في اليوم";
+  if (f.missingMacrosCount > 0) {
+    macroLine += " | " + formatMissingMacrosText(f.missingMacrosCount);
+  }
+  container.appendChild(reportEl("p", "report-line", macroLine));
+}
+
+function renderReportWorkoutsSection(container, model) {
+  const wo = model.workouts;
+  container.innerHTML = "";
+  if (wo.sessionCount === 0) {
+    container.appendChild(reportEl("p", "report-empty", "مفيش جلسات تمارين مؤرخة الأسبوع ده — الجلسات: —"));
+    return;
+  }
+  container.appendChild(reportEl("p", "report-line",
+    "الجلسات: " + wo.sessionCount + " | المجموعات: " + wo.setCount));
+  if (wo.muscleGroups.length) {
+    container.appendChild(reportEl("p", "report-line", "العضلات: " + wo.muscleGroups.join("، ")));
+  }
+  if (wo.exerciseNames.length) {
+    container.appendChild(reportEl("p", "report-line", "التمارين: " + wo.exerciseNames.join("، ")));
+  }
+  const list = reportEl("ul", "report-list");
+  wo.perSession.forEach(function (row) {
+    list.appendChild(reportEl("li", "",
+      row.date + " — " + row.gymName + " — " + row.exerciseCount + " تمرين، " + row.setCount + " مجموعة"));
+  });
+  container.appendChild(list);
+}
+
+async function renderReport() {
+  const label = document.getElementById("report-week-label");
+  if (!label) return;
+  if (!reportWeekSaturday) reportWeekSaturday = reportWeekRange(new Date()).saturday;
+  const model = await buildReportModel(reportWeekSaturday);
+  reportLastModel = model;
+  label.textContent = "السبت " + model.range.startStr + " إلى الجمعة " + model.range.endStr;
+  renderReportWeightSection(document.getElementById("report-weight-body"), model);
+  renderReportFoodSection(document.getElementById("report-food-body"), model);
+  renderReportWorkoutsSection(document.getElementById("report-workouts-body"), model);
+}
+
+function initReportScreen() {
+  const prevBtn = document.getElementById("report-prev-week-btn");
+  const nextBtn = document.getElementById("report-next-week-btn");
+  const thisBtn = document.getElementById("report-this-week-btn");
+  if (!prevBtn) return;
+  if (!reportWeekSaturday) reportWeekSaturday = reportWeekRange(new Date()).saturday;
+  prevBtn.addEventListener("click", function () {
+    reportWeekSaturday = reportAddDays(reportWeekSaturday, -7);
+    renderReport();
+  });
+  nextBtn.addEventListener("click", function () {
+    reportWeekSaturday = reportAddDays(reportWeekSaturday, 7);
+    renderReport();
+  });
+  thisBtn.addEventListener("click", function () {
+    reportWeekSaturday = reportWeekRange(new Date()).saturday;
+    renderReport();
+  });
+  renderReport();
+}
+
+if (typeof document !== "undefined") {
+  initReportScreen();
+}

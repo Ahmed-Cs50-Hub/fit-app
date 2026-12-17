@@ -400,7 +400,24 @@
     <div class="tab-page" id="tab-report">
       <section>
         <h2>التقرير الأسبوعي</h2>
-        <p>الشاشة دي هتتبني في الشريحة 4.</p>
+        <div class="report-week-nav">
+          <button type="button" id="report-prev-week-btn">◀ الأسبوع السابق</button>
+          <span id="report-week-label"></span>
+          <button type="button" id="report-next-week-btn">الأسبوع التالي ▶</button>
+        </div>
+        <button type="button" id="report-this-week-btn" class="cancel-btn">هذا الأسبوع</button>
+      </section>
+      <section>
+        <h2>الوزن</h2>
+        <div id="report-weight-body"></div>
+      </section>
+      <section>
+        <h2>الأكل</h2>
+        <div id="report-food-body"></div>
+      </section>
+      <section>
+        <h2>التمارين</h2>
+        <div id="report-workouts-body"></div>
       </section>
     </div>
 
@@ -721,6 +738,7 @@
   <script src="app.js"></script>
   <script src="food.js"></script>
   <script src="workouts.js"></script>
+  <script src="report.js"></script>
   <script src="nav.js"></script>
 </body>
 </html>

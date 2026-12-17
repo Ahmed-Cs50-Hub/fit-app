@@ -28,7 +28,7 @@ Read this file fully at the start of every session, before touching any file.
 
 - Plain HTML + CSS + vanilla JavaScript. **No frameworks, no build tools, no npm, no bundlers, no TypeScript.**
 - Only one external library: Dexie (`dexie.min.js`, stored locally in the repo). Do not add others.
-- Scripts are loaded with plain `<script src="...">` tags in this order: `dexie.min.js`, `db.js`, `seed.js`, `backup.js`, `app.js`, `food.js`, `workouts.js`, `nav.js`. Files share global variables (for example `db`, `showWeights`). Do not convert to ES modules.
+- Scripts are loaded with plain `<script src="...">` tags in this order: `dexie.min.js`, `db.js`, `seed.js`, `backup.js`, `app.js`, `food.js`, `workouts.js`, `report.js`, `nav.js`. Files share global variables (for example `db`, `showWeights`). Do not convert to ES modules.
 - Keep each file short and commented in simple English (and Arabic UI text).
 - Wrap `localStorage` reads and writes in `try/catch`. Use it only for light conveniences such as the last opened tab and the last backup date. Real data goes in IndexedDB.
 - Test on both a desktop browser and a mobile viewport. The page is opened locally from `file:///` during development. Because of that, the `manifest.json` CORS message in the console is expected and harmless, and the service worker does not run on `file://`.
@@ -44,6 +44,7 @@ Read this file fully at the start of every session, before touching any file.
 | `backup.js` | Export and import of a JSON backup (button + file input) |
 | `food.js` | Food categories screen (dishes next) |
 | `workouts.js` | Workout screens and logic (Slice 3): exercise library, gyms, machines and plate conversion (Stage B); session logging (Stage C) |
+| `report.js` | Weekly report (Slice 4), read-only: week navigation and weight/food/workouts sections |
 | `seed.js` | One-time workout seed (Slice 3 Stage A): 36 exercises, the undated "سجل سابق" session and its 49 sets; also shows the workout counts line in Settings |
 | `nav.js` | Tab switching, remembers the last tab |
 | `sw.js` | Service worker (offline cache) |
@@ -70,7 +71,7 @@ Weight record: `{ id, date: "YYYY-MM-DD", value: number (kg), condition: string,
 
 ## 6. Offline cache rules (critical)
 
-`sw.js` caches the app files listed in its `FILES` array under `CACHE_NAME` (currently `fit-app-v26`).
+`sw.js` caches the app files listed in its `FILES` array under `CACHE_NAME` (currently `fit-app-v27`).
 
 Every time you add, rename or change any app file:
 1. Add new files to the `FILES` array.
@@ -132,7 +133,8 @@ Workouts (slice 3)
 - Machine and cable "plates" are not kilograms and differ between machines and gyms. The system must store plates and allow a per-machine, per-gym conversion that the user fills in later at the gym.
 - Health constraints: knee ligament problem (avoid front-leg machines until treated), shoulder problems (light on shoulder press), and the floor pulldown/row machine for the upper back causes lower-back pain. Do not recommend or schedule exercises. The app only records.
 
-Slice 4: weekly verdict screen linking food, workouts and weight.
+Slice 4 (weekly report, read-only — never changes user data, no new table or DB version):
+- Stage A done (2026-12-17, cache `fit-app-v27`): `report.js` replaces the report placeholder with Saturday–Friday week navigation («هذا الأسبوع» shortcut, dated range label) and three sections. Weight: weigh-ins in the week, latest weigh-in up to the week end with its difference from the previous weigh-in and from the 80 kg goal, «مفيش وزن الأسبوع ده» when none. Food: reuses `getDaySummary`/`getSaturdayOfWeek` from `food.js`; a logged day is at least 2 meals, averages (calories rounded to 5, protein/carbs/fat) are over logged days only with «ناقص» counts and the weakest reliability badge. Workouts: dated sessions inside the week only (the undated «سجل سابق» never counts), sets, exercises and muscle groups, one line per session with date, gym or «من غير جيم», exercise and set counts. Missing data shows «—» or a plain empty state, never 0.
 
 The full approved design is a 14-table design kept in the user's Claude project documents. Do not redesign it on your own. If you need details that are not in this file, ask the user.
 
@@ -141,7 +143,7 @@ The full approved design is a 14-table design kept in the user's Claude project 
 1. Slice 1 — weight + backup + install. **Done**, plus delete buttons and bottom navigation.
 2. Slice 2, 2B, 2C, 2D & 2E — food. **Done.** Slice 2E added countable-unit quantity buttons (1-6 plus stepper), category search with grouped results, the one-time pickles seed with no invented numbers, the "اكتب أكلك كله" typed-meal preview (✅/❓/➕, nothing saved without "حفظ"), and the 7-day repeated-meal suggestion with a same-day dismiss. Slice 2C added dish macros, one-time starter seed, meal macro snapshots/totals, the >25% consistency note, transactional meal writes, last-used quantity, weigh-once nudges, and the yesterday-meal suggestion. Slice 2D removed the old meal builder, made the fast sheet the only new-meal logging path, made Food-tab (+) open it directly, added "+ أضف «X»" for search with no result, optional meal type/note, a full meal editor page, delete-with-undo for meals/items, drink units/fields, grams-driven quantity via `unitGrams`, toast/inline messages instead of food-flow pop-ups, backup `formatVersion: 2` with a pre-restore safety download and persistent-storage status, one normalized duplicate-dish rule, and the 2-meals-per-day verdict rule. Categories, dishes (starter Egyptian food list, edit, Arabic-normalized search, sorting, custom units, sugar, sodium, reliability levels عالية/متوسطة/منخفضة), fast logging bottom sheet (3-tap flow, smart picker with recents & frequent dishes, saved meals row, "أكلت حاجة تانية" temporary dishes with auto-promotion after 2 uses, manual calories/grams override, 8s toast with edit & undo), "محتاجة أرقام" screen with clipboard export, daily log with day navigation & top summary line, weekly totals view (starting Saturday), in-app food reminders (3 editable times + tab dot), floating "+" quick-add button, and full backup/restore.
 3. Slice 3 — workouts. Stage A (database version 4, one-time seed of 36 exercises / 1 undated "سجل سابق" session / 49 sets, backup for all 12 tables, Settings counts line, cache `fit-app-v23`) done 2026-12-17; Stage B (management screens: exercise library, gyms, machines, plate conversion, cache `fit-app-v24`) done 2026-12-17; Stage C (quick session logging, cache `fit-app-v25`) done 2026-12-17; Stage D (old-log review with needs-review filter and display-only plate conversion, cache `fit-app-v26`) done 2026-12-17. Slice 3 complete.
-4. Slice 4 — weekly verdict.
+4. Slice 4 — weekly report. Stage A (report screen: week navigation, weight/food/workouts sections, cache `fit-app-v27`) done 2026-12-17.
 5. Phase 5 — look and feel, home dashboard, shortcuts, settings extras.
 
 ## 9. How to work with the user

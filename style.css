@@ -1072,3 +1072,24 @@ main {
   font-size: 0.75rem;
   vertical-align: middle;
 }
+
+/* التقرير الأسبوعي (Slice 4) */
+.report-week-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.report-week-nav button { width: auto; flex: 1; padding: 10px 6px; }
+.report-week-nav span { flex: 2; text-align: center; font-size: 0.9rem; }
+.report-line { margin: 6px 0; }
+.report-empty { margin: 6px 0; color: #6b7280; }
+.report-list { margin: 6px 0; padding-inline-start: 20px; }
+.report-progress {
+  height: 10px;
+  background: #e5e7eb;
+  border-radius: 999px;
+  overflow: hidden;
+  margin: 8px 0;
+}
+.report-progress-fill { height: 100%; background: #0f766e; }
