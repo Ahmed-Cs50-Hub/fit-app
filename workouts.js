@@ -1334,6 +1334,7 @@ async function startNewWorkoutSession() {
   await refreshWorkoutCountsLine();
   await openSessionPage(sessionId);
   requestWorkoutWakeLock();
+  await maybeShowReturnMessage(sessionId);
   await openExercisePicker();
 }
 
@@ -1385,6 +1386,7 @@ async function startFromLastSession() {
   await refreshWorkoutCountsLine();
   await openSessionPage(sessionId);
   requestWorkoutWakeLock();
+  await maybeShowReturnMessage(sessionId);
 }
 
 async function deleteCurrentSession() {
@@ -1575,6 +1577,17 @@ function pickerExerciseRow(exercise) {
     info.appendChild(workoutEl("div", "wo-personal-warning", exercise.personalWarning.trim()));
   }
   item.appendChild(info);
+  if (loadWorkoutMessageSettings().alternatives && (exercise.muscleGroup || "").trim()) {
+    const altBtn = workoutEl("button", "edit-btn", "نفس العضلة");
+    altBtn.type = "button";
+    altBtn.addEventListener("click", function (event) {
+      event.stopPropagation();
+      renderPickerAlternatives(exercise);
+    });
+    const actions = workoutEl("div", "dish-actions");
+    actions.appendChild(altBtn);
+    item.appendChild(actions);
+  }
   item.style.cursor = "pointer";
   item.addEventListener("click", function () {
     closeExercisePicker();
@@ -1596,6 +1609,8 @@ async function renderExercisePicker() {
   });
 
   woPickerList.innerHTML = "";
+  const altBox = document.getElementById("wo-picker-alternatives");
+  if (altBox && query) altBox.innerHTML = "";
 
   if (!query) {
     const used = exercises.filter(function (e) { return stats[e.id]; });
@@ -2403,3 +2418,101 @@ const woPainSaveBtn = document.getElementById("wo-pain-save-btn");
 const woPainSkipBtn = document.getElementById("wo-pain-skip-btn");
 if (woPainSaveBtn) woPainSaveBtn.addEventListener("click", savePainLog);
 if (woPainSkipBtn) woPainSkipBtn.addEventListener("click", hidePainCard);
+
+// ==========================================
+// 12. ثبات ورسائل لطيفة (Slice 3C B5) — وصف بس، من غير نصيحة.
+// ==========================================
+function workoutPlateauLine(history) {
+  if (!history || !history.comparable || history.rows.length < 3) return null;
+  const last3 = history.rows.slice(0, 3).map(function (row) { return row.best; });
+  const first = last3[0];
+  const identical = last3.every(function (set) {
+    return Number(set.weight) === Number(first.weight) &&
+      workoutRepsTotal(set) === workoutRepsTotal(first) &&
+      (set.repsRight || null) === (first.repsRight || null) &&
+      (set.repsLeft || null) === (first.repsLeft || null);
+  });
+  return identical ? "نفس الأداء 3 جلسات" : null;
+}
+function workoutLeftRightLine(reference, sets, sessionsById) {
+  if (!reference) return null;
+  const recent = workoutComparableSets(reference, sets, sessionsById, null)
+    .filter(function (set) {
+      return set.repsRight !== null && set.repsRight !== undefined &&
+        set.repsLeft !== null && set.repsLeft !== undefined;
+    }).slice(0, 3);
+  if (recent.length < 3) return null;
+  if (!recent.every(function (set) { return Number(set.repsLeft) < Number(set.repsRight); })) {
+    return null;
+  }
+  const diff = Number(recent[0].repsRight) - Number(recent[0].repsLeft);
+  return "الشمال أقل من اليمين بـ " + diff + " تكرار";
+}
+function workoutHistoryInsightLines(history, sets, sessionsById) {
+  const settings = loadWorkoutMessageSettings();
+  const lines = [];
+  if (settings.plateau) {
+    const plateau = workoutPlateauLine(history);
+    if (plateau) lines.push(plateau);
+  }
+  if (settings.leftRight) {
+    const leftRight = workoutLeftRightLine(history.reference, sets, sessionsById);
+    if (leftRight) lines.push(leftRight);
+  }
+  return lines;
+}
+// غياب 7 أيام أو أكثر قبل جلسة النهاردة، من آخر جلسة مؤرخة فيها مجموعات.
+function workoutReturnGapDays(sessions, sets, todayStr, currentSessionId) {
+  const sessionsWithSets = {};
+  (sets || []).forEach(function (set) { sessionsWithSets[set.sessionId] = true; });
+  let lastDate = null;
+  (sessions || []).forEach(function (s) {
+    if (!workoutSessionIsDated(s) || s.id === currentSessionId) return;
+    if (!sessionsWithSets[s.id] || s.date >= todayStr) return;
+    if (!lastDate || s.date > lastDate) lastDate = s.date;
+  });
+  if (!lastDate) return null;
+  const gap = Math.round((new Date(todayStr) - new Date(lastDate)) / 86400000);
+  return gap >= 7 ? gap : null;
+}
+async function maybeShowReturnMessage(sessionId) {
+  const banner = document.getElementById("wo-return-banner");
+  if (!banner) return;
+  banner.style.display = "none";
+  if (!loadWorkoutMessageSettings().returnMessage) return;
+  const gap = workoutReturnGapDays(await db.sessions.toArray(),
+    await db.sets.toArray(), workoutTodayString(), sessionId);
+  if (gap === null) return;
+  if (!workoutClaimMotivationalMessage(sessionId)) return;
+  document.getElementById("wo-return-text").textContent = "رجعت بعد " + gap + " أيام.";
+  banner.style.display = "block";
+}
+const woReturnDismissBtn = document.getElementById("wo-return-dismiss-btn");
+if (woReturnDismissBtn) woReturnDismissBtn.addEventListener("click", function () {
+  document.getElementById("wo-return-banner").style.display = "none";
+});
+// بدائل نفس العضلة: قائمة بس، من غير ترتيب أو كلام اقتراح.
+function workoutSameMuscleExercises(exercise, exercises) {
+  const group = exercise && (exercise.muscleGroup || "").trim();
+  if (!group) return [];
+  return (exercises || []).filter(function (other) {
+    return other.id !== exercise.id && (other.muscleGroup || "").trim() === group;
+  });
+}
+async function renderPickerAlternatives(exercise) {
+  const box = document.getElementById("wo-picker-alternatives");
+  if (!box) return;
+  box.innerHTML = "";
+  if (!loadWorkoutMessageSettings().alternatives) return;
+  const others = workoutSameMuscleExercises(exercise, await db.exercises.toArray());
+  box.appendChild(workoutEl("h3", "wo-group-title",
+    "نفس العضلة (" + (exercise.muscleGroup || "").trim() + ")"));
+  if (!others.length) {
+    box.appendChild(workoutEl("p", "empty-msg", "مفيش تمارين تانية في نفس العضلة"));
+    return;
+  }
+  const list = workoutEl("ul", "wo-list");
+  others.forEach(function (other) { list.appendChild(pickerExerciseRow(other)); });
+  box.appendChild(list);
+  box.scrollIntoView({ behavior: "smooth" });
+}
