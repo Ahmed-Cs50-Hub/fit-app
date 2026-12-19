@@ -242,6 +242,9 @@ function mealTokenQuantity(token) {
 
 function tokenizeMealText(text) {
   const cleaned = normalizeMealDigits(text)
+    // الرقم اللازق في الاسم يتفصل: "عيش1 طعميه3" و"3طعميه" و"عيش1.5".
+    .replace(/([\u0600-\u06FFA-Za-z])(\d)/g, "$1 $2")
+    .replace(/(\d)([\u0600-\u06FFA-Za-z])/g, "$1 $2")
     .replace(/[+،,;؛\n\r]+/g, " ")
     .replace(/\s+/g, " ")
     .trim();
@@ -285,6 +288,10 @@ function matchMealDishName(name, dishes, categories) {
       });
       return { status: "ambiguous", dish: null, candidates: sorted };
     }
+  }
+  // "وعيش" = واو عطف لازقة في الاسم، نجرب من غيرها بس لو الأصل مش معروف.
+  if (query.length > 2 && query.charAt(0) === "و") {
+    return matchMealDishName(query.slice(1), dishes, categories);
   }
   return { status: "unknown", dish: null, candidates: [] };
 }
