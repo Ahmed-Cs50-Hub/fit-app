@@ -12,6 +12,12 @@ function showTab(name) {
     b.classList.toggle("active", b.dataset.tab === navName);
   });
   try { localStorage.setItem("lastTab", name); } catch (e) {}
+  const foodDot = document.getElementById("food-reminder-dot");
+  if (foodDot && name === "food") foodDot.style.display = "none";
+  const backupDot = document.getElementById("settings-backup-dot");
+  if (backupDot && (name === "more" || name === "settings" || name === "report")) {
+    backupDot.style.display = "none";
+  }
   window.scrollTo(0, 0);
   if (name === "home") refreshHome();
 }
@@ -37,6 +43,20 @@ document.querySelectorAll(".more-item").forEach(function (item) {
   });
 });
 
+// رجوع من الصفحات الفرعية لقائمة المزيد
+document.querySelectorAll(".sub-back-btn").forEach(function (btn) {
+  btn.addEventListener("click", function () { showTab("more"); });
+});
+
+// Escape يقفل الشيتات المفتوحة
+document.addEventListener("keydown", function (event) {
+  if (event.key !== "Escape") return;
+  if (typeof closeQuickAdd === "function") closeQuickAdd();
+  const fastModal = document.getElementById("fast-log-modal");
+  if (fastModal && fastModal.style.display !== "none" &&
+      typeof closeFastLogSheet === "function") closeFastLogSheet();
+});
+
 // أزرار شاشة النهارده
 const homeMealBtn = document.getElementById("home-meal-btn");
 if (homeMealBtn) homeMealBtn.addEventListener("click", function () {
@@ -50,6 +70,8 @@ if (homeWorkoutBtn) homeWorkoutBtn.addEventListener("click", function () {
 });
 const homeWeightBtn = document.getElementById("home-weight-btn");
 if (homeWeightBtn) homeWeightBtn.addEventListener("click", function () {
+  const details = document.getElementById("home-weight-details");
+  if (details) details.open = true;
   const sec = document.getElementById("add-weight");
   if (sec) sec.scrollIntoView({ behavior: "smooth" });
   const input = document.getElementById("weight-value");

@@ -157,10 +157,10 @@ function getQuantitySteps(unit) {
 function formatQuantityValue(quantity) {
   const qty = Number(quantity);
   if (!isFinite(qty) || qty <= 0) return "1";
-  if (qty === 0.25) return "¼";
-  if (qty === 0.5) return "½";
-  if (qty === 0.75) return "¾";
-  if (qty === 1.5) return "1½";
+  if (qty === 0.25) return "0.25";
+  if (qty === 0.5) return "0.5";
+  if (qty === 0.75) return "0.75";
+  if (qty === 1.5) return "1.5";
   return String(Number(qty.toFixed(2)));
 }
 
@@ -1038,7 +1038,6 @@ async function refreshAllFoodViews() {
   await showDishes();
   await showSavedMeals();
   await showLoggedMeals();
-  await updateTopDaySummary();
   await updateHomeCaloriesSummary();
   await updateNeedsNumbersBadge();
   await updateWeighOnceReminder();
@@ -1163,7 +1162,6 @@ async function loadSavedMealItems(savedMeal) {
 // ==========================================
 // 6. حساب ملخص اليوم وعرض سجل وجبات اليوم المحدد
 // ==========================================
-const foodTopSummaryEl = document.getElementById("food-top-summary");
 
 async function getDaySummary(dateStr) {
   const occasions = await db.eatingOccasions.where("date").equals(dateStr).toArray();
@@ -1201,28 +1199,26 @@ async function getDaySummary(dateStr) {
 
 function buildDaySummaryHtml(summary, isToday) {
   if (summary.itemCount === 0) {
-    return isToday ? "لسه ما سجلتش أكل النهاردة" : "مفيش أكل مسجل في اليوم ده";
+    return '<p class="summary-empty">' +
+      (isToday ? "لسه ما سجلتش أكل النهاردة" : "مفيش أكل مسجل في اليوم ده") + "</p>";
   }
-
-  let html = "سجلت " + formatItemCountText(summary.itemCount) + " | سعرات حتى الآن ≈ " + summary.roundedCal;
-  if (summary.missingCount > 0) {
-    html += ' | <span class="badge-missing">' + formatMissingCountText(summary.missingCount) + "</span>";
+  function tile(label, value, unit) {
+    return '<div class="stat-tile"><span>' + label + "</span><strong>" +
+      value + (unit ? ' <small>' + unit + "</small>" : "") + "</strong></div>";
   }
-  html += " | بروتين ≈ " + Math.round(summary.protein || 0) +
-    " | كارب ≈ " + Math.round(summary.carbs || 0) +
-    " | دهون ≈ " + Math.round(summary.fat || 0) + " جم";
-  if (summary.missingMacrosCount > 0) {
-    html += ' | <span class="badge-missing">' + formatMissingMacrosText(summary.missingMacrosCount) + "</span>";
-  }
-  html += ' <span class="badge ' + reliabilityBadgeClass(summary.weakestRel) + '">موثوقية ' + reliabilityText(summary.weakestRel) + "</span>";
+  let html = '<div class="stat-tiles">' +
+    tile("سعرات", "≈ " + summary.roundedCal, "سعر") +
+    tile("بروتين", "≈ " + Math.round(summary.protein || 0), "جم") +
+    tile("وجبات", summary.occasionCount, "") +
+    "</div>";
+  const notes = [];
+  if (summary.missingCount > 0) notes.push(formatMissingCountText(summary.missingCount));
+  if (summary.missingMacrosCount > 0) notes.push(formatMissingMacrosText(summary.missingMacrosCount));
+  html += '<p class="summary-notes">' +
+    (notes.length ? '<span class="badge-missing">' + notes.join(" · ") + "</span> " : "") +
+    '<span class="badge ' + reliabilityBadgeClass(summary.weakestRel) + '">موثوقية ' +
+    reliabilityText(summary.weakestRel) + "</span></p>";
   return html;
-}
-
-async function updateTopDaySummary() {
-  if (!foodTopSummaryEl) return;
-  const todayStr = formatDateString(new Date());
-  const summary = await getDaySummary(todayStr);
-  foodTopSummaryEl.innerHTML = buildDaySummaryHtml(summary, true);
 }
 
 async function showLoggedMeals() {
@@ -1242,8 +1238,8 @@ async function showLoggedMeals() {
     empty.textContent = "مفيش وجبات مسجلة في اليوم ده (" + currentViewingDate + ")";
     loggedMealsListEl.appendChild(empty);
 
-    daySummaryCalories.innerHTML = isToday ? "لسه ما سجلتش وجبات" : "مفيش وجبات";
-    daySummaryCalories.className = "badge badge-estimate";
+    daySummaryCalories.innerHTML = buildDaySummaryHtml(daySummary, isToday);
+    daySummaryCalories.className = "";
     return;
   }
 
@@ -1485,7 +1481,7 @@ async function showLoggedMeals() {
 
   // تحديث كارت ملخص اليوم المحدد
   daySummaryCalories.innerHTML = buildDaySummaryHtml(daySummary, isToday);
-  daySummaryCalories.className = "badge " + reliabilityBadgeClass(daySummary.weakestRel);
+  daySummaryCalories.className = "";
 }
 
 // تحديث سطر سعرات اليوم في تاب الرئيسية
@@ -1663,6 +1659,8 @@ qaWeightBtn.addEventListener("click", function () {
     showTab("home");
   }
   setTimeout(function () {
+    const weightDetails = document.getElementById("home-weight-details");
+    if (weightDetails) weightDetails.open = true;
     const weightSec = document.getElementById("add-weight");
     if (weightSec) weightSec.scrollIntoView({ behavior: "smooth" });
     const valInput = document.getElementById("weight-value");
@@ -1727,10 +1725,10 @@ const MEAL_TYPES = ["فطار", "غداء", "عشاء", "سناك", "مشروب"
 
 const FAST_QTY_STEPS = [0.25, 0.5, 1, 1.5, 2, 3];
 const FAST_QTY_LABELS = {
-  0.25: "¼",
-  0.5: "½",
+  0.25: "0.25",
+  0.5: "0.5",
   1: "1",
-  1.5: "1½",
+  1.5: "1.5",
   2: "2",
   3: "3"
 };
@@ -3523,7 +3521,6 @@ async function initApp() {
   await showDishes();
   await showSavedMeals();
   await showLoggedMeals();
-  await updateTopDaySummary();
   await updateHomeCaloriesSummary();
   await updateNeedsNumbersBadge();
   await updateWeighOnceReminder();

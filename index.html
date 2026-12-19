@@ -42,7 +42,7 @@
           <button type="button" id="home-weight-btn" class="home-action">⚖️ سجّل وزن</button>
         </div>
         <div class="home-stats">
-          <div class="home-stat"><span>سعرات اليوم</span><strong id="today-calories-summary">—</strong></div>
+          <div class="home-stat home-stat-wide"><span>أكل اليوم</span><div id="today-calories-summary">—</div></div>
           <div class="home-stat"><span>آخر وزن</span><strong id="last-weight">—</strong></div>
           <div class="home-stat"><span>الفرق عن هدف 80 كجم</span><strong id="diff-to-goal">—</strong></div>
           <div class="home-stat"><span>آخر تمرين</span><strong id="home-last-workout">—</strong></div>
@@ -50,6 +50,8 @@
         <div class="home-week" id="home-week" aria-label="أيام الأسبوع"></div>
       </section>
 
+      <details id="home-weight-details" class="home-weight-details">
+        <summary>⚖️ تسجيل وزن وسجل الوزن</summary>
       <section id="add-weight">
         <h2>تسجيل وزن</h2>
         <form id="weight-form">
@@ -78,6 +80,7 @@
         <h2>سجل الوزن</h2>
         <ul id="weight-list"></ul>
       </section>
+      </details>
 
     </div>
 
@@ -85,7 +88,6 @@
     <div class="tab-page" id="tab-food">
 
       <!-- ملخص اليوم السريع أعلى شاشة الأكل -->
-      <div id="food-top-summary" class="food-top-summary-bar">لسه ما سجلتش أكل النهاردة</div>
       <div id="weigh-once-reminder" style="display: none; margin-top: 8px; padding: 8px 12px; background: var(--warn-soft); border: 1px solid var(--warn-border); border-radius: 8px; color: var(--warn); font-size: 0.9rem;"></div>
 
       <!-- تنقل فرعي داخل الأكل -->
@@ -109,11 +111,9 @@
             </div>
             <button type="button" id="next-day-btn" class="day-nav-btn">التالي ▶</button>
           </div>
-          <div id="day-summary-card" class="day-summary-card" style="margin-top: 10px;">
-            <div style="display: flex; justify-content: space-between; align-items: center;">
-              <span id="day-summary-label" style="font-weight: bold; color: var(--primary);">إجمالي سعرات اليوم:</span>
-              <span id="day-summary-calories" class="badge badge-estimate" style="font-size: 0.95rem; padding: 4px 10px;">—</span>
-            </div>
+          <div id="day-summary-card" class="day-summary-card">
+            <p id="day-summary-label" class="summary-title">إجمالي اليوم</p>
+            <div id="day-summary-calories">—</div>
           </div>
         </section>
 
@@ -513,8 +513,8 @@
 
     <!-- تاب: التقرير -->
     <div class="tab-page" id="tab-report">
+      <div class="subpage-head"><button type="button" class="sub-back-btn">› المزيد</button><h2>التقرير الأسبوعي</h2></div>
       <section>
-        <h2>التقرير الأسبوعي</h2>
         <div class="report-week-nav">
           <button type="button" id="report-prev-week-btn">◀ الأسبوع السابق</button>
           <span id="report-week-label"></span>
@@ -548,6 +548,7 @@
 
     <!-- تاب: الإعدادات -->
     <div class="tab-page" id="tab-settings">
+      <div class="subpage-head"><button type="button" class="sub-back-btn">› المزيد</button><h2>الإعدادات</h2></div>
       <section id="appearance-section">
         <h2>المظهر</h2>
         <p class="dish-sub">فاتح نظيف نهارًا وليلي رياضي هادي ليلًا. الاختيار ده على الجهاز ده بس.</p>
@@ -739,13 +740,13 @@
       <section>
         <h2>المزيد</h2>
         <div class="more-menu">
-          <button type="button" class="more-item" data-open-tab="report">📊 التقرير الأسبوعي<span>‹</span></button>
-          <button type="button" class="more-item" data-open-tab="workouts" data-scroll-to="wo-days-section">🗓️ أيام التمرين<span>‹</span></button>
-          <button type="button" class="more-item" data-open-tab="workouts" data-scroll-to="wo-exercises-section">📚 مكتبة التمارين<span>‹</span></button>
-          <button type="button" class="more-item" data-open-tab="food" data-subnav="subnav-dishes-btn">🍽️ الأطباق والأقسام<span>‹</span></button>
-          <button type="button" class="more-item" data-open-tab="settings" data-scroll-to="cloud-sync-section">☁️ المزامنة السحابية<span>‹</span></button>
-          <button type="button" class="more-item" data-open-tab="settings" data-scroll-to="backup">💾 النسخة الاحتياطية<span>‹</span></button>
-          <button type="button" class="more-item" data-open-tab="settings">⚙️ الإعدادات<span>‹</span></button>
+          <button type="button" class="more-item" data-open-tab="report">📊 التقرير الأسبوعي<span class="more-chevron" aria-hidden="true">‹</span></button>
+          <button type="button" class="more-item" data-open-tab="workouts" data-scroll-to="wo-days-section">🗓️ أيام التمرين<span class="more-chevron" aria-hidden="true">‹</span></button>
+          <button type="button" class="more-item" data-open-tab="workouts" data-scroll-to="wo-exercises-section">📚 مكتبة التمارين<span class="more-chevron" aria-hidden="true">‹</span></button>
+          <button type="button" class="more-item" data-open-tab="food" data-subnav="subnav-dishes-btn">🍽️ الأطباق والأقسام<span class="more-chevron" aria-hidden="true">‹</span></button>
+          <button type="button" class="more-item" data-open-tab="settings" data-scroll-to="cloud-sync-section">☁️ المزامنة السحابية<span class="more-chevron" aria-hidden="true">‹</span></button>
+          <button type="button" class="more-item" data-open-tab="settings" data-scroll-to="backup">💾 النسخة الاحتياطية<span class="more-chevron" aria-hidden="true">‹</span></button>
+          <button type="button" class="more-item" data-open-tab="settings">⚙️ الإعدادات<span class="more-chevron" aria-hidden="true">‹</span></button>
         </div>
       </section>
     </div>

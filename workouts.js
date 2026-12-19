@@ -75,6 +75,23 @@ function workoutEl(tag, className, text) {
   return el;
 }
 
+// سطر الاسم الأصلي: الاسم الإنجليزي معزول الاتجاه عشان ترتيب الكلام ما يتلخبطش.
+function originalNameLine(exercise) {
+  const line = workoutEl("div", "dish-sub");
+  line.appendChild(document.createTextNode("الاسم الأصلي: "));
+  const bdi = document.createElement("bdi");
+  bdi.setAttribute("dir", "ltr");
+  bdi.className = "ltr-name";
+  bdi.textContent = exercise && exercise.originalName ? exercise.originalName : "—";
+  line.appendChild(bdi);
+  return line;
+}
+// ملحوظات داخلية إنجليزية من ملف الاستيراد: ما تتعرضش للمستخدم (البيانات زي ما هي).
+function isInternalNote(text) {
+  const t = String(text || "").trim();
+  return !!t && /[A-Za-z]/.test(t) && !/[\u0600-\u06FF]/.test(t);
+}
+
 function fillSelectOptions(select, values, selectedValue) {
   select.innerHTML = "";
   values.forEach(function (value) {
@@ -155,10 +172,11 @@ async function renderExerciseLibrary() {
       const badge = workoutReviewBadge(exercise.confirmStatus);
       if (badge) titleLine.appendChild(badge);
       info.appendChild(titleLine);
-      const subParts = ["الاسم الأصلي: " + (exercise.originalName || "—")];
-      if (exercise.equipmentType) subParts.push(exercise.equipmentType);
-      info.appendChild(workoutEl("div", "dish-sub", subParts.join(" · ")));
-      if (exercise.notes) {
+      info.appendChild(originalNameLine(exercise));
+      if (exercise.equipmentType) {
+        info.appendChild(workoutEl("div", "dish-sub", exercise.equipmentType));
+      }
+      if (exercise.notes && !isInternalNote(exercise.notes)) {
         info.appendChild(workoutEl("div", "dish-sub", exercise.notes));
       }
       item.appendChild(info);
@@ -1129,9 +1147,10 @@ async function renderSessions() {
     }
     info.appendChild(titleLine);
     const subParts = [];
-    if (session.date) subParts.push(session.date);
+    if (session.name && session.name.trim() && session.date) subParts.push(session.date);
     if (session.gymId && gymsById[session.gymId]) subParts.push(gymsById[session.gymId].name);
-    subParts.push(exerciseCount + " تمرين · " + sessionSets.length + " مجموعة");
+    subParts.push(sessionSets.length === 0 ? "جلسة فاضية — لسه ما اتسجلش فيها مجموعات"
+      : exerciseCount + " تمرين · " + sessionSets.length + " مجموعة");
     const duration = workoutDurationText(session.startedAt, session.endedAt);
     if (duration) subParts.push("المدة " + duration);
     info.appendChild(workoutEl("div", "dish-sub", subParts.join(" · ")));
@@ -1363,7 +1382,7 @@ async function renderSessionSets() {
       const restText = actualRestText(previousBySetId[set.id], set);
       info.appendChild(workoutEl("div", "dish-sub",
         "اتسجلت: " + workoutTimeText(set.loggedAt) + (restText ? " · " + restText : "")));
-      if (set.notes) info.appendChild(workoutEl("div", "dish-sub", set.notes));
+      if (set.notes && !isInternalNote(set.notes)) info.appendChild(workoutEl("div", "dish-sub", set.notes));
       item.appendChild(info);
       item.style.cursor = "pointer";
       item.addEventListener("click", function () {
@@ -1799,8 +1818,7 @@ function pickerExerciseRow(exercise) {
   const badge = workoutReviewBadge(exercise.confirmStatus);
   if (badge) titleLine.appendChild(badge);
   info.appendChild(titleLine);
-  info.appendChild(workoutEl("div", "dish-sub",
-    "الاسم الأصلي: " + (exercise.originalName || "—")));
+  info.appendChild(originalNameLine(exercise));
   if ((exercise.personalWarning || "").trim()) {
     info.appendChild(workoutEl("div", "wo-personal-warning", exercise.personalWarning.trim()));
   }
@@ -3060,9 +3078,9 @@ async function renderWorkoutDayEditor(exercisesById) {
     info.style.minWidth = "0";
     info.appendChild(workoutEl("strong", null,
       exercise ? exerciseDisplayName(exercise) : "تمرين مش موجود في المكتبة"));
-    info.appendChild(workoutEl("div", "dish-sub",
-      exercise ? ("الاسم الأصلي: " + (exercise.originalName || "—")) :
-        "تقدر تشيله من اليوم، ومفيش بيانات اتمسحت"));
+    if (exercise) info.appendChild(originalNameLine(exercise));
+    else info.appendChild(workoutEl("div", "dish-sub",
+      "تقدر تشيله من اليوم، ومفيش بيانات اتمسحت"));
     row.appendChild(info);
 
     const actions = workoutEl("div", "dish-actions");

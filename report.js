@@ -353,6 +353,31 @@ async function buildReportModel(weekSaturday) {
   };
 }
 
+// بلاطات أرقام بدل سطور طويلة مفصولة بـ |
+function reportTiles(container, tiles) {
+  const wrap = reportEl("div", "stat-tiles report-tiles");
+  tiles.forEach(function (t) {
+    const tile = reportEl("div", "stat-tile");
+    tile.appendChild(reportEl("span", "", t[0]));
+    const strong = reportEl("strong", "", String(t[1]));
+    if (t[2]) {
+      const small = reportEl("small", "", " " + t[2]);
+      strong.appendChild(small);
+    }
+    tile.appendChild(strong);
+    wrap.appendChild(tile);
+  });
+  container.appendChild(wrap);
+  return wrap;
+}
+function reportDateSpan(dateStr) {
+  const bdi = document.createElement("bdi");
+  bdi.setAttribute("dir", "ltr");
+  bdi.className = "ltr-date";
+  bdi.textContent = dateStr;
+  return bdi;
+}
+
 function renderReportWeightSection(container, model) {
   const w = model.weight;
   container.innerHTML = "";
@@ -369,13 +394,15 @@ function renderReportWeightSection(container, model) {
     container.appendChild(reportEl("p", "report-empty", "لسه مفيش أي وزن مسجل — آخر وزن: —"));
     return;
   }
-  let line = "آخر وزن: " + reportFormatNumber(w.latest.value) + " كجم (" + w.latest.date + ")";
+  const tiles = [["آخر وزن", reportFormatNumber(w.latest.value), "كجم"]];
   if (w.diffFromPrevious !== null) {
-    line += " | الفرق عن الوزن اللي قبله: " + reportSignedNumber(w.diffFromPrevious) + " كجم";
+    tiles.push(["الفرق عن اللي قبله", reportSignedNumber(w.diffFromPrevious), "كجم"]);
   }
-  line += " | الفرق عن هدف " + REPORT_GOAL_WEIGHT_KG + " كجم: " +
-    reportSignedNumber(w.diffFromGoal) + " كجم";
-  container.appendChild(reportEl("p", "report-line", line));
+  tiles.push(["الفرق عن هدف " + REPORT_GOAL_WEIGHT_KG, reportSignedNumber(w.diffFromGoal), "كجم"]);
+  reportTiles(container, tiles);
+  const dateLine = reportEl("p", "report-line", "تاريخ آخر وزن: ");
+  dateLine.appendChild(reportDateSpan(w.latest.date));
+  container.appendChild(dateLine);
 }
 
 function renderReportFoodSection(container, model) {
@@ -387,22 +414,19 @@ function renderReportFoodSection(container, model) {
     container.appendChild(reportEl("p", "report-empty", "مفيش أيام أكل مسجلة الأسبوع ده — المتوسطات: —"));
     return;
   }
-  let calLine = "متوسط السعرات: ≈ " + f.avgCalories + " سعر / يوم";
-  if (f.missingCaloriesCount > 0) {
-    calLine += " | " + formatMissingCountText(f.missingCaloriesCount);
-  }
-  const calP = reportEl("p", "report-line", calLine + " ");
-  const badge = reportEl("span", "badge " + reliabilityBadgeClass(f.weakestRel),
-    "موثوقية " + reliabilityText(f.weakestRel));
-  calP.appendChild(badge);
-  container.appendChild(calP);
-
-  let macroLine = "متوسط البروتين: ≈ " + f.avgProtein + " جم | الكارب: ≈ " +
-    f.avgCarbs + " جم | الدهون: ≈ " + f.avgFat + " جم في اليوم";
-  if (f.missingMacrosCount > 0) {
-    macroLine += " | " + formatMissingMacrosText(f.missingMacrosCount);
-  }
-  container.appendChild(reportEl("p", "report-line", macroLine));
+  reportTiles(container, [
+    ["متوسط السعرات", "≈ " + f.avgCalories, "سعر/يوم"],
+    ["متوسط البروتين", "≈ " + f.avgProtein, "جم/يوم"],
+    ["كارب / دهون", "≈ " + f.avgCarbs + " / " + f.avgFat, "جم"]
+  ]);
+  const notes = [];
+  if (f.missingCaloriesCount > 0) notes.push(formatMissingCountText(f.missingCaloriesCount));
+  if (f.missingMacrosCount > 0) notes.push(formatMissingMacrosText(f.missingMacrosCount));
+  const noteP = reportEl("p", "summary-notes");
+  if (notes.length) noteP.appendChild(reportEl("span", "badge-missing", notes.join(" · ")));
+  noteP.appendChild(reportEl("span", "badge " + reliabilityBadgeClass(f.weakestRel),
+    "موثوقية " + reliabilityText(f.weakestRel)));
+  container.appendChild(noteP);
 
   const limits = loadReportLimits();
   const limitDays = reportLimitDays(model.foodDays, limits.calorieLimit);
@@ -428,11 +452,11 @@ function renderReportWorkoutsSection(container, model) {
   container.innerHTML = "";
   const days = model.trainingDays;
   if (days) {
-    container.appendChild(reportEl("p", "report-line",
-      "أيام تدريب: " + days.trainingDays + " | أيام راحة: " + days.restDays +
-      (days.daysSinceLast === null
-        ? " | آخر تمرين: —"
-        : " | آخر تمرين من " + days.daysSinceLast + " أيام (" + days.lastDate + ")")));
+    reportTiles(container, [
+      ["أيام تدريب", days.trainingDays, ""],
+      ["أيام راحة", days.restDays, ""],
+      ["آخر تمرين", days.daysSinceLast === null ? "—" : "من " + days.daysSinceLast + " أيام", ""]
+    ]);
   }
   if (model.muscleVolume && model.muscleVolume.length) {
     container.appendChild(reportEl("p", "report-line",
@@ -444,8 +468,11 @@ function renderReportWorkoutsSection(container, model) {
     container.appendChild(reportEl("p", "report-empty", "مفيش جلسات تمارين مؤرخة الأسبوع ده — الجلسات: —"));
     return;
   }
-  container.appendChild(reportEl("p", "report-line",
-    "الجلسات: " + wo.sessionCount + " | المجموعات: " + wo.setCount));
+  reportTiles(container, [
+    ["الجلسات", wo.sessionCount, ""],
+    ["المجموعات", wo.setCount, ""],
+    ["تمارين مختلفة", wo.exerciseNames.length, ""]
+  ]);
   if (wo.muscleGroups.length) {
     container.appendChild(reportEl("p", "report-line", "العضلات: " + wo.muscleGroups.join("، ")));
   }
@@ -466,7 +493,11 @@ async function renderReport() {
   if (!reportWeekSaturday) reportWeekSaturday = reportWeekRange(new Date()).saturday;
   const model = await buildReportModel(reportWeekSaturday);
   reportLastModel = model;
-  label.textContent = "السبت " + model.range.startStr + " إلى الجمعة " + model.range.endStr;
+  label.innerHTML = "";
+  label.appendChild(document.createTextNode("السبت "));
+  label.appendChild(reportDateSpan(model.range.startStr));
+  label.appendChild(document.createTextNode(" إلى الجمعة "));
+  label.appendChild(reportDateSpan(model.range.endStr));
   renderReportWeightSection(document.getElementById("report-weight-body"), model);
   renderReportFoodSection(document.getElementById("report-food-body"), model);
   renderReportWorkoutsSection(document.getElementById("report-workouts-body"), model);
