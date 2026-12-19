@@ -1577,7 +1577,7 @@ async function showWeeklyView() {
     row.className = "weekly-day-row" + (dayStr === todayStr ? " is-today" : "");
 
     const nameCol = document.createElement("span");
-    nameCol.textContent = dayName + " (" + dayStr + ")";
+    nameCol.innerHTML = dayName + " (<bdi dir=\"ltr\" class=\"ltr-date\">" + dayStr + "</bdi>)";
 
     const calCol = document.createElement("span");
     if (summary.itemCount > 0) {
