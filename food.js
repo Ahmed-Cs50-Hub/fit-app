@@ -500,6 +500,10 @@ function switchFoodSubView(view) {
   foodDishesView.style.display = (view === "dishes") ? "block" : "none";
   if (foodNeedsView) foodNeedsView.style.display = (view === "needs") ? "block" : "none";
 
+  if (window.navLayerOpened && window.navLayerClosed) {
+    if (view === "meals") navLayerClosed("food-subview");
+    else navLayerOpened("food-subview");
+  }
   if (view === "weekly") {
     showWeeklyView();
   } else if (view === "needs") {
@@ -1208,7 +1212,7 @@ function buildDaySummaryHtml(summary, isToday) {
   }
   let html = '<div class="stat-tiles">' +
     tile("سعرات", "≈ " + summary.roundedCal, "سعر") +
-    tile("بروتين", "≈ " + Math.round(summary.protein || 0), "جم") +
+    tile("بروتين", summary.protein === null || summary.protein === undefined ? "ناقص" : "≈ " + Math.round(summary.protein), summary.protein === null || summary.protein === undefined ? "" : "جم") +
     tile("وجبات", summary.occasionCount, "") +
     "</div>";
   const notes = [];
@@ -1636,10 +1640,12 @@ const qaMealBtn = document.getElementById("qa-meal-btn");
 // فتح وقفل قائمة الإضافة السريعة العائمة
 function openQuickAdd() {
   quickAddModal.style.display = "flex";
+  if (window.navLayerOpened) navLayerOpened("quick-add");
 }
 
 function closeQuickAdd() {
   quickAddModal.style.display = "none";
+  if (window.navLayerClosed) navLayerClosed("quick-add");
 }
 
 floatingAddBtn.addEventListener("click", function () {
@@ -1650,8 +1656,12 @@ floatingAddBtn.addEventListener("click", function () {
     openQuickAdd();
   }
 });
-quickAddBackdrop.addEventListener("click", closeQuickAdd);
-qaCloseBtn.addEventListener("click", closeQuickAdd);
+quickAddBackdrop.addEventListener("click", function () {
+  if (window.navRequestClose) navRequestClose("quick-add", closeQuickAdd); else closeQuickAdd();
+});
+qaCloseBtn.addEventListener("click", function () {
+  if (window.navRequestClose) navRequestClose("quick-add", closeQuickAdd); else closeQuickAdd();
+});
 
 qaWeightBtn.addEventListener("click", function () {
   closeQuickAdd();
@@ -1807,10 +1817,12 @@ async function openFastLogSheet(editOccasionId = null) {
   await renderFastDishChips();
   renderFastBasket();
   fastLogModal.style.display = "flex";
+  if (window.navLayerOpened) navLayerOpened("fast-log");
 }
 
 function closeFastLogSheet() {
   fastLogModal.style.display = "none";
+  if (window.navLayerClosed) navLayerClosed("fast-log");
 }
 
 async function openMealEditor(occasionId) {
@@ -1828,6 +1840,7 @@ async function openMealEditor(occasionId) {
   if (foodNeedsView) foodNeedsView.style.display = "none";
   mealEditorView.style.display = "block";
   isMealEditorOpen = true;
+  if (window.navLayerOpened) navLayerOpened("meal-editor");
   window.scrollTo(0, 0);
 }
 
@@ -1835,11 +1848,16 @@ function closeMealEditor() {
   if (fastSharedContent && fastSharedSlot) fastSharedSlot.appendChild(fastSharedContent);
   mealEditorView.style.display = "none";
   isMealEditorOpen = false;
+  if (window.navLayerClosed) navLayerClosed("meal-editor");
   switchFoodSubView("meals");
 }
 
-document.getElementById("meal-editor-back-btn").addEventListener("click", closeMealEditor);
-document.getElementById("meal-editor-cancel-btn").addEventListener("click", closeMealEditor);
+document.getElementById("meal-editor-back-btn").addEventListener("click", function () {
+  if (window.navRequestClose) navRequestClose("meal-editor", closeMealEditor); else closeMealEditor();
+});
+document.getElementById("meal-editor-cancel-btn").addEventListener("click", function () {
+  if (window.navRequestClose) navRequestClose("meal-editor", closeMealEditor); else closeMealEditor();
+});
 document.getElementById("meal-editor-save-btn").addEventListener("click", function () {
   saveFastMeal("editor");
 });
@@ -1851,9 +1869,15 @@ document.getElementById("meal-editor-delete-btn").addEventListener("click", asyn
   if (occasion) await deleteMealWithUndo(occasion, items);
 });
 
-fastLogClose.addEventListener("click", closeFastLogSheet);
-fastLogBackdrop.addEventListener("click", closeFastLogSheet);
-fastCancelEditBtn.addEventListener("click", closeFastLogSheet);
+fastLogClose.addEventListener("click", function () {
+  if (window.navRequestClose) navRequestClose("fast-log", closeFastLogSheet); else closeFastLogSheet();
+});
+fastLogBackdrop.addEventListener("click", function () {
+  if (window.navRequestClose) navRequestClose("fast-log", closeFastLogSheet); else closeFastLogSheet();
+});
+fastCancelEditBtn.addEventListener("click", function () {
+  if (window.navRequestClose) navRequestClose("fast-log", closeFastLogSheet); else closeFastLogSheet();
+});
 
 // إضافة صنف "أكلت حاجة تانية" كصنف مؤقت من الشيت السريع
 const fastOtherFoodDetails = document.getElementById("fast-other-food-details");

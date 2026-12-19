@@ -32,22 +32,43 @@
     <!-- تاب: الرئيسية -->
     <div class="tab-page" id="tab-home">
 
+      <div class="home-head">
+        <div class="home-head-txt">
+          <p class="home-greeting" id="home-greeting">أهلًا بيك</p>
+          <p class="home-date" id="home-date">النهارده</p>
+        </div>
+        <span class="home-status-chip" id="home-status-chip">—</span>
+        <span class="home-avatar" aria-hidden="true">أ</span>
+      </div>
+
       <section id="summary" class="home-hero">
-        <p class="home-date" id="home-date">النهارده</p>
+        <p class="section-label">الخطوة الجاية</p>
         <h2 class="home-next-title" id="home-next-title">سجّل أول حاجة النهاردة</h2>
         <p class="home-next-sub" id="home-next-sub">وجبة أو تمرين أو وزن — اللي يناسبك دلوقتي.</p>
-        <div class="home-actions">
-          <button type="button" id="home-meal-btn" class="home-action primary-action"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/></svg> سجّل أكل</button>
-          <button type="button" id="home-workout-btn" class="home-action"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 8v8M4.5 10v4M17 8v8M19.5 10v4M7 12h10"/></svg> ابدأ تمرين</button>
-          <button type="button" id="home-weight-btn" class="home-action"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 20a9 9 0 1 1 12 0z"/><path d="M12 13l3-3.5"/></svg> سجّل وزن</button>
-        </div>
-        <div class="home-stats">
-          <div class="home-stat home-stat-wide"><span>أكل اليوم</span><div id="today-calories-summary">—</div></div>
-          <div class="home-stat"><span>آخر وزن</span><strong id="last-weight">—</strong></div>
-          <div class="home-stat"><span>الفرق عن هدف 80 كجم</span><strong id="diff-to-goal">—</strong></div>
-          <div class="home-stat"><span>آخر تمرين</span><strong id="home-last-workout">—</strong></div>
+        <button type="button" id="home-meal-btn" class="home-cta"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/></svg> سجّل أكل</button>
+      </section>
+
+      <div class="home-secondary">
+        <button type="button" id="home-workout-btn" class="home-action-card">
+          <span class="more-ic"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 8v8M4.5 10v4M17 8v8M19.5 10v4M7 12h10"/></svg></span>
+          <span class="home-action-txt"><strong>ابدأ تمرين</strong><small>آخر تمرين: <span id="home-last-workout">—</span></small></span>
+        </button>
+        <button type="button" id="home-weight-btn" class="home-action-card">
+          <span class="more-ic"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 20a9 9 0 1 1 12 0z"/><path d="M12 13l3-3.5"/></svg></span>
+          <span class="home-action-txt"><strong>سجّل وزن</strong><small>آخر وزن: <span id="last-weight">—</span></small></span>
+        </button>
+      </div>
+
+      <p class="section-label home-section-label">أكل النهاردة</p>
+      <div id="today-calories-summary" class="home-stat-row">—</div>
+
+      <section class="home-week-card">
+        <div class="home-week-head">
+          <p class="section-label">أسبوعك</p>
+          <span class="home-week-note" id="home-week-note"></span>
         </div>
         <div class="home-week" id="home-week" aria-label="أيام الأسبوع"></div>
+        <p class="home-goal-line">الفرق عن هدف 80 كجم: <strong id="diff-to-goal">—</strong></p>
       </section>
 
       <details id="home-weight-details" class="home-weight-details">
@@ -235,7 +256,7 @@
                 <input type="number" id="dish-unit-grams" min="0" step="0.1" placeholder="اختياري، مثلاً: 250">
               </label>
               <label style="display: flex; align-items: center; gap: 8px;">
-                <input type="checkbox" id="dish-is-diet" style="width: auto; margin: 0;">
+                <input type="checkbox" id="dish-is-diet">
                 دايت / من غير سكر
               </label>
             </details>
@@ -763,7 +784,7 @@
   </nav>
 
   <!-- شيت الإضافة السريعة -->
-  <div id="quick-add-modal" class="quick-add-modal" style="display: none;">
+  <div id="quick-add-modal" class="quick-add-modal" data-nav-layer="quick-add" style="display: none;">
     <div id="quick-add-backdrop" class="quick-add-backdrop"></div>
     <div class="quick-add-sheet">
       <h3 style="margin: 0 0 14px; text-align: center;">إضافة سريعة</h3>
@@ -775,7 +796,7 @@
   </div>
 
   <!-- شيت تسجيل الأكل السريع (Fast Food Logging Bottom Sheet) -->
-  <div id="fast-log-modal" class="bottom-sheet-modal" style="display: none;">
+  <div id="fast-log-modal" class="bottom-sheet-modal" data-nav-layer="fast-log" style="display: none;">
     <div id="fast-log-backdrop" class="bottom-sheet-backdrop"></div>
     <div class="bottom-sheet-content">
       <div class="sheet-handle"></div>
@@ -869,7 +890,7 @@
       </div>
 
       <!-- أزرار الحفظ والإجراءات -->
-      <div style="margin-top: 14px;">
+      <div class="sheet-footer">
         <button type="button" id="fast-save-btn" style="width: 100%; padding: 12px; font-size: 1.05rem; background: var(--primary); color: var(--on-primary); border-radius: 8px; border: none; font-weight: bold; cursor: pointer;">حفظ</button>
         <div id="fast-edit-actions" style="display: none; gap: 8px; margin-top: 8px;">
           <button type="button" id="fast-delete-occasion-btn" class="delete-btn" style="flex: 1;">مسح الوجبة</button>
@@ -880,7 +901,7 @@
   </div>
 
   <!-- شيت اختيار تمرين للجلسة -->
-  <div id="wo-picker-modal" class="bottom-sheet-modal" style="display: none;">
+  <div id="wo-picker-modal" class="bottom-sheet-modal" data-nav-layer="wo-picker" style="display: none;">
     <div id="wo-picker-backdrop" class="bottom-sheet-backdrop"></div>
     <div class="bottom-sheet-content">
       <div class="sheet-handle"></div>
@@ -907,7 +928,7 @@
   </div>
 
   <!-- شيت تسجيل/تعديل مجموعة سريع -->
-  <div id="wo-set-modal" class="bottom-sheet-modal" style="display: none;">
+  <div id="wo-set-modal" class="bottom-sheet-modal" data-nav-layer="wo-set" style="display: none;">
     <div id="wo-set-backdrop" class="bottom-sheet-backdrop"></div>
     <div class="bottom-sheet-content">
       <div class="sheet-handle"></div>
@@ -970,7 +991,7 @@
     </div>
   </div>
 
-  <div id="wo-outlier-modal" class="bottom-sheet-modal" style="display: none;">
+  <div id="wo-outlier-modal" class="bottom-sheet-modal" data-nav-layer="wo-outlier" style="display: none;">
     <div class="bottom-sheet-backdrop"></div>
     <div class="bottom-sheet-content">
       <div class="sheet-handle"></div>

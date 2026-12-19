@@ -1523,3 +1523,144 @@ input[type="date"], input[type="time"] {
 @media (prefers-reduced-motion: reduce) {
   .tab-page, .quick-add-sheet, .bottom-sheet-content { animation:none; }
 }
+
+/* ===== v63: تفاصيل الداشبورد زي الصور المعتمدة ===== */
+.section-label {
+  font-size:.78rem; font-weight:800; color:var(--muted);
+  letter-spacing:.02em; margin:0 0 8px;
+}
+.home-section-label { margin:16px 2px 8px; }
+
+/* رأس النهارده: تحية + تاريخ + شريحة حالة + أفاتار */
+.home-head { display:flex; align-items:center; gap:10px; padding:6px 2px 14px; }
+.home-head-txt { flex:1; min-width:0; }
+.home-greeting { font-size:1.35rem; font-weight:800; line-height:1.3; margin:0; }
+.home-head .home-date { margin:2px 0 0; font-size:.88rem; }
+.home-status-chip {
+  flex:0 0 auto; font-size:.75rem; font-weight:700; color:var(--primary);
+  background:var(--primary-soft); border-radius:999px; padding:5px 10px;
+  white-space:nowrap;
+}
+.home-avatar {
+  flex:0 0 42px; width:42px; height:42px; border-radius:50%;
+  display:flex; align-items:center; justify-content:center;
+  background:var(--primary); color:var(--on-primary);
+  font-size:1.05rem; font-weight:800;
+}
+
+/* هيرو الخطوة الجاية: سطح مظلّل ناعم وزر أساسي واحد */
+.home-hero {
+  background:linear-gradient(135deg, var(--primary-soft), var(--surface) 72%);
+  border:1px solid var(--border); border-radius:20px;
+  padding:22px 18px; margin-bottom:12px;
+  box-shadow:0 6px 18px rgba(18,128,95,.10);
+}
+:root[data-theme="dark"] .home-hero { box-shadow:none; }
+.home-hero .home-next-title { font-size:1.55rem; line-height:1.3; margin:0 0 6px; }
+.home-hero .home-next-sub { margin:0 0 18px; }
+.home-cta {
+  width:100%; min-height:56px; border-radius:14px; border:none;
+  background:var(--primary); color:var(--on-primary);
+  font-size:1.05rem; font-weight:800;
+  display:flex; align-items:center; justify-content:center; gap:8px;
+}
+.home-cta .ic { width:21px; height:21px; }
+
+/* كارتين ثانويين جنب بعض بأيقونة وعنوان ووصف */
+.home-secondary { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.home-action-card {
+  display:flex; align-items:center; gap:10px; text-align:start;
+  min-height:72px; padding:12px 14px; border-radius:16px;
+  background:var(--surface); border:1px solid var(--border);
+  color:var(--text); box-shadow:var(--shadow);
+}
+.home-action-txt { display:flex; flex-direction:column; min-width:0; }
+.home-action-txt strong { font-size:1rem; font-weight:800; line-height:1.35; }
+.home-action-txt small { font-size:.78rem; color:var(--muted); font-weight:600; }
+
+/* أرقام اليوم: 3 بلاطات، أرقام كبيرة في النص */
+.home-stat-row .stat-tiles { gap:10px; }
+.home-stat-row .stat-tile {
+  background:var(--surface); border:1px solid var(--border);
+  border-radius:16px; padding:14px 8px; box-shadow:var(--shadow);
+}
+.home-stat-row .stat-tile strong { font-size:1.45rem; }
+.home-stat-row .summary-notes { margin:8px 2px 0; }
+.home-stat-row .summary-empty {
+  background:var(--surface); border:1px dashed var(--border-strong);
+  border-radius:16px; padding:16px; text-align:center; color:var(--muted);
+  margin:0; font-weight:600;
+}
+
+/* شريط الأسبوع: أيام بنقط، النهاردة مميز، والمتسجل مملوء */
+.home-week-card { border-radius:18px; margin-top:16px; padding:16px; }
+.home-week-head { display:flex; align-items:baseline; justify-content:space-between; gap:10px; }
+.home-week-note { font-size:.8rem; color:var(--muted); font-weight:600; }
+.home-week { display:flex; gap:6px; margin-top:4px; }
+.home-week-day {
+  flex:1; display:flex; flex-direction:column; align-items:center; gap:5px;
+  padding:8px 0 6px; border-radius:14px; background:transparent;
+  color:var(--muted); font-weight:700; font-size:.85rem;
+}
+.home-week-day::after {
+  content:""; width:7px; height:7px; border-radius:50%;
+  background:var(--border-strong);
+}
+.home-week-day.done { background:var(--primary-soft); color:var(--primary); }
+.home-week-day.done::after { background:var(--primary); }
+.home-week-day.today { outline:2px solid var(--primary); outline-offset:-2px; color:var(--text); }
+.home-goal-line { margin:12px 2px 0; color:var(--muted); font-size:.88rem; font-weight:600; }
+.home-goal-line strong { color:var(--text); font-variant-numeric:tabular-nums; }
+
+/* مفاتيح تبديل بدل مربعات المتصفح الزرقا */
+input[type="checkbox"] {
+  appearance:none; -webkit-appearance:none;
+  width:48px; height:28px; min-height:28px; flex:0 0 auto;
+  border-radius:999px; border:1px solid var(--border-strong);
+  background:var(--surface2); position:relative; cursor:pointer;
+  padding:0; margin:0; vertical-align:middle;
+  transition:background-color .18s ease, border-color .18s ease;
+}
+input[type="checkbox"]::after {
+  content:""; position:absolute; top:2px; inset-inline-start:2px;
+  width:22px; height:22px; border-radius:50%;
+  background:var(--surface); border:1px solid var(--border-strong);
+  transition:transform .18s ease;
+}
+input[type="checkbox"]:checked { background:var(--primary); border-color:var(--primary); }
+input[type="checkbox"]:checked::after {
+  transform:translateX(-22px); background:var(--on-primary); border-color:transparent;
+}
+input[type="checkbox"]:focus-visible { outline:2px solid var(--primary); outline-offset:2px; }
+label:has(> input[type="checkbox"]) {
+  display:flex; align-items:center; gap:10px; min-height:48px; cursor:pointer;
+}
+
+/* انتقالات بتشتغل فعليًا: كلاس anim-in بيتحط من جديد مع كل ظهور
+   (الأنيميشن على العنصر نفسه ما بيتعادش لوحده بعد أول مرة) */
+.tab-page, .quick-add-sheet, .bottom-sheet-content { animation:none; }
+.tab-page.anim-in { animation:tab-in .18s ease; }
+.quick-add-sheet.anim-in, .bottom-sheet-content.anim-in {
+  animation:sheet-up .22s cubic-bezier(.2,.8,.25,1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .tab-page.anim-in, .quick-add-sheet.anim-in, .bottom-sheet-content.anim-in { animation:none; }
+  input[type="checkbox"], input[type="checkbox"]::after { transition:none; }
+}
+
+/* شيت الوجبة: سكرول داخلي نضيف وزر حفظ ثابت تحت */
+.bottom-sheet-content {
+  max-height:92dvh; scrollbar-width:thin;
+  scrollbar-color:var(--border-strong) transparent;
+}
+.bottom-sheet-content::-webkit-scrollbar { width:4px; }
+.bottom-sheet-content::-webkit-scrollbar-thumb {
+  background:var(--border-strong); border-radius:999px;
+}
+.bottom-sheet-content::-webkit-scrollbar-track { background:transparent; }
+.sheet-footer {
+  position:sticky; bottom:calc(-24px - env(safe-area-inset-bottom));
+  margin:14px -16px calc(-24px - env(safe-area-inset-bottom));
+  padding:12px 16px calc(16px + env(safe-area-inset-bottom));
+  background:var(--surface); border-top:1px solid var(--border);
+}

@@ -217,6 +217,7 @@ function openExerciseForm(exercise) {
   }
   woExerciseDeleteBtn.style.display = exercise ? "block" : "none";
   woExerciseFormSection.style.display = "block";
+  if (window.navLayerOpened) navLayerOpened("wo-exercise-form");
   woExerciseFormSection.scrollIntoView({ behavior: "smooth" });
   woExerciseOriginalName.focus();
 }
@@ -224,6 +225,7 @@ function openExerciseForm(exercise) {
 function closeExerciseForm() {
   woEditingExerciseId = null;
   woExerciseFormSection.style.display = "none";
+  if (window.navLayerClosed) navLayerClosed("wo-exercise-form");
 }
 
 async function saveExerciseForm() {
@@ -1199,6 +1201,7 @@ async function openSessionPage(sessionId) {
   if (startSection) startSection.style.display = "none";
   woSessionPage.style.display = "block";
   if (typeof showTab === "function") showTab("workouts");
+  if (window.navLayerOpened) navLayerOpened("wo-session");
   await renderSessionMetaLine();
   await renderSessionSets();
 }
@@ -1209,6 +1212,7 @@ function closeSessionPage() {
   releaseWorkoutWakeLock();
   woCurrentSessionId = null;
   woSessionPage.style.display = "none";
+  if (window.navLayerClosed) navLayerClosed("wo-session");
   const startSection = document.getElementById("wo-start-section");
   if (startSection) startSection.style.display = "none";
   woSessionsSection.style.display = "block";
@@ -1741,7 +1745,9 @@ if (woNewSessionBtn) {
 }
 const woStartFromLastBtn = document.getElementById("wo-start-from-last-btn");
 if (woStartFromLastBtn) woStartFromLastBtn.addEventListener("click", startFromLastSession);
-if (woSessionBackBtn) woSessionBackBtn.addEventListener("click", closeSessionPage);
+if (woSessionBackBtn) woSessionBackBtn.addEventListener("click", function () {
+  if (window.navRequestClose) navRequestClose("wo-session", closeSessionPage); else closeSessionPage();
+});
 if (woDeleteSessionBtn) woDeleteSessionBtn.addEventListener("click", deleteCurrentSession);
 if (woEndSessionBtn) woEndSessionBtn.addEventListener("click", endCurrentSession);
 [woSessionDate, woSessionGym, woSessionName, woSessionNotes].forEach(function (input) {
@@ -1803,6 +1809,7 @@ async function openExercisePicker(mode) {
   woPickerAddBox.style.display = "none";
   fillSelectOptions(woPickerNewEquipment, WORKOUT_EQUIPMENT_TYPES, WORKOUT_EQUIPMENT_TYPES[3]);
   woPickerModal.style.display = "flex";
+  if (window.navLayerOpened) navLayerOpened("wo-picker");
   woPickerCache = await loadExercisePickerData();
   await renderExercisePicker();
   woPickerSearch.focus();
@@ -1810,6 +1817,7 @@ async function openExercisePicker(mode) {
 
 function closeExercisePicker() {
   woPickerModal.style.display = "none";
+  if (window.navLayerClosed) navLayerClosed("wo-picker");
 }
 
 function pickerExerciseRow(exercise) {
@@ -1958,8 +1966,12 @@ if (woAddExerciseToSessionBtn) {
     openExercisePicker(session && session.dayId ? "extra" : "session");
   });
 }
-if (woPickerClose) woPickerClose.addEventListener("click", closeExercisePicker);
-if (woPickerBackdrop) woPickerBackdrop.addEventListener("click", closeExercisePicker);
+if (woPickerClose) woPickerClose.addEventListener("click", function () {
+  if (window.navRequestClose) navRequestClose("wo-picker", closeExercisePicker); else closeExercisePicker();
+});
+if (woPickerBackdrop) woPickerBackdrop.addEventListener("click", function () {
+  if (window.navRequestClose) navRequestClose("wo-picker", closeExercisePicker); else closeExercisePicker();
+});
 if (woPickerSearch) woPickerSearch.addEventListener("input", renderExercisePicker);
 if (woPickerNewSaveBtn) woPickerNewSaveBtn.addEventListener("click", savePickerNewExercise);
 
@@ -2142,6 +2154,7 @@ async function openSetSheet(exercise, editingSet) {
   }
   woSetSaveBtn.textContent = editingSet ? "حفظ التعديل" : "حفظ المجموعة";
   woSetModal.style.display = "flex";
+  if (window.navLayerOpened) navLayerOpened("wo-set");
   woSetWeight.focus();
 }
 
@@ -2149,6 +2162,7 @@ function closeSetSheet() {
   woSetModal.style.display = "none";
   woSetSheetExercise = null;
   woSetSheetEditingSet = null;
+  if (window.navLayerClosed) navLayerClosed("wo-set");
 }
 
 function readSetFormValues(prefix) {
@@ -2240,8 +2254,12 @@ if (woSetMode) {
     toggleRepsRows(woSetMode.value, woSetRepsBothRow, woSetRepsSidesRow);
   });
 }
-if (woSetClose) woSetClose.addEventListener("click", closeSetSheet);
-if (woSetBackdrop) woSetBackdrop.addEventListener("click", closeSetSheet);
+if (woSetClose) woSetClose.addEventListener("click", function () {
+  if (window.navRequestClose) navRequestClose("wo-set", closeSetSheet); else closeSetSheet();
+});
+if (woSetBackdrop) woSetBackdrop.addEventListener("click", function () {
+  if (window.navRequestClose) navRequestClose("wo-set", closeSetSheet); else closeSetSheet();
+});
 if (woSetSaveBtn) woSetSaveBtn.addEventListener("click", saveSetSheet);
 document.querySelectorAll(".wo-set-type-chip").forEach(function (chip) {
   chip.addEventListener("click", function () {
@@ -2296,12 +2314,14 @@ async function openFullSetEditor(set, exercise) {
   document.getElementById("wo-full-notes").value = set.notes || "";
   woSessionPage.style.display = "none";
   woSetEditorPage.style.display = "block";
+  if (window.navLayerOpened) navLayerOpened("wo-full-editor");
   window.scrollTo(0, 0);
 }
 
 function closeFullSetEditor() {
   woFullEditingSet = null;
   woSetEditorPage.style.display = "none";
+  if (window.navLayerClosed) navLayerClosed("wo-full-editor");
   woSessionPage.style.display = "block";
   renderSessionSets();
 }
@@ -2327,7 +2347,9 @@ if (woFullMode) {
     toggleRepsRows(woFullMode.value, woFullRepsBothRow, woFullRepsSidesRow);
   });
 }
-if (woSetEditorBackBtn) woSetEditorBackBtn.addEventListener("click", closeFullSetEditor);
+if (woSetEditorBackBtn) woSetEditorBackBtn.addEventListener("click", function () {
+  if (window.navRequestClose) navRequestClose("wo-full-editor", closeFullSetEditor); else closeFullSetEditor();
+});
 if (woFullSaveBtn) woFullSaveBtn.addEventListener("click", saveFullSetEditor);
 if (woFullDeleteBtn) {
   woFullDeleteBtn.addEventListener("click", async function () {
@@ -2572,11 +2594,16 @@ async function openExerciseHistory(exercise) {
     listBox.appendChild(list);
   }
   section.style.display = "block";
+  if (window.navLayerOpened) navLayerOpened("wo-history");
   section.scrollIntoView({ behavior: "smooth" });
 }
 const woHistoryBackBtn = document.getElementById("wo-history-back-btn");
 if (woHistoryBackBtn) woHistoryBackBtn.addEventListener("click", function () {
-  document.getElementById("wo-history-section").style.display = "none";
+  const hideHistory = function () {
+    document.getElementById("wo-history-section").style.display = "none";
+    if (window.navLayerClosed) navLayerClosed("wo-history");
+  };
+  if (window.navRequestClose) navRequestClose("wo-history", hideHistory); else hideHistory();
 });
 
 // حارس الشذوذ: شيت تأكيدي، عمره ما يمنع الحفظ.
@@ -2589,11 +2616,13 @@ function workoutConfirmOutlier(reason) {
     if (text) text.textContent = reason + ". ده تنبيه بس، تقدر تحفظ زي ما هو.";
     woOutlierResolve = resolve;
     modal.style.display = "flex";
+  if (window.navLayerOpened) navLayerOpened("wo-outlier");
   });
 }
 function workoutCloseOutlier(answer) {
   const modal = document.getElementById("wo-outlier-modal");
   if (modal) modal.style.display = "none";
+  if (window.navLayerClosed) navLayerClosed("wo-outlier");
   if (woOutlierResolve) { const resolve = woOutlierResolve; woOutlierResolve = null; resolve(answer); }
 }
 const woOutlierConfirmBtn = document.getElementById("wo-outlier-confirm-btn");
@@ -3028,6 +3057,7 @@ async function renderWorkoutDays() {
 
 async function openWorkoutDayEditor(dayId) {
   woEditingDayId = dayId;
+  if (window.navLayerOpened) navLayerOpened("wo-day-editor");
   await renderWorkoutDays();
   if (woDayEditor) woDayEditor.scrollIntoView({ behavior: "smooth" });
 }
@@ -3035,6 +3065,7 @@ async function openWorkoutDayEditor(dayId) {
 function closeWorkoutDayEditor() {
   woEditingDayId = null;
   if (woDayEditor) woDayEditor.style.display = "none";
+  if (window.navLayerClosed) navLayerClosed("wo-day-editor");
 }
 
 async function renderWorkoutDayEditor(exercisesById) {
@@ -3293,7 +3324,9 @@ if (woDayAddExerciseBtn) {
 }
 if (woDayDeleteBtn) woDayDeleteBtn.addEventListener("click", deleteWorkoutDay);
 if (woDayEditorCloseBtn) {
-  woDayEditorCloseBtn.addEventListener("click", closeWorkoutDayEditor);
+  woDayEditorCloseBtn.addEventListener("click", function () {
+    if (window.navRequestClose) navRequestClose("wo-day-editor", closeWorkoutDayEditor); else closeWorkoutDayEditor();
+  });
 }
 
 // ==========================================
@@ -3382,12 +3415,14 @@ async function openWorkoutStartScreen() {
   woSessionPage.style.display = "none";
   woStartSection.style.display = "block";
   if (typeof showTab === "function") showTab("workouts");
+  if (window.navLayerOpened) navLayerOpened("wo-start");
   await renderWorkoutStartScreen();
   woStartSection.scrollIntoView({ behavior: "smooth" });
 }
 
 function closeWorkoutStartScreen() {
   if (woStartSection) woStartSection.style.display = "none";
+  if (window.navLayerClosed) navLayerClosed("wo-start");
   woSessionsSection.style.display = "block";
   renderSessions();
 }
@@ -3521,7 +3556,9 @@ async function startWorkoutDaySession() {
   await maybeShowReturnMessage(sessionId);
 }
 
-if (woStartBackBtn) woStartBackBtn.addEventListener("click", closeWorkoutStartScreen);
+if (woStartBackBtn) woStartBackBtn.addEventListener("click", function () {
+  if (window.navRequestClose) navRequestClose("wo-start", closeWorkoutStartScreen); else closeWorkoutStartScreen();
+});
 if (woStartDayBtn) woStartDayBtn.addEventListener("click", startWorkoutDaySession);
 if (woStartFreeBtn) woStartFreeBtn.addEventListener("click", startFreeWorkoutSession);
 if (woStartLastBtn) woStartLastBtn.addEventListener("click", startFromLastSession);
