@@ -73,7 +73,7 @@ Weight record: `{ id, date: "YYYY-MM-DD", value: number (kg), condition: string,
 
 ## 6. Offline cache rules (critical)
 
-`sw.js` caches the app files listed in its `FILES` array under `CACHE_NAME` (currently `fit-app-v49`). Since v46 it is network-first for same-origin GET requests (fresh files when online, last cached copy when offline), installs with `cache: "reload"` requests, and `app.js` registers it with `updateViaCache: "none"`, checks for updates on load/online/visibility return, and reloads once if a new worker takes control within 30 seconds of page load.
+`sw.js` caches the app files listed in its `FILES` array under `CACHE_NAME` (currently `fit-app-v53`). Since v46 it is network-first for same-origin GET requests (fresh files when online, last cached copy when offline), installs with `cache: "reload"` requests, and `app.js` registers it with `updateViaCache: "none"`, checks for updates on load/online/visibility return, and reloads once if a new worker takes control within 30 seconds of page load.
 
 Every time you add, rename or change any app file:
 1. Add new files to the `FILES` array.
@@ -192,7 +192,7 @@ The full approved design is a 14-table design kept in the user's Claude project 
 - If you are not sure about something, ask. A wrong guess costs him more time than a question.
 
 
-## 10. Firebase cloud sync (owner-approved 2026-12-19, cache `fit-app-v49`)
+## 10. Firebase cloud sync (owner-approved 2026-12-19, cache `fit-app-v53`)
 
 - Project `fit-app-ahmed` (Spark free), Google Auth, authorized domain `ahmed-cs50-hub.github.io`, Firestore production in europe-west1. Rules are owner-only: `users/{uid}/records/{recordId}` and `users/{uid}/meta/{document=**}`. The web config in `sync.js` is public identifiers, not a secret. Never enable billing or public rules without owner approval.
 - Local IndexedDB remains the offline working copy. Every record in the 14 data tables carries a stable `syncId` and `updatedAt`; deletes create `syncTombstones` rows so deletions propagate and undo can revive a record. Cloud documents are `users/{uid}/records/{table_syncId}` with relation fields translated from numeric local IDs to syncIds (including saved-meal/workout-day `items`, session planned/skipped/extra arrays, and gym unavailable arrays). Missing relations become null/filtered, never invented.
@@ -201,3 +201,12 @@ The full approved design is a 14-table design kept in the user's Claude project 
 - Settings sync via `users/{uid}/meta/settings`, per key with timestamps: food reminder times, personal limits, rest settings, message settings, gym days, set-sheet return preference, rest targets (exercise syncIds), last workout day choice (split/day syncIds), and last gym (gym syncId). Device-only state is excluded: last tab, last backup date, seed flags, and daily dismissal flags.
 - Backups include record sync metadata plus `syncTombstones` and `exportedAt`; old backups without them still restore and never wipe absent tables. Restore creates tombstones for records removed by the restore so they do not resurrect from cloud, while a restored record older than its tombstone stays deleted at merge.
 - Sync runs on sign-in, online, visibility return, manual button, realtime listener, and debounced after local writes. Signing in never blocks offline logging. No analytics and no personal-data logging.
+
+## 11. UI/UX المعتمد (2026-12-19، cache `fit-app-v53`)
+
+- الوضعان: فاتح نظيف نهارًا وليلي رياضي هادي ليلًا، بنظام design tokens واحد في `style.css` (`--bg/--surface/--text/--muted/--primary/...`) و`data-theme` على `<html>`. لا ألوان ثابتة جديدة في CSS أو inline styles؛ استخدم المتغيرات. الأساسي الفاتح `#0f7a5c` (أغمق قليلًا من `#15936f` المعتمد عشان تباين النص الأبيض فوقه 5.3:1 بدل 3.86:1)، والليلي Mint `#5eead4` بنص `#06231d`. لا لايم `#c6f432`.
+- `theme.js`: إعداد محلي على الجهاز (`fitThemeV1`، مش متزامن) — تلقائي حسب الوقت (افتراضي فاتح 07:00–18:59 وليلي 19:00–06:59، قابل للتعديل في الإعدادات) أو فاتح/ليلي يدوي يغلب التلقائي. سكربت صغير في `<head>` يطبق الوضع قبل أول رسم، و`theme.js` يعيد الفحص كل دقيقة وعند الرجوع للتطبيق ويحدّث `theme-color`.
+- التنقل 4 تبويبات: النهارده (`tab-home`)، الأكل، التمرين، المزيد (`tab-more`) + زر إضافة مركزي (`floating-add-btn`، نفس سلوكه: في الأكل يفتح شيت الوجبة، في التمرين يبدأ جلسة حرة، غير كده قائمة الإضافة). التقرير (`tab-report`) والإعدادات (`tab-settings`) صفحات كاملة جوه المزيد، و`showTab` يعلّم تبويب المزيد نشطًا عندهما. لا Swipe بين التبويبات.
+- شاشة النهارده للفعل الجاي: سجّل أكل / ابدأ تمرين / سجّل وزن، ومعلومات وصفية ثانوية بس (سعرات اليوم، آخر وزن، الفرق عن الهدف، آخر تمرين، شريط أسبوع سبت–جمعة بعرض فقط). الناقص «—» أبدًا صفر، من غير ذنب أو توصيات. `refreshHome` في `nav.js`.
+- شيت المجموعة وضع جيم: steppers كبيرة للوزن والعدّات (بلطة 1، كجم 2.5، غيره 0.5، عدّات 1) مع كتابة يدوية متاحة، زر «حفظ المجموعة» كبير ثابت تحت، والتفاصيل مطوية زي ما هي.
+- أهداف لمس 48px+ للإجراءات الأساسية، تباين نص مهم 4.5:1+ في الوضعين، `color-scheme` لكل وضع عشان حقول التاريخ/الوقت، وsafe-area للشريط السفلي والشيتات. خط نظام عربي offline.

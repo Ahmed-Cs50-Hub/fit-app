@@ -1965,6 +1965,27 @@ const woSetMachine = document.getElementById("wo-set-machine");
 const woSetNotes = document.getElementById("wo-set-notes");
 const woSetSaveBtn = document.getElementById("wo-set-save-btn");
 
+// Steppers كبيرة لوضع الجيم: الخطوة حسب الوحدة، والكتابة اليدوية متاحة.
+document.querySelectorAll(".gym-step-btn").forEach(function (btn) {
+  btn.addEventListener("click", function () {
+    const input = document.getElementById(btn.dataset.stepTarget);
+    if (!input) return;
+    const dir = Number(btn.dataset.stepDir) || 1;
+    let step = 1;
+    if (input.id === "wo-set-weight") {
+      const unit = woSetUnit ? String(woSetUnit.value || "") : "";
+      if (unit.indexOf("بلط") !== -1 || unit === "plates") step = 1;
+      else if (unit.indexOf("كجم") !== -1 || unit === "kg") step = 2.5;
+      else step = 0.5;
+    }
+    const current = parseFloat(input.value);
+    const next = (isFinite(current) ? current : 0) + dir * step;
+    input.value = String(Math.round(next * 100) / 100);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    if (navigator.vibrate) { try { navigator.vibrate(10); } catch (e) {} }
+  });
+});
+
 let woSetSheetExercise = null;
 let woSetSheetType = "working";
 let woSetSheetEditingSet = null;
@@ -2100,7 +2121,7 @@ async function openSetSheet(exercise, editingSet) {
     warningBox.textContent = warning;
     warningBox.style.display = warning ? "block" : "none";
   }
-  woSetSaveBtn.textContent = editingSet ? "حفظ التعديل" : "حفظ";
+  woSetSaveBtn.textContent = editingSet ? "حفظ التعديل" : "حفظ المجموعة";
   woSetModal.style.display = "flex";
   woSetWeight.focus();
 }

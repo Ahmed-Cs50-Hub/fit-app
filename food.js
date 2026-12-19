@@ -1275,7 +1275,7 @@ async function showLoggedMeals() {
     const titleStrong = document.createElement("strong");
     titleStrong.textContent = nameStr;
     const titleSmall = document.createElement("small");
-    titleSmall.style.color = "#64748b";
+    titleSmall.style.color = "var(--muted)";
     titleSmall.textContent = " (" + occ.date + timeStr + ")";
     titleDiv.appendChild(titleStrong);
     titleDiv.appendChild(titleSmall);
@@ -1307,7 +1307,7 @@ async function showLoggedMeals() {
 
     const macroLine = document.createElement("div");
     macroLine.style.fontSize = "0.85rem";
-    macroLine.style.color = "#374151";
+    macroLine.style.color = "var(--text)";
     macroLine.style.marginTop = "4px";
     macroLine.textContent = formatMacroTotalsText(items);
     card.appendChild(macroLine);
@@ -1362,7 +1362,7 @@ async function showLoggedMeals() {
     if (occ.note) {
       const noteP = document.createElement("div");
       noteP.style.fontSize = "0.85rem";
-      noteP.style.color = "#6b7280";
+      noteP.style.color = "var(--muted)";
       noteP.style.marginTop = "4px";
       noteP.textContent = "ملاحظة: " + occ.note;
       card.appendChild(noteP);
@@ -1601,7 +1601,7 @@ async function showWeeklyView() {
       weekTotalCalories += summary.roundedCal;
       loggedDaysCount++;
     } else {
-      calCol.style.color = "#9ca3af";
+      calCol.style.color = "var(--muted)";
       calCol.style.fontSize = "0.85rem";
       calCol.textContent = "بدون تسجيل";
     }
@@ -1752,8 +1752,8 @@ function renderMealTypeChips() {
       chip.className = "saved-meal-chip";
       chip.textContent = type;
       if (selectedMealType === type) {
-        chip.style.background = "#0f766e";
-        chip.style.color = "#fff";
+        chip.style.background = "var(--primary)";
+        chip.style.color = "var(--on-primary)";
       }
       chip.addEventListener("click", function () {
         selectedMealType = selectedMealType === type ? "" : type;
@@ -2091,7 +2091,7 @@ function makeFastDishChip(dish, extraClass) {
   const strong = document.createElement("strong");
   strong.textContent = dish.name;
   const small = document.createElement("small");
-  small.style.color = "#64748b";
+  small.style.color = "var(--muted)";
   small.textContent = "(" + (dish.unit || "طبق") + " - " + (hasCal ? (dish.calories + " سعر") : "ناقص رقم") + ")";
 
   chip.appendChild(strong);
@@ -2128,7 +2128,7 @@ async function renderFastDishChips() {
   fastDishPickerChips.innerHTML = "";
 
   if (dishes.length === 0) {
-    fastDishPickerChips.innerHTML = '<span style="font-size:0.85rem;color:#94a3b8;padding:4px;">لسه مفيش أطباق، ضيفها من "الأطباق والأقسام"</span>';
+    fastDishPickerChips.innerHTML = '<span style="font-size:0.85rem;color:var(--muted);padding:4px;">لسه مفيش أطباق، ضيفها من "الأطباق والأقسام"</span>';
     return;
   }
 
@@ -2552,7 +2552,7 @@ function renderFastBasket() {
 
     let calSpan = "";
     if (itemCal !== null) {
-      calSpan = " <span style='color:#0f766e;font-size:0.85rem;font-weight:bold;'>(" + itemCal + " سعر)</span>";
+      calSpan = " <span style='color:var(--primary);font-size:0.85rem;font-weight:bold;'>(" + itemCal + " سعر)</span>";
     } else {
       calSpan = " <span class='badge-missing'>ناقص رقم</span>";
     }
@@ -2561,7 +2561,7 @@ function renderFastBasket() {
     const titleStrong = document.createElement("strong");
     titleStrong.textContent = item.label;
     const titleQty = document.createElement("small");
-    titleQty.style.color = "#64748b";
+    titleQty.style.color = "var(--muted)";
     titleQty.textContent = " [" + formatQuantityWithUnit(item.multiplier, item.unit || "طبقي") + "]";
     titleDiv.appendChild(titleStrong);
     titleDiv.appendChild(titleQty);
