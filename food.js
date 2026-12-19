@@ -1391,7 +1391,7 @@ async function showLoggedMeals() {
     saveAsMealBtn.type = "button";
     saveAsMealBtn.className = "saved-meal-chip";
     saveAsMealBtn.style.padding = "5px 10px";
-    saveAsMealBtn.textContent = "⭐ احفظها كوجبة";
+    saveAsMealBtn.textContent = "احفظها كوجبة متكررة";
     saveAsMealBtn.title = "حفظ هذه الوجبة كوجبة جاهزة للاستخدام بضغطة واحدة لاحقاً";
     const saveAsBox = document.createElement("div");
     saveAsBox.style.display = "none";
@@ -2162,8 +2162,8 @@ async function renderFastDishChips() {
 
   const recentDishes = fastPickerStats.recentIds.map(function (id) { return byId[id]; }).filter(Boolean);
   const frequentDishes = fastPickerStats.frequentIds.map(function (id) { return byId[id]; }).filter(Boolean);
-  addFastChipSection("🕘 آخر ما أكلت", recentDishes, "chip-recent");
-  addFastChipSection("⭐ الأكثر تكرارًا", frequentDishes, "chip-frequent");
+  addFastChipSection("آخر ما أكلت", recentDishes, "chip-recent");
+  addFastChipSection("الأكثر تكرارًا", frequentDishes, "chip-frequent");
 
   categories.sort(function (a, b) {
     return a.id - b.id;
@@ -2285,7 +2285,7 @@ async function renderFastSavedMeals() {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "saved-meal-chip";
-    btn.textContent = "⭐ " + meal.name;
+    btn.textContent = meal.name;
     btn.addEventListener("click", function () {
       addSavedMealToFastBasket(meal);
     });
@@ -2384,7 +2384,7 @@ function renderTextMealPreview() {
     head.className = "text-meal-row-head";
 
     const label = document.createElement("span");
-    const icon = row.status === "matched" ? "✅" : (row.status === "ambiguous" ? "❓" : "➕");
+    const icon = row.status === "matched" ? "✓" : (row.status === "ambiguous" ? "؟" : "+");
     const displayName = row.dish ? row.dish.name : row.rawName;
     const unitText = row.dish ? (" (" + formatQuantityWithUnit(row.quantity, row.dish.unit) + ")") : "";
     label.textContent = icon + " " + displayName + unitText;

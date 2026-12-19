@@ -1147,7 +1147,7 @@ async function renderSessions() {
     }
     info.appendChild(titleLine);
     const subParts = [];
-    if (session.name && session.name.trim() && session.date) subParts.push(session.date);
+    if (session.name && session.name.trim() && session.date && session.name.indexOf(session.date) === -1) subParts.push(session.date);
     if (session.gymId && gymsById[session.gymId]) subParts.push(gymsById[session.gymId].name);
     subParts.push(sessionSets.length === 0 ? "جلسة فاضية — لسه ما اتسجلش فيها مجموعات"
       : exerciseCount + " تمرين · " + sessionSets.length + " مجموعة");
@@ -1155,6 +1155,7 @@ async function renderSessions() {
     if (duration) subParts.push("المدة " + duration);
     info.appendChild(workoutEl("div", "dish-sub", subParts.join(" · ")));
     item.appendChild(info);
+    item.appendChild(workoutEl("span", "more-chevron"));
     item.style.cursor = "pointer";
     item.addEventListener("click", function () { openSessionPage(session.id); });
     list.appendChild(item);
@@ -3450,7 +3451,7 @@ async function renderWorkoutStartScreen() {
   }
   splitDays.forEach(function (day) {
     const card = workoutEl("button",
-      "secondary-btn" + (day.id === woSelectedDayId ? " wo-chip-active" : ""));
+      "secondary-btn wo-day-card" + (day.id === woSelectedDayId ? " wo-chip-active" : ""));
     card.type = "button";
     card.style.width = "100%";
     card.style.marginTop = "8px";

@@ -1462,3 +1462,64 @@ input:focus, select:focus, textarea:focus { outline:2px solid var(--primary); ou
 .delete-btn, .edit-btn { border-radius:999px; }
 details { border-radius:14px; }
 .theme-mode-btn { border-radius:12px; min-height:48px; }
+
+/* ===== v61: إصلاحات فحص v60 البصري ===== */
+/* أيقونات SVG ما تكبرش أبدًا حتى لو CSS قديم وصل قبل HTML الجديد */
+svg.ic { width:23px; height:23px; max-width:28px; max-height:28px; }
+svg { max-width:100%; }
+
+/* الشريط السفلي: مساحة أمان تحت التسميات فما تتقصش */
+main { padding-bottom:calc(122px + env(safe-area-inset-bottom)); }
+#bottom-nav { padding:8px 10px calc(12px + env(safe-area-inset-bottom)); }
+#bottom-nav button[data-tab] { min-height:58px; padding:6px 2px 8px; }
+#bottom-nav button[data-tab] span { line-height:1.45; padding-bottom:1px; }
+.quick-add-sheet { padding:20px 16px calc(24px + env(safe-area-inset-bottom)); }
+.bottom-sheet-content { padding-bottom:calc(24px + env(safe-area-inset-bottom)); }
+
+/* سهم الرجوع في RTL يشاور يمين، مرسوم CSS عشان ما ينعكسش بالـbidi */
+.sub-back-btn { display:inline-flex; align-items:center; gap:8px; }
+.back-chevron {
+  width:10px; height:10px; flex:0 0 auto;
+  border-top:2.5px solid var(--muted); border-right:2.5px solid var(--muted);
+  transform:rotate(45deg);
+}
+
+/* المزيد: صفوف بيضاء/سطحية على خلفية التطبيق مش مملوءة أخضر */
+#tab-more section { background:transparent; border:none; box-shadow:none; padding-inline:2px; }
+.more-item { background:var(--surface); box-shadow:var(--shadow); }
+
+/* التمرين والتقرير: صفوف كروت ناعمة زي الرئيسية */
+.wo-list { display:flex; flex-direction:column; gap:8px; }
+.wo-row {
+  background:var(--surface2); border:1px solid var(--border);
+  border-radius:14px; padding:12px 14px; min-height:56px;
+}
+.wo-row:last-child { border-bottom:1px solid var(--border); }
+.wo-row .dish-info { flex:1; min-width:0; }
+.wo-group-title { text-align:start; unicode-bidi:plaintext; }
+.wo-day-card { text-align:start; }
+.wo-day-card strong { display:block; unicode-bidi:plaintext; text-align:start; }
+.dish-sub { unicode-bidi:plaintext; }
+.report-list { list-style:none; margin:6px 0; padding:0; display:flex; flex-direction:column; gap:6px; }
+.report-list li, .report-line {
+  background:var(--surface2); border:1px solid var(--border);
+  border-radius:12px; padding:10px 12px; margin:0 0 6px;
+  unicode-bidi:plaintext;
+}
+.report-week-nav button { min-height:48px; border-radius:12px; }
+
+/* كروت أرقام في النص وحقول تاريخ/وقت هادية */
+.stat-tile { align-items:center; justify-content:center; text-align:center; }
+.stat-tile span, .stat-tile strong, .stat-tile small { text-align:center; }
+input[type="date"], input[type="time"] {
+  direction:ltr; text-align:center; letter-spacing:0;
+  font-family:inherit; font-variant-numeric:tabular-nums;
+}
+
+/* انتقالات باينة وناعمة */
+@keyframes tab-in { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:none; } }
+.tab-page { animation:tab-in .18s ease; }
+.quick-add-sheet, .bottom-sheet-content { animation:sheet-up .22s cubic-bezier(.2,.8,.25,1); }
+@media (prefers-reduced-motion: reduce) {
+  .tab-page, .quick-add-sheet, .bottom-sheet-content { animation:none; }
+}

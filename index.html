@@ -37,9 +37,9 @@
         <h2 class="home-next-title" id="home-next-title">سجّل أول حاجة النهاردة</h2>
         <p class="home-next-sub" id="home-next-sub">وجبة أو تمرين أو وزن — اللي يناسبك دلوقتي.</p>
         <div class="home-actions">
-          <button type="button" id="home-meal-btn" class="home-action primary-action"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/></svg> سجّل أكل</button>
-          <button type="button" id="home-workout-btn" class="home-action"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 8v8M4.5 10v4M17 8v8M19.5 10v4M7 12h10"/></svg> ابدأ تمرين</button>
-          <button type="button" id="home-weight-btn" class="home-action"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 20a9 9 0 1 1 12 0z"/><path d="M12 13l3-3.5"/></svg> سجّل وزن</button>
+          <button type="button" id="home-meal-btn" class="home-action primary-action"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/></svg> سجّل أكل</button>
+          <button type="button" id="home-workout-btn" class="home-action"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 8v8M4.5 10v4M17 8v8M19.5 10v4M7 12h10"/></svg> ابدأ تمرين</button>
+          <button type="button" id="home-weight-btn" class="home-action"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 20a9 9 0 1 1 12 0z"/><path d="M12 13l3-3.5"/></svg> سجّل وزن</button>
         </div>
         <div class="home-stats">
           <div class="home-stat home-stat-wide"><span>أكل اليوم</span><div id="today-calories-summary">—</div></div>
@@ -251,7 +251,7 @@
           </form>
 
           <label style="margin-top: 16px;">بحث في الأطباق
-            <input type="text" id="dish-search" placeholder="🔍 اكتب اسم الطبق للبحث...">
+            <input type="text" id="dish-search" placeholder="اكتب اسم الطبق للبحث...">
           </label>
           <ul id="dish-list"></ul>
         </section>
@@ -277,7 +277,7 @@
 
           <!-- تقييم الأكل Placeholder لحد ما يمر 14 يوم تسجيل -->
           <div id="weekly-verdict-box" style="margin-top: 12px; padding: 12px; background: var(--warn-soft); border: 1px solid var(--warn-border); border-radius: 8px; color: var(--warn); font-size: 0.9rem;">
-            <strong>💡 تقييم الأكل والحد اليومي:</strong>
+            <strong>تقييم الأكل والحد اليومي:</strong>
             <p id="weekly-verdict-text" style="margin: 4px 0 0;">لسه بدري (التقييم وحد السعرات بيظهروا بعد أسبوعين من تسجيل الأكل).</p>
           </div>
         </section>
@@ -294,7 +294,7 @@
             <h3 style="margin: 0 0 8px;">أكلات بتتكرر وأرقامها تقدير</h3>
             <ul id="weigh-once-list"></ul>
           </div>
-          <button type="button" id="copy-needs-numbers-btn" style="margin-bottom: 12px;">📋 نسخ القائمة</button>
+          <button type="button" id="copy-needs-numbers-btn" style="margin-bottom: 12px;">نسخ القائمة</button>
           <textarea id="copy-needs-fallback" readonly style="display: none; width: 100%; min-height: 110px; margin-bottom: 12px;"></textarea>
           <ul id="needs-numbers-list"></ul>
         </section>
@@ -456,7 +456,7 @@
 
       <section id="wo-exercises-section">
         <h2>مكتبة التمارين</h2>
-        <input type="text" id="wo-exercise-search" placeholder="🔍 ابحث باسم التمرين أو العضلة...">
+        <input type="text" id="wo-exercise-search" placeholder="ابحث باسم التمرين أو العضلة...">
         <div id="wo-exercise-list"></div>
         <button type="button" id="wo-add-exercise-btn" style="margin-top: 12px;">+ تمرين جديد</button>
       </section>
@@ -513,15 +513,15 @@
 
     <!-- تاب: التقرير -->
     <div class="tab-page" id="tab-report">
-      <div class="subpage-head"><button type="button" class="sub-back-btn">› المزيد</button><h2>التقرير الأسبوعي</h2></div>
+      <div class="subpage-head"><button type="button" class="sub-back-btn"><span class="back-chevron" aria-hidden="true"></span><span>المزيد</span></button><h2>التقرير الأسبوعي</h2></div>
       <section>
         <div class="report-week-nav">
-          <button type="button" id="report-prev-week-btn">◀ الأسبوع السابق</button>
+          <button type="button" id="report-prev-week-btn" class="secondary-btn">الأسبوع السابق</button>
           <span id="report-week-label"></span>
-          <button type="button" id="report-next-week-btn">الأسبوع التالي ▶</button>
+          <button type="button" id="report-next-week-btn">الأسبوع التالي</button>
         </div>
         <button type="button" id="report-this-week-btn" class="cancel-btn">هذا الأسبوع</button>
-        <button type="button" id="report-copy-summary-btn">📋 نسخ ملخص الأسبوع</button>
+        <button type="button" id="report-copy-summary-btn">نسخ ملخص الأسبوع</button>
         <textarea id="report-summary-fallback" readonly style="display: none; width: 100%; margin-top: 8px;" rows="10"></textarea>
       </section>
       <section>
@@ -548,7 +548,7 @@
 
     <!-- تاب: الإعدادات -->
     <div class="tab-page" id="tab-settings">
-      <div class="subpage-head"><button type="button" class="sub-back-btn">› المزيد</button><h2>الإعدادات</h2></div>
+      <div class="subpage-head"><button type="button" class="sub-back-btn"><span class="back-chevron" aria-hidden="true"></span><span>المزيد</span></button><h2>الإعدادات</h2></div>
       <section id="appearance-section">
         <h2>المظهر</h2>
         <p class="dish-sub">فاتح نظيف نهارًا وليلي رياضي هادي ليلًا. الاختيار ده على الجهاز ده بس.</p>
@@ -740,13 +740,13 @@
       <section>
         <h2>المزيد</h2>
         <div class="more-menu">
-          <button type="button" class="more-item" data-open-tab="report"><span class="more-ic"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-8M21 20H3"/></svg></span><span class="more-txt"><strong>التقرير الأسبوعي</strong><small>أكل وتمرين ووزن</small></span><span class="more-chevron" aria-hidden="true"></span></button>
-          <button type="button" class="more-item" data-open-tab="workouts" data-scroll-to="wo-days-section"><span class="more-ic"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="6" width="16" height="14" rx="2"/><path d="M4 10.5h16M8.5 4v4M15.5 4v4"/></svg></span><span class="more-txt"><strong>أيام التمرين</strong><small>الأنظمة والقوالب</small></span><span class="more-chevron" aria-hidden="true"></span></button>
-          <button type="button" class="more-item" data-open-tab="workouts" data-scroll-to="wo-exercises-section"><span class="more-ic"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h13v16H5z"/><path d="M5 4v16M9 8h6"/></svg></span><span class="more-txt"><strong>مكتبة التمارين</strong><small>كل التمارين المسجلة</small></span><span class="more-chevron" aria-hidden="true"></span></button>
-          <button type="button" class="more-item" data-open-tab="food" data-subnav="subnav-dishes-btn"><span class="more-ic"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/></svg></span><span class="more-txt"><strong>الأطباق والأقسام</strong><small>ومحتاجة أرقام</small></span><span class="more-chevron" aria-hidden="true"></span></button>
-          <button type="button" class="more-item" data-open-tab="settings" data-scroll-to="cloud-sync-section"><span class="more-ic"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6.2 8.6 4.5 4.5 0 0 0 7 18z"/></svg></span><span class="more-txt"><strong>المزامنة السحابية</strong><small>حساب Google وحالة المزامنة</small></span><span class="more-chevron" aria-hidden="true"></span></button>
-          <button type="button" class="more-item" data-open-tab="settings" data-scroll-to="backup"><span class="more-ic"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v10M8 10.5 12 14.5l4-4"/><path d="M4.5 19.5h15"/></svg></span><span class="more-txt"><strong>النسخة الاحتياطية</strong><small>تصدير واستيراد بياناتك</small></span><span class="more-chevron" aria-hidden="true"></span></button>
-          <button type="button" class="more-item" data-open-tab="settings"><span class="more-ic"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3M6 6l2.1 2.1M15.9 15.9 18 18M18 6l-2.1 2.1M8.1 15.9 6 18"/></svg></span><span class="more-txt"><strong>الإعدادات</strong><small>المظهر والتذكيرات والجيمات</small></span><span class="more-chevron" aria-hidden="true"></span></button>
+          <button type="button" class="more-item" data-open-tab="report"><span class="more-ic"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-8M21 20H3"/></svg></span><span class="more-txt"><strong>التقرير الأسبوعي</strong><small>أكل وتمرين ووزن</small></span><span class="more-chevron" aria-hidden="true"></span></button>
+          <button type="button" class="more-item" data-open-tab="workouts" data-scroll-to="wo-days-section"><span class="more-ic"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="6" width="16" height="14" rx="2"/><path d="M4 10.5h16M8.5 4v4M15.5 4v4"/></svg></span><span class="more-txt"><strong>أيام التمرين</strong><small>الأنظمة والقوالب</small></span><span class="more-chevron" aria-hidden="true"></span></button>
+          <button type="button" class="more-item" data-open-tab="workouts" data-scroll-to="wo-exercises-section"><span class="more-ic"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h13v16H5z"/><path d="M5 4v16M9 8h6"/></svg></span><span class="more-txt"><strong>مكتبة التمارين</strong><small>كل التمارين المسجلة</small></span><span class="more-chevron" aria-hidden="true"></span></button>
+          <button type="button" class="more-item" data-open-tab="food" data-subnav="subnav-dishes-btn"><span class="more-ic"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/></svg></span><span class="more-txt"><strong>الأطباق والأقسام</strong><small>الأطباق والأقسام والأكلات محتاجة أرقام</small></span><span class="more-chevron" aria-hidden="true"></span></button>
+          <button type="button" class="more-item" data-open-tab="settings" data-scroll-to="cloud-sync-section"><span class="more-ic"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6.2 8.6 4.5 4.5 0 0 0 7 18z"/></svg></span><span class="more-txt"><strong>المزامنة السحابية</strong><small>حساب Google وحالة المزامنة</small></span><span class="more-chevron" aria-hidden="true"></span></button>
+          <button type="button" class="more-item" data-open-tab="settings" data-scroll-to="backup"><span class="more-ic"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v10M8 10.5 12 14.5l4-4"/><path d="M4.5 19.5h15"/></svg></span><span class="more-txt"><strong>النسخة الاحتياطية</strong><small>تصدير واستيراد بياناتك</small></span><span class="more-chevron" aria-hidden="true"></span></button>
+          <button type="button" class="more-item" data-open-tab="settings"><span class="more-ic"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3M6 6l2.1 2.1M15.9 15.9 18 18M18 6l-2.1 2.1M8.1 15.9 6 18"/></svg></span><span class="more-txt"><strong>الإعدادات</strong><small>المظهر والتذكيرات والجيمات</small></span><span class="more-chevron" aria-hidden="true"></span></button>
         </div>
       </section>
     </div>
@@ -755,11 +755,11 @@
 
   <!-- الشريط السفلي -->
   <nav id="bottom-nav">
-    <button type="button" data-tab="home"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.5 12 4l8 7.5"/><path d="M6.5 10v9h11v-9"/><path d="M10 19v-5h4v5"/></svg><span>النهارده</span></button>
-    <button type="button" data-tab="food"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/></svg><span>الأكل</span><span id="food-reminder-dot" class="tab-dot" style="display: none;"></span></button>
+    <button type="button" data-tab="home"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.5 12 4l8 7.5"/><path d="M6.5 10v9h11v-9"/><path d="M10 19v-5h4v5"/></svg><span>النهارده</span></button>
+    <button type="button" data-tab="food"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/></svg><span>الأكل</span><span id="food-reminder-dot" class="tab-dot" style="display: none;"></span></button>
     <button type="button" id="floating-add-btn" aria-label="إضافة سريعة">+</button>
-    <button type="button" data-tab="workouts"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 8v8M4.5 10v4M17 8v8M19.5 10v4M7 12h10"/></svg><span>التمرين</span></button>
-    <button type="button" data-tab="more"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg><span>المزيد</span><span id="settings-backup-dot" class="tab-dot" style="display: none;"></span></button>
+    <button type="button" data-tab="workouts"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 8v8M4.5 10v4M17 8v8M19.5 10v4M7 12h10"/></svg><span>التمرين</span></button>
+    <button type="button" data-tab="more"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg><span>المزيد</span><span id="settings-backup-dot" class="tab-dot" style="display: none;"></span></button>
   </nav>
 
   <!-- شيت الإضافة السريعة -->
@@ -767,9 +767,9 @@
     <div id="quick-add-backdrop" class="quick-add-backdrop"></div>
     <div class="quick-add-sheet">
       <h3 style="margin: 0 0 14px; text-align: center;">إضافة سريعة</h3>
-      <button type="button" id="qa-weight-btn" class="quick-add-opt"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 20a9 9 0 1 1 12 0z"/><path d="M12 13l3-3.5"/></svg> تسجيل وزن</button>
-      <button type="button" id="qa-meal-btn" class="quick-add-opt"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/></svg> تسجيل وجبة</button>
-      <button type="button" id="qa-workout-btn" class="quick-add-opt"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 8v8M4.5 10v4M17 8v8M19.5 10v4M7 12h10"/></svg> تسجيل تمرين</button>
+      <button type="button" id="qa-weight-btn" class="quick-add-opt"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 20a9 9 0 1 1 12 0z"/><path d="M12 13l3-3.5"/></svg> تسجيل وزن</button>
+      <button type="button" id="qa-meal-btn" class="quick-add-opt"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/></svg> تسجيل وجبة</button>
+      <button type="button" id="qa-workout-btn" class="quick-add-opt"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 8v8M4.5 10v4M17 8v8M19.5 10v4M7 12h10"/></svg> تسجيل تمرين</button>
       <button type="button" id="qa-close-btn" class="cancel-btn" style="margin-top: 8px;">إلغاء</button>
     </div>
   </div>
@@ -809,7 +809,7 @@
       <div id="fast-shared-content">
       <!-- كتابة الوجبة كلها مرة واحدة -->
       <details id="fast-text-meal-details" style="margin-bottom: 10px; background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px;">
-        <summary style="cursor: pointer; font-size: 0.9rem; color: var(--primary); font-weight: bold;">✍️ اكتب أكلك كله</summary>
+        <summary style="cursor: pointer; font-size: 0.9rem; color: var(--primary); font-weight: bold;">اكتب أكلك كله</summary>
         <div style="margin-top: 8px;">
           <input type="text" id="fast-text-meal-input" placeholder="اكتب أكلك كله: عيش 1 طعمية 3 بيض 3 لفت 3" style="margin-bottom: 6px;">
           <button type="button" id="fast-text-meal-parse-btn" class="secondary-btn" style="width: 100%; margin: 0;">فهّم</button>
@@ -829,13 +829,13 @@
 
       <!-- صف الوجبات المحفوظة السريع -->
       <div id="fast-saved-meals-box" style="margin-bottom: 10px; display: none;">
-        <div style="font-size: 0.85rem; color: var(--primary); font-weight: bold; margin-bottom: 4px;">⭐ وجباتي المحفوظة (ضغطة واحدة):</div>
+        <div style="font-size: 0.85rem; color: var(--primary); font-weight: bold; margin-bottom: 4px;">وجباتي المحفوظة (ضغطة واحدة):</div>
         <div id="fast-saved-meals-row" style="display: flex; gap: 6px; overflow-x: auto; padding: 2px 0;"></div>
       </div>
 
       <!-- خانة اختيار الأطباق السريع -->
       <div style="margin-bottom: 8px;">
-        <input type="text" id="fast-dish-search" placeholder="🔍 اضغط أو ابحث لاختيار الأكل..." style="margin-bottom: 6px;">
+        <input type="text" id="fast-dish-search" placeholder="اضغط أو ابحث لاختيار الأكل..." style="margin-bottom: 6px;">
         <div id="fast-dish-picker-chips" class="fast-dish-chips"></div>
       </div>
 
@@ -888,7 +888,7 @@
         <h3 style="margin: 0; font-size: 1.1rem; color: var(--primary);">اختار تمرين</h3>
         <button type="button" id="wo-picker-close" class="sheet-close-btn" aria-label="إغلاق">✕</button>
       </div>
-      <input type="text" id="wo-picker-search" placeholder="🔍 ابحث عن تمرين..." style="margin: 10px 0 6px;">
+      <input type="text" id="wo-picker-search" placeholder="ابحث عن تمرين..." style="margin: 10px 0 6px;">
       <div id="wo-picker-alternatives"></div>
       <div id="wo-picker-list"></div>
       <div id="wo-picker-add-box" style="display: none; margin-top: 10px; background: var(--surface2); border: 1px dashed var(--border-strong); border-radius: 8px; padding: 10px;">
