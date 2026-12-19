@@ -1,12 +1,12 @@
 // backup.js — حفظ واسترجاع نسخة احتياطية لكافة بيانات التطبيق
 
 // نسخة التطبيق المعروضة في الإعدادات (نفس رقم كاش sw.js).
-const APP_VERSION = "fit-app-v42";
+const APP_VERSION = "fit-app-v45";
 
 // كل جداول البيانات اللي النسخة الاحتياطية بتشملها.
 const BACKUP_TABLES = ["weights", "categories", "dishes", "eatingOccasions",
   "occasionItems", "savedMeals", "gyms", "machines", "plateConversion",
-  "exercises", "sessions", "sets", "painLogs"];
+  "exercises", "sessions", "sets", "painLogs", "splits", "workoutDays"];
 
 // الجداول اللي هتتسترجع من ملف: الأوزان دايمًا، وأي جدول موجود كمصفوفة في الملف.
 // الجدول الغائب في باك أب قديم ما بيتمسحش من البيانات الحالية.
@@ -127,7 +127,9 @@ async function buildBackupData() {
     restTargets: (typeof loadRestTargets === "function") ? loadRestTargets() : undefined,
     restSettings: (typeof loadRestSettings === "function") ? loadRestSettings() : undefined,
     messageSettings: (typeof loadWorkoutMessageSettings === "function") ? loadWorkoutMessageSettings() : undefined,
-    gymDays: (typeof loadGymDaySettings === "function") ? loadGymDaySettings() : undefined
+    gymDays: (typeof loadGymDaySettings === "function") ? loadGymDaySettings() : undefined,
+    workoutDayChoice: (typeof loadWorkoutDayChoice === "function") ? loadWorkoutDayChoice() : undefined,
+    setSheetReturnToList: (typeof loadSetSheetReturnToList === "function") ? loadSetSheetReturnToList() : undefined
   };
   for (const table of BACKUP_TABLES) {
     data[table] = db[table] ? await db[table].toArray() : [];
@@ -253,6 +255,14 @@ importFile.addEventListener("change", async function () {
       saveWorkoutMessageSettings(data.messageSettings);
       if (typeof initWorkoutMessageSettings === "function") initWorkoutMessageSettings();
     }
+    if (typeof data.setSheetReturnToList === "boolean" &&
+        typeof saveSetSheetReturnToList === "function") {
+      saveSetSheetReturnToList(data.setSheetReturnToList);
+      if (typeof initSetSheetReturnSetting === "function") initSetSheetReturnSetting();
+    }
+    if (data.workoutDayChoice && typeof saveWorkoutDayChoice === "function") {
+      saveWorkoutDayChoice(data.workoutDayChoice);
+    }
     if (data.gymDays && typeof saveGymDaySettings === "function") {
       saveGymDaySettings(data.gymDays);
       if (typeof initGymDaySettingsUI === "function") initGymDaySettingsUI();
@@ -275,6 +285,7 @@ importFile.addEventListener("change", async function () {
     if (typeof renderGyms === "function") await renderGyms();
     if (typeof renderMachines === "function") await renderMachines();
     if (typeof renderSessions === "function") await renderSessions();
+    if (typeof renderWorkoutDays === "function") await renderWorkoutDays();
     if (typeof renderGymDayCard === "function") await renderGymDayCard();
     if (typeof renderReport === "function") await renderReport();
 

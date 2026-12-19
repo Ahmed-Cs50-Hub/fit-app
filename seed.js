@@ -186,6 +186,128 @@ async function seedWorkoutsOnce() {
   markWorkoutSeedDone();
 }
 
+
+// ==========================================
+// بذرة أيام التمرين (Slice 5 D2) — مرة واحدة بس.
+// دي قوائم المالك وترتيب البداية بس، والتطبيق ما بيقترحش ترتيب أو يوم.
+// ==========================================
+function workoutDayKeyRange(first, last) {
+  const keys = [];
+  for (let n = first; n <= last; n++) {
+    keys.push("E" + String(n).padStart(2, "0"));
+  }
+  return keys;
+}
+
+const WORKOUT_DAY_SEED_SYSTEMS = [
+  {
+    name: "Anterior / Posterior",
+    days: [
+      { name: "Anterior", keys: workoutDayKeyRange(1, 21) },
+      { name: "Posterior", keys: workoutDayKeyRange(22, 36) }
+    ]
+  },
+  {
+    name: "Push / Pull / Legs",
+    days: [
+      { name: "Push", keys: workoutDayKeyRange(5, 15).concat(["E20", "E21", "E31", "E32"]) },
+      { name: "Pull", keys: workoutDayKeyRange(1, 4).concat(
+        ["E22", "E23", "E24", "E25"], workoutDayKeyRange(26, 28),
+        ["E34", "E35", "E36"]) },
+      { name: "Legs", keys: workoutDayKeyRange(16, 19).concat(["E29", "E30", "E33"]) }
+    ]
+  }
+];
+
+function workoutDaysSeedDone() {
+  try {
+    return localStorage.getItem("workoutDaysSeedDoneV1") === "1";
+  } catch (e) {
+    return false;
+  }
+}
+
+function markWorkoutDaysSeedDone() {
+  try {
+    localStorage.setItem("workoutDaysSeedDoneV1", "1");
+  } catch (e) {}
+}
+
+// يحوّل مفاتيح E01..E36 لصفوف أيام جاهزة، ويسيب أي تمرين مش موجود في المكتبة.
+function workoutDaySeedRows(exercisesByLegacyKey) {
+  return WORKOUT_DAY_SEED_SYSTEMS.map(function (system, systemIndex) {
+    return {
+      name: system.name,
+      sortOrder: systemIndex + 1,
+      days: system.days.map(function (day, dayIndex) {
+        return {
+          name: day.name,
+          sortOrder: dayIndex + 1,
+          items: day.keys
+            .filter(function (key) { return !!exercisesByLegacyKey[key]; })
+            .map(function (key) { return { exerciseId: exercisesByLegacyKey[key].id }; })
+        };
+      })
+    };
+  });
+}
+
+async function seedWorkoutDaysOnce() {
+  if (!db.splits || !db.workoutDays || workoutDaysSeedDone()) {
+    return { seeded: false, counts: [] };
+  }
+
+  let shouldMarkDone = true;
+  let seeded = false;
+  const counts = [];
+
+  await db.transaction("rw", [db.exercises, db.splits, db.workoutDays], async function () {
+    const splitCount = await db.splits.count();
+    const dayCount = await db.workoutDays.count();
+    if (splitCount > 0 || dayCount > 0) return;
+
+    const exercises = await db.exercises.toArray();
+    const byLegacyKey = {};
+    exercises.forEach(function (exercise) {
+      if (exercise.legacyKey) byLegacyKey[exercise.legacyKey] = exercise;
+    });
+    const systems = workoutDaySeedRows(byLegacyKey);
+    const mappedCount = systems.reduce(function (total, system) {
+      return total + system.days.reduce(function (dayTotal, day) {
+        return dayTotal + day.items.length;
+      }, 0);
+    }, 0);
+
+    // لو المكتبة لسه فاضية خالص، ما نحرقش البذرة؛ هنحاول تاني بعد ما التمارين تظهر.
+    if (mappedCount === 0) {
+      shouldMarkDone = false;
+      return;
+    }
+
+    for (const system of systems) {
+      const splitId = await db.splits.add({
+        name: system.name,
+        sortOrder: system.sortOrder
+      });
+      for (const day of system.days) {
+        await db.workoutDays.add({
+          name: day.name,
+          splitId: splitId,
+          sortOrder: day.sortOrder,
+          items: day.items
+        });
+        counts.push(day.items.length);
+      }
+    }
+    seeded = true;
+  });
+
+  if (shouldMarkDone) markWorkoutDaysSeedDone();
+  return { seeded: seeded, counts: counts };
+}
+
 const workoutSeedPromise = seedWorkoutsOnce()
+  .catch(function () {})
+  .then(function () { return seedWorkoutDaysOnce(); })
   .then(function () { return showWorkoutCounts(); })
   .catch(function () { return showWorkoutCounts(); });

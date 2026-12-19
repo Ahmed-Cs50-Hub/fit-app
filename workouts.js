@@ -265,6 +265,22 @@ async function deleteExerciseFromLibrary() {
       " مجموعة مسجلة، فمش هيتمسح عشان سجلك ما يضيعش", false, null);
     return;
   }
+  const templateDays = db.workoutDays ? await db.workoutDays.toArray() : [];
+  const usedInTemplate = templateDays.some(function (day) {
+    return (day.items || []).some(function (item) { return item.exerciseId === exercise.id; });
+  });
+  const allSessions = await db.sessions.toArray();
+  const usedInPlan = allSessions.some(function (session) {
+    return (session.plannedExerciseIds || []).indexOf(exercise.id) !== -1;
+  });
+  const allGyms = await db.gyms.toArray();
+  const markedUnavailable = allGyms.some(function (gym) {
+    return (gym.unavailableExerciseIds || []).indexOf(exercise.id) !== -1;
+  });
+  if (usedInTemplate || usedInPlan || markedUnavailable) {
+    showFastToast("التمرين ده موجود في يوم تمرين أو جلسة أو متعلم مش متاح في جيم، فمش هيتمسح عشان قوائمك ما تبوظش", false, null);
+    return;
+  }
   if (!confirm("تمسح تمرين «" + exerciseDisplayName(exercise) + "» من المكتبة؟")) return;
 
   await db.transaction("rw", db.exercises, async function () {
@@ -660,6 +676,7 @@ async function initWorkoutScreens() {
   await renderMachines();
   await openMachineForm(null);
   if (typeof renderSessions === "function") await renderSessions();
+  if (typeof renderWorkoutDays === "function") await renderWorkoutDays();
 }
 
 initWorkoutScreens();
@@ -1158,6 +1175,8 @@ async function openSessionPage(sessionId) {
   woSessionName.value = session.name || "";
   woSessionNotes.value = session.notes || "";
   woSessionsSection.style.display = "none";
+  const startSection = document.getElementById("wo-start-section");
+  if (startSection) startSection.style.display = "none";
   woSessionPage.style.display = "block";
   if (typeof showTab === "function") showTab("workouts");
   await renderSessionMetaLine();
@@ -1170,6 +1189,8 @@ function closeSessionPage() {
   releaseWorkoutWakeLock();
   woCurrentSessionId = null;
   woSessionPage.style.display = "none";
+  const startSection = document.getElementById("wo-start-section");
+  if (startSection) startSection.style.display = "none";
   woSessionsSection.style.display = "block";
   renderSessions();
 }
@@ -1228,6 +1249,7 @@ async function endCurrentSession() {
   hideRestTimer();
   releaseWorkoutWakeLock();
   await renderSessionMetaLine();
+  await renderSessionSets();
   await renderSessions();
   if (typeof showPainCard === "function") await showPainCard();
   if (typeof showBackupReminderCard === "function") showBackupReminderCard();
@@ -1238,6 +1260,7 @@ async function endCurrentSession() {
       await db.sessions.update(woCurrentSessionId, { endedAt: previousEndedAt });
     });
     await renderSessionMetaLine();
+    await renderSessionSets();
     await renderSessions();
     showFastToast("رجعت الجلسة مفتوحة", false, null);
   });
@@ -1381,8 +1404,8 @@ async function loadPlateConversionCache() {
   });
 }
 
-// جلسة جديدة: النهاردة + آخر جيم مستخدم، وتفتح منتقي التمارين على طول.
-async function startNewWorkoutSession() {
+// جلسة حرة: النهاردة + آخر جيم مستخدم، وتفتح منتقي التمارين على طول.
+async function startFreeWorkoutSession() {
   const gymId = loadLastWorkoutGymId();
   let sessionId = null;
   await db.transaction("rw", db.sessions, async function () {
@@ -1394,35 +1417,152 @@ async function startNewWorkoutSession() {
       gymId: gymId,
       name: "",
       notes: "",
-      legacyKey: ""
+      legacyKey: "",
+      dayId: null,
+      plannedExerciseIds: [],
+      skippedExerciseIds: [],
+      extraExerciseIds: []
     });
   });
   await refreshWorkoutCountsLine();
   await openSessionPage(sessionId);
   requestWorkoutWakeLock();
   await maybeShowReturnMessage(sessionId);
-  await openExercisePicker();
+  await openExercisePicker("session");
 }
 
 async function renderPlannedExercises(session, sessionSets) {
   const box = document.getElementById("wo-planned-exercises");
   if (!box) return;
   box.innerHTML = "";
-  const planned = session && Array.isArray(session.plannedExerciseIds)
-    ? session.plannedExerciseIds : [];
-  const done = new Set((sessionSets || []).map(function (set) { return set.exerciseId; }));
-  const remaining = planned.filter(function (id) { return !done.has(id); });
-  if (!remaining.length) return;
-  box.appendChild(workoutEl("p", "dish-sub", "تمارين آخر جلسة (أسماء بس، سجّل كل مجموعة بنفسك):"));
-  for (const exerciseId of remaining) {
-    const exercise = await db.exercises.get(exerciseId);
-    if (!exercise) continue;
-    const btn = workoutEl("button", "secondary-btn", exerciseDisplayName(exercise));
-    btn.type = "button";
-    btn.style.margin = "4px";
-    btn.addEventListener("click", function () { openSetSheet(exercise, null); });
-    box.appendChild(btn);
+  const planned = sessionPlannedIds(session);
+  if (!planned.length) {
+    renderFinishSummary(session, sessionSets, []);
+    return;
   }
+
+  const exercises = await db.exercises.toArray();
+  const exercisesById = {};
+  exercises.forEach(function (exercise) { exercisesById[exercise.id] = exercise; });
+  const gym = session && session.gymId ? await db.gyms.get(session.gymId) : null;
+  const unavailableIds = gym && Array.isArray(gym.unavailableExerciseIds)
+    ? gym.unavailableExerciseIds : [];
+  const machines = await db.machines.toArray();
+  const machinesById = {};
+  machines.forEach(function (machine) { machinesById[machine.id] = machine; });
+  const gyms = await db.gyms.toArray();
+  const gymsById = {};
+  gyms.forEach(function (row) { gymsById[row.id] = row; });
+  const priorSets = planned.length
+    ? await db.sets.where("exerciseId").anyOf(planned).toArray() : [];
+  const sessionsById = await workoutSessionsByIdForSets(priorSets);
+  if (session) sessionsById[session.id] = session;
+
+  const counts = {};
+  (sessionSets || []).forEach(function (set) {
+    counts[set.exerciseId] = (counts[set.exerciseId] || 0) + 1;
+  });
+  const skippedIds = sessionSkippedIds(session);
+  const extraIds = sessionExtraIds(session);
+  const nextId = workoutDayNextExerciseId(session, sessionSets, unavailableIds);
+
+  box.appendChild(workoutEl("h3", "wo-group-title",
+    session && session.dayId ? "تمارين اليوم" :
+      "تمارين آخر جلسة (أسماء بس، سجّل كل مجموعة بنفسك)"));
+
+  let lastMuscle = null;
+  planned.forEach(function (exerciseId, index) {
+    const exercise = exercisesById[exerciseId];
+    const muscle = exercise ? ((exercise.muscleGroup || "").trim() || "من غير مجموعة") : null;
+    if (muscle && muscle !== lastMuscle) {
+      box.appendChild(workoutEl("h3", "wo-group-title", muscle));
+      lastMuscle = muscle;
+    }
+    const count = counts[exerciseId] || 0;
+    const isSkipped = skippedIds.indexOf(exerciseId) !== -1;
+    const isUnavailable = unavailableIds.indexOf(exerciseId) !== -1;
+    const row = workoutEl("div", "wo-row");
+    row.style.flexWrap = "wrap";
+    if ((isSkipped || isUnavailable) && count === 0) row.style.opacity = "0.55";
+    const info = workoutEl("div", "dish-info");
+    info.style.flex = "1 1 220px";
+    info.style.minWidth = "0";
+    const titleLine = workoutEl("strong", null,
+      exercise ? exerciseDisplayName(exercise) : "تمرين مش موجود في المكتبة");
+    if (exerciseId === nextId) {
+      titleLine.appendChild(workoutEl("span", "badge wo-badge-review", "الجاي"));
+    }
+    if (extraIds.indexOf(exerciseId) !== -1) {
+      titleLine.appendChild(workoutEl("span", "badge wo-badge-review", "إضافي"));
+    }
+    if (isSkipped && count === 0) {
+      titleLine.appendChild(workoutEl("span", "badge wo-badge-review", "متخطي"));
+    }
+    if (isUnavailable && count === 0) {
+      titleLine.appendChild(workoutEl("span", "badge wo-badge-review", "مش متاح هنا"));
+    }
+    info.appendChild(titleLine);
+    info.appendChild(workoutEl("div", "dish-sub",
+      "مجموعات الجلسة: " + count + " · " +
+      workoutLastTimeAtGymText(exerciseId, priorSets, sessionsById,
+        machinesById, gymsById, session)));
+    row.appendChild(info);
+
+    if (session && session.dayId) {
+      const actions = workoutEl("div", "dish-actions");
+      actions.style.flexWrap = "wrap";
+      actions.style.flex = "1 1 180px";
+      actions.style.justifyContent = "flex-end";
+      const upBtn = workoutEl("button", "edit-btn", "▲");
+      upBtn.type = "button";
+      upBtn.setAttribute("aria-label", "حرّك لفوق في الجلسة");
+      upBtn.disabled = index === 0;
+      upBtn.addEventListener("click", function (event) {
+        event.stopPropagation();
+        moveSessionPlannedExercise(index, -1);
+      });
+      const downBtn = workoutEl("button", "edit-btn", "▼");
+      downBtn.type = "button";
+      downBtn.setAttribute("aria-label", "حرّك لتحت في الجلسة");
+      downBtn.disabled = index === planned.length - 1;
+      downBtn.addEventListener("click", function (event) {
+        event.stopPropagation();
+        moveSessionPlannedExercise(index, 1);
+      });
+      actions.appendChild(upBtn);
+      actions.appendChild(downBtn);
+
+      if (count === 0) {
+        const skipBtn = workoutEl("button", "edit-btn", isSkipped ? "رجّع التخطي" : "تخطي");
+        skipBtn.type = "button";
+        skipBtn.addEventListener("click", function (event) {
+          event.stopPropagation();
+          if (isSkipped) unskipSessionExercise(exerciseId);
+          else skipSessionExercise(exerciseId);
+        });
+        actions.appendChild(skipBtn);
+
+        const unavailableBtn = workoutEl("button", isUnavailable ? "edit-btn" : "delete-btn",
+          isUnavailable ? "رجّعه" : "مش متاح هنا");
+        unavailableBtn.type = "button";
+        unavailableBtn.addEventListener("click", function (event) {
+          event.stopPropagation();
+          if (isUnavailable) returnUnavailableExercise(exerciseId);
+          else markExerciseUnavailableHere(exerciseId);
+        });
+        actions.appendChild(unavailableBtn);
+      }
+      row.appendChild(actions);
+    }
+
+    if (exercise) {
+      row.style.cursor = "pointer";
+      row.addEventListener("click", function () { openSetSheet(exercise, null); });
+    }
+    box.appendChild(row);
+  });
+
+  renderFinishSummary(session, sessionSets, unavailableIds);
 }
 
 // «ابدأ من آخر جلسة»: أسماء تمارين آخر جلسة مؤرخة بس، من غير مجموعات أو أوزان.
@@ -1446,7 +1586,10 @@ async function startFromLastSession() {
       name: "",
       notes: "",
       legacyKey: "",
-      plannedExerciseIds: plannedExerciseIdsFromSets(lastSets)
+      dayId: null,
+      plannedExerciseIds: plannedExerciseIdsFromSets(lastSets),
+      skippedExerciseIds: [],
+      extraExerciseIds: []
     });
   });
   await refreshWorkoutCountsLine();
@@ -1572,7 +1715,9 @@ function showSetSavedToast(savedSet, previousSet, prText) {
 }
 
 if (woNewSessionBtn) {
-  woNewSessionBtn.addEventListener("click", startNewWorkoutSession);
+  woNewSessionBtn.addEventListener("click", function () {
+    openWorkoutStartScreen();
+  });
 }
 const woStartFromLastBtn = document.getElementById("wo-start-from-last-btn");
 if (woStartFromLastBtn) woStartFromLastBtn.addEventListener("click", startFromLastSession);
@@ -1590,7 +1735,7 @@ if (woFloatingBtn) {
     const workoutsTab = document.getElementById("tab-workouts");
     if (workoutsTab && workoutsTab.classList.contains("active")) {
       event.stopImmediatePropagation();
-      startNewWorkoutSession();
+      startFreeWorkoutSession();
     }
   }, true);
 }
@@ -1599,7 +1744,7 @@ if (woQaWorkoutBtn) {
   woQaWorkoutBtn.addEventListener("click", function () {
     if (typeof closeQuickAdd === "function") closeQuickAdd();
     if (typeof showTab === "function") showTab("workouts");
-    startNewWorkoutSession();
+    startFreeWorkoutSession();
   });
 }
 
@@ -1618,6 +1763,7 @@ const woPickerNewEquipment = document.getElementById("wo-picker-new-equipment");
 const woPickerNewSaveBtn = document.getElementById("wo-picker-new-save-btn");
 
 let woPickerCache = null;
+let woPickerMode = "session"; // session | template | extra
 async function loadExercisePickerData() {
   const exercises = await db.exercises.toArray();
   // إحصائيات آخر/أكثر تكرارًا من آخر 50 جلسة مؤرخة بس، بفهرس sessionId.
@@ -1631,7 +1777,8 @@ async function loadExercisePickerData() {
   return { exercises: exercises, stats: exerciseUsageStats(sets, sessionsById) };
 }
 
-async function openExercisePicker() {
+async function openExercisePicker(mode) {
+  woPickerMode = mode === "template" || mode === "extra" ? mode : "session";
   woPickerSearch.value = "";
   woPickerAddBox.style.display = "none";
   fillSelectOptions(woPickerNewEquipment, WORKOUT_EQUIPMENT_TYPES, WORKOUT_EQUIPMENT_TYPES[3]);
@@ -1672,7 +1819,13 @@ function pickerExerciseRow(exercise) {
   item.style.cursor = "pointer";
   item.addEventListener("click", function () {
     closeExercisePicker();
-    openSetSheet(exercise, null);
+    if (woPickerMode === "template") {
+      addExerciseToWorkoutDay(exercise);
+    } else if (woPickerMode === "extra" && typeof addExtraExerciseToSession === "function") {
+      addExtraExerciseToSession(exercise);
+    } else {
+      openSetSheet(exercise, null);
+    }
   });
   return item;
 }
@@ -1721,7 +1874,7 @@ async function renderExercisePicker() {
     woPickerList.appendChild(list);
   });
 
-  if (query) {
+  if (query && woPickerMode !== "template") {
     const exact = findDuplicateWorkoutName(query, null, exercises,
       ["originalName", "unifiedName"]);
     if (!exact) {
@@ -1772,11 +1925,19 @@ async function savePickerNewExercise() {
   await renderExerciseLibrary();
   await refreshWorkoutCountsLine();
   closeExercisePicker();
-  openSetSheet(Object.assign({}, data, { id: exerciseId }), null);
+  const created = Object.assign({}, data, { id: exerciseId });
+  if (woPickerMode === "extra" && typeof addExtraExerciseToSession === "function") {
+    addExtraExerciseToSession(created);
+  } else {
+    openSetSheet(created, null);
+  }
 }
 
 if (woAddExerciseToSessionBtn) {
-  woAddExerciseToSessionBtn.addEventListener("click", openExercisePicker);
+  woAddExerciseToSessionBtn.addEventListener("click", async function () {
+    const session = woCurrentSessionId ? await db.sessions.get(woCurrentSessionId) : null;
+    openExercisePicker(session && session.dayId ? "extra" : "session");
+  });
 }
 if (woPickerClose) woPickerClose.addEventListener("click", closeExercisePicker);
 if (woPickerBackdrop) woPickerBackdrop.addEventListener("click", closeExercisePicker);
@@ -1978,6 +2139,7 @@ function readSetFormValues(prefix) {
 
 async function saveSetSheet() {
   if (!woSetSheetExercise || !woCurrentSessionId) return;
+  const sheetExercise = woSetSheetExercise;
   const values = readSetFormValues("wo-set-");
   if (loadWorkoutMessageSettings().outlier) {
     const candidate = Object.assign({}, values, {
@@ -2022,11 +2184,15 @@ async function saveSetSheet() {
   await db.transaction("rw", db.sets, async function () {
     newId = await db.sets.add(data);
   });
+  const currentSession = await db.sessions.get(woCurrentSessionId);
+  const stayInSheet = !!(currentSession && currentSession.dayId &&
+    typeof loadSetSheetReturnToList === "function" && !loadSetSheetReturnToList());
   closeSetSheet();
   await renderSessionSets();
   await refreshWorkoutCountsLine();
   showSetSavedToast(Object.assign({}, data, { id: newId }), null, prText);
   startRestTimer(data.exerciseId);
+  if (stayInSheet) await openSetSheet(sheetExercise, null);
 }
 
 if (woSetMode) {
@@ -2708,3 +2874,900 @@ function initGymDaySettingsUI() {
   renderGymDayCard();
 }
 initGymDaySettingsUI();
+
+// ==========================================
+// 14. أيام التمرين والقوالب (Slice 5 D2)
+// القوالب قوائم المالك وترتيبه؛ التطبيق ما بيقترحش تمرين أو ترتيب أو يوم.
+// ==========================================
+const woDaysList = document.getElementById("wo-days-list");
+const woNewSplitName = document.getElementById("wo-new-split-name");
+const woCreateSplitBtn = document.getElementById("wo-create-split-btn");
+const woDayEditor = document.getElementById("wo-day-editor");
+const woDayEditorTitle = document.getElementById("wo-day-editor-title");
+const woDayNameInput = document.getElementById("wo-day-name");
+const woDayRenameBtn = document.getElementById("wo-day-rename-btn");
+const woDayItemsBox = document.getElementById("wo-day-items");
+const woDayAddExerciseBtn = document.getElementById("wo-day-add-exercise-btn");
+const woDayDeleteBtn = document.getElementById("wo-day-delete-btn");
+const woDayEditorCloseBtn = document.getElementById("wo-day-editor-close-btn");
+
+let woEditingDayId = null;
+
+function workoutDayItems(day) {
+  return day && Array.isArray(day.items) ? day.items : [];
+}
+
+function sortWorkoutDays(days) {
+  return (days || []).slice().sort(function (a, b) {
+    const orderA = a.sortOrder || 0;
+    const orderB = b.sortOrder || 0;
+    if (orderA !== orderB) return orderA - orderB;
+    return (a.id || 0) - (b.id || 0);
+  });
+}
+
+async function renderWorkoutDays() {
+  if (!woDaysList || !db.splits || !db.workoutDays) return;
+  const splits = sortWorkoutDays(await db.splits.toArray());
+  const days = sortWorkoutDays(await db.workoutDays.toArray());
+  const exercises = await db.exercises.toArray();
+  const exercisesById = {};
+  exercises.forEach(function (exercise) { exercisesById[exercise.id] = exercise; });
+
+  woDaysList.innerHTML = "";
+  if (!splits.length) {
+    woDaysList.appendChild(workoutEl("p", "empty-msg", "لسه مفيش أنظمة تمرين"));
+  }
+
+  splits.forEach(function (split) {
+    woDaysList.appendChild(workoutEl("h3", "wo-group-title", split.name));
+
+    const renameRow = workoutEl("div", null);
+    renameRow.style.display = "flex";
+    renameRow.style.gap = "8px";
+    renameRow.style.alignItems = "end";
+    const renameLabel = workoutEl("label", null, "اسم النظام");
+    renameLabel.style.flex = "1";
+    const renameInput = document.createElement("input");
+    renameInput.type = "text";
+    renameInput.value = split.name || "";
+    renameLabel.appendChild(renameInput);
+    const renameBtn = workoutEl("button", "edit-btn", "حفظ الاسم");
+    renameBtn.type = "button";
+    renameBtn.addEventListener("click", function () {
+      renameWorkoutSplit(split.id, renameInput.value);
+    });
+    renameRow.appendChild(renameLabel);
+    renameRow.appendChild(renameBtn);
+    woDaysList.appendChild(renameRow);
+
+    const splitDays = days.filter(function (day) { return day.splitId === split.id; });
+    if (!splitDays.length) {
+      woDaysList.appendChild(workoutEl("p", "empty-msg", "لسه مفيش أيام في النظام ده"));
+    }
+    const list = workoutEl("ul", "wo-list");
+    splitDays.forEach(function (day) {
+      const item = workoutEl("li", "wo-row");
+      const info = workoutEl("div", "dish-info");
+      info.appendChild(workoutEl("strong", null, day.name));
+      info.appendChild(workoutEl("div", "dish-sub",
+        workoutDayItems(day).length + " تمرين"));
+      item.appendChild(info);
+      const editBtn = workoutEl("button", "edit-btn", "تعديل اليوم");
+      editBtn.type = "button";
+      editBtn.addEventListener("click", function () { openWorkoutDayEditor(day.id); });
+      item.appendChild(editBtn);
+      list.appendChild(item);
+    });
+    woDaysList.appendChild(list);
+
+    const createRow = workoutEl("div", null);
+    createRow.style.display = "flex";
+    createRow.style.gap = "8px";
+    createRow.style.alignItems = "end";
+    createRow.style.marginTop = "8px";
+    const createLabel = workoutEl("label", null, "يوم جديد في " + split.name);
+    createLabel.style.flex = "1";
+    const createInput = document.createElement("input");
+    createInput.type = "text";
+    createInput.placeholder = "اسم اليوم";
+    createLabel.appendChild(createInput);
+    const createBtn = workoutEl("button", "secondary-btn", "+ إنشاء يوم");
+    createBtn.type = "button";
+    createBtn.style.width = "auto";
+    createBtn.addEventListener("click", function () {
+      createWorkoutDay(split.id, createInput.value);
+    });
+    createRow.appendChild(createLabel);
+    createRow.appendChild(createBtn);
+    woDaysList.appendChild(createRow);
+  });
+
+  await renderWorkoutDayEditor(exercisesById);
+}
+
+async function openWorkoutDayEditor(dayId) {
+  woEditingDayId = dayId;
+  await renderWorkoutDays();
+  if (woDayEditor) woDayEditor.scrollIntoView({ behavior: "smooth" });
+}
+
+function closeWorkoutDayEditor() {
+  woEditingDayId = null;
+  if (woDayEditor) woDayEditor.style.display = "none";
+}
+
+async function renderWorkoutDayEditor(exercisesById) {
+  if (!woDayEditor || !woDayItemsBox) return;
+  if (!woEditingDayId) {
+    woDayEditor.style.display = "none";
+    return;
+  }
+  const day = await db.workoutDays.get(woEditingDayId);
+  if (!day) {
+    closeWorkoutDayEditor();
+    return;
+  }
+  const split = await db.splits.get(day.splitId);
+  woDayEditor.style.display = "block";
+  woDayEditorTitle.textContent = "تعديل يوم: " + day.name +
+    (split ? " (" + split.name + ")" : "");
+  if (document.activeElement !== woDayNameInput) {
+    woDayNameInput.value = day.name || "";
+  }
+
+  woDayItemsBox.innerHTML = "";
+  const items = workoutDayItems(day);
+  if (!items.length) {
+    woDayItemsBox.appendChild(workoutEl("p", "empty-msg",
+      "اليوم ده لسه فاضي، ضيف تمارين من مكتبتك"));
+    return;
+  }
+
+  let lastMuscle = null;
+  items.forEach(function (item, index) {
+    const exercise = exercisesById[item.exerciseId];
+    const muscle = exercise ? ((exercise.muscleGroup || "").trim() || "من غير مجموعة") : null;
+    if (muscle && muscle !== lastMuscle) {
+      woDayItemsBox.appendChild(workoutEl("h3", "wo-group-title", muscle));
+      lastMuscle = muscle;
+    }
+    const row = workoutEl("div", "wo-row");
+    row.style.flexWrap = "wrap";
+    const info = workoutEl("div", "dish-info");
+    info.style.flex = "1 1 220px";
+    info.style.minWidth = "0";
+    info.appendChild(workoutEl("strong", null,
+      exercise ? exerciseDisplayName(exercise) : "تمرين مش موجود في المكتبة"));
+    info.appendChild(workoutEl("div", "dish-sub",
+      exercise ? ("الاسم الأصلي: " + (exercise.originalName || "—")) :
+        "تقدر تشيله من اليوم، ومفيش بيانات اتمسحت"));
+    row.appendChild(info);
+
+    const actions = workoutEl("div", "dish-actions");
+    actions.style.flexWrap = "wrap";
+    const upBtn = workoutEl("button", "edit-btn", "▲");
+    upBtn.type = "button";
+    upBtn.setAttribute("aria-label", "حرّك لفوق");
+    upBtn.disabled = index === 0;
+    upBtn.addEventListener("click", function () { moveWorkoutDayItem(index, -1); });
+    const downBtn = workoutEl("button", "edit-btn", "▼");
+    downBtn.type = "button";
+    downBtn.setAttribute("aria-label", "حرّك لتحت");
+    downBtn.disabled = index === items.length - 1;
+    downBtn.addEventListener("click", function () { moveWorkoutDayItem(index, 1); });
+    const removeBtn = workoutEl("button", "delete-btn", "شيل");
+    removeBtn.type = "button";
+    removeBtn.addEventListener("click", function () { removeWorkoutDayItem(index); });
+    actions.appendChild(upBtn);
+    actions.appendChild(downBtn);
+    actions.appendChild(removeBtn);
+    row.appendChild(actions);
+    woDayItemsBox.appendChild(row);
+  });
+}
+
+async function createWorkoutSplit() {
+  const name = woNewSplitName ? woNewSplitName.value.trim() : "";
+  if (!name) {
+    showFastToast("اكتب اسم النظام الأول", false, null);
+    if (woNewSplitName) woNewSplitName.focus();
+    return;
+  }
+  const splits = await db.splits.toArray();
+  const duplicate = findDuplicateWorkoutName(name, null, splits, ["name"]);
+  if (duplicate) {
+    showFastToast("في نظام بنفس الاسم: " + duplicate.name, false, null);
+    return;
+  }
+  const nextOrder = splits.reduce(function (max, split) {
+    return Math.max(max, split.sortOrder || 0);
+  }, 0) + 1;
+  await db.transaction("rw", db.splits, async function () {
+    await db.splits.add({ name: name, sortOrder: nextOrder });
+  });
+  if (woNewSplitName) woNewSplitName.value = "";
+  await renderWorkoutDays();
+  showFastToast("اتعمل النظام", false, null);
+}
+
+async function renameWorkoutSplit(splitId, rawName) {
+  const name = String(rawName || "").trim();
+  if (!name) {
+    showFastToast("اكتب اسم النظام الأول", false, null);
+    return;
+  }
+  const splits = await db.splits.toArray();
+  const duplicate = findDuplicateWorkoutName(name, splitId, splits, ["name"]);
+  if (duplicate) {
+    showFastToast("في نظام بنفس الاسم: " + duplicate.name, false, null);
+    return;
+  }
+  await db.transaction("rw", db.splits, async function () {
+    await db.splits.update(splitId, { name: name });
+  });
+  await renderWorkoutDays();
+  showFastToast("اتحفظ اسم النظام", false, null);
+}
+
+async function createWorkoutDay(splitId, rawName) {
+  const name = String(rawName || "").trim();
+  if (!name) {
+    showFastToast("اكتب اسم اليوم الأول", false, null);
+    return;
+  }
+  const days = await db.workoutDays.where("splitId").equals(splitId).toArray();
+  const duplicate = findDuplicateWorkoutName(name, null, days, ["name"]);
+  if (duplicate) {
+    showFastToast("في يوم بنفس الاسم في النظام ده: " + duplicate.name, false, null);
+    return;
+  }
+  const nextOrder = days.reduce(function (max, day) {
+    return Math.max(max, day.sortOrder || 0);
+  }, 0) + 1;
+  let dayId = null;
+  await db.transaction("rw", db.workoutDays, async function () {
+    dayId = await db.workoutDays.add({
+      name: name,
+      splitId: splitId,
+      sortOrder: nextOrder,
+      items: []
+    });
+  });
+  woEditingDayId = dayId;
+  await renderWorkoutDays();
+  showFastToast("اتعمل اليوم", false, null);
+}
+
+async function renameWorkoutDay() {
+  if (!woEditingDayId) return;
+  const name = woDayNameInput.value.trim();
+  if (!name) {
+    showFastToast("اكتب اسم اليوم الأول", false, null);
+    woDayNameInput.focus();
+    return;
+  }
+  const day = await db.workoutDays.get(woEditingDayId);
+  if (!day) return;
+  const days = await db.workoutDays.where("splitId").equals(day.splitId).toArray();
+  const duplicate = findDuplicateWorkoutName(name, day.id, days, ["name"]);
+  if (duplicate) {
+    showFastToast("في يوم بنفس الاسم في النظام ده: " + duplicate.name, false, null);
+    return;
+  }
+  await db.transaction("rw", db.workoutDays, async function () {
+    await db.workoutDays.update(day.id, { name: name });
+  });
+  await renderWorkoutDays();
+  showFastToast("اتحفظ اسم اليوم", false, null);
+}
+
+async function addExerciseToWorkoutDay(exercise) {
+  if (!woEditingDayId || !exercise) return;
+  const day = await db.workoutDays.get(woEditingDayId);
+  if (!day) return;
+  const items = workoutDayItems(day).slice();
+  if (items.some(function (item) { return item.exerciseId === exercise.id; })) {
+    showFastToast("التمرين ده موجود في اليوم ده أصلًا", false, null);
+    return;
+  }
+  items.push({ exerciseId: exercise.id });
+  await db.transaction("rw", db.workoutDays, async function () {
+    await db.workoutDays.update(day.id, { items: items });
+  });
+  await renderWorkoutDays();
+  showFastToast("اتضاف التمرين لليوم", false, null);
+}
+
+async function moveWorkoutDayItem(index, direction) {
+  if (!woEditingDayId) return;
+  const day = await db.workoutDays.get(woEditingDayId);
+  if (!day) return;
+  const items = workoutDayItems(day).slice();
+  const target = index + direction;
+  if (target < 0 || target >= items.length) return;
+  const moved = items[index];
+  items[index] = items[target];
+  items[target] = moved;
+  await db.transaction("rw", db.workoutDays, async function () {
+    await db.workoutDays.update(day.id, { items: items });
+  });
+  await renderWorkoutDays();
+}
+
+async function removeWorkoutDayItem(index) {
+  if (!woEditingDayId) return;
+  const day = await db.workoutDays.get(woEditingDayId);
+  if (!day) return;
+  const items = workoutDayItems(day).slice();
+  if (index < 0 || index >= items.length) return;
+  const removed = items.splice(index, 1)[0];
+  await db.transaction("rw", db.workoutDays, async function () {
+    await db.workoutDays.update(day.id, { items: items });
+  });
+  await renderWorkoutDays();
+  showFastToast("اتشال التمرين من اليوم", true, null, async function () {
+    const current = await db.workoutDays.get(day.id);
+    if (!current) return;
+    const restored = workoutDayItems(current).slice();
+    if (!restored.some(function (item) { return item.exerciseId === removed.exerciseId; })) {
+      restored.splice(Math.min(index, restored.length), 0, removed);
+      await db.transaction("rw", db.workoutDays, async function () {
+        await db.workoutDays.update(day.id, { items: restored });
+      });
+    }
+    await renderWorkoutDays();
+    showFastToast("رجع التمرين لليوم", false, null);
+  });
+}
+
+async function deleteWorkoutDay() {
+  if (!woEditingDayId) return;
+  const day = await db.workoutDays.get(woEditingDayId);
+  if (!day) return;
+  const copy = Object.assign({}, day, { items: workoutDayItems(day).slice() });
+  await db.transaction("rw", db.workoutDays, async function () {
+    await db.workoutDays.delete(day.id);
+  });
+  closeWorkoutDayEditor();
+  await renderWorkoutDays();
+  showFastToast("اتمسح اليوم", true, null, async function () {
+    const existing = await db.workoutDays.get(copy.id);
+    if (!existing) {
+      await db.transaction("rw", db.workoutDays, async function () {
+        await db.workoutDays.add(copy);
+      });
+    }
+    woEditingDayId = copy.id;
+    await renderWorkoutDays();
+    showFastToast("رجع اليوم", false, null);
+  });
+}
+
+if (woCreateSplitBtn) woCreateSplitBtn.addEventListener("click", createWorkoutSplit);
+if (woDayRenameBtn) woDayRenameBtn.addEventListener("click", renameWorkoutDay);
+if (woDayAddExerciseBtn) {
+  woDayAddExerciseBtn.addEventListener("click", function () {
+    openExercisePicker("template");
+  });
+}
+if (woDayDeleteBtn) woDayDeleteBtn.addEventListener("click", deleteWorkoutDay);
+if (woDayEditorCloseBtn) {
+  woDayEditorCloseBtn.addEventListener("click", closeWorkoutDayEditor);
+}
+
+// ==========================================
+// 15. بدء جلسة من يوم تمرين (Slice 5 D3)
+// اختيار المالك بس؛ آخر اختيار محفوظ للراحة ومش اقتراح.
+// ==========================================
+const woStartSection = document.getElementById("wo-start-section");
+const woStartBackBtn = document.getElementById("wo-start-back-btn");
+const woStartGym = document.getElementById("wo-start-gym");
+const woStartSystems = document.getElementById("wo-start-systems");
+const woStartDays = document.getElementById("wo-start-days");
+const woStartDayBtn = document.getElementById("wo-start-day-btn");
+const woStartFreeBtn = document.getElementById("wo-start-free-btn");
+const woStartLastBtn = document.getElementById("wo-start-last-btn");
+const woFreeSessionBtn = document.getElementById("wo-free-session-btn");
+
+let woSelectedSplitId = null;
+let woSelectedDayId = null;
+
+function loadWorkoutDayChoice() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem("workoutDayLastChoiceV1") || "null");
+    if (!parsed || typeof parsed !== "object") return null;
+    return {
+      splitId: parsed.splitId ? Number(parsed.splitId) : null,
+      dayId: parsed.dayId ? Number(parsed.dayId) : null
+    };
+  } catch (e) {
+    return null;
+  }
+}
+
+function saveWorkoutDayChoice(choice) {
+  const normalized = {
+    splitId: choice && choice.splitId ? Number(choice.splitId) : null,
+    dayId: choice && choice.dayId ? Number(choice.dayId) : null
+  };
+  try {
+    localStorage.setItem("workoutDayLastChoiceV1", JSON.stringify(normalized));
+  } catch (e) {}
+  return normalized;
+}
+
+function workoutDayMuscleSummary(day, exercisesById) {
+  const groups = [];
+  workoutDayItems(day).forEach(function (item) {
+    const exercise = exercisesById[item.exerciseId];
+    if (!exercise) return;
+    const group = (exercise.muscleGroup || "").trim() || "من غير مجموعة";
+    if (groups.indexOf(group) === -1) groups.push(group);
+  });
+  return groups.length ? groups.join(" · ") : "—";
+}
+
+function workoutDayLastSession(dayId, sessions) {
+  const matches = (sessions || []).filter(function (session) {
+    return session.dayId === dayId && session.date &&
+      session.legacyKey !== "legacy-log";
+  });
+  return matches.length ? sortWorkoutSessions(matches)[0] : null;
+}
+
+function workoutDayLastTimeText(dayId, sessions, todayStr) {
+  const last = workoutDayLastSession(dayId, sessions);
+  if (!last) return "آخر مرة: —";
+  const today = todayStr || workoutTodayString();
+  const diff = Math.round(
+    (new Date(today + "T00:00:00") - new Date(last.date + "T00:00:00")) / 86400000);
+  if (diff === 0) return "آخر مرة: النهاردة";
+  if (diff === 1) return "آخر مرة: من يوم";
+  if (diff > 1) return "آخر مرة: من " + diff + " أيام";
+  return "آخر مرة: " + last.date;
+}
+
+async function openWorkoutStartScreen() {
+  if (!woStartSection) return;
+  if (typeof workoutSeedPromise !== "undefined") {
+    try { await workoutSeedPromise; } catch (e) {}
+  }
+  const choice = loadWorkoutDayChoice();
+  if (choice) {
+    woSelectedSplitId = choice.splitId;
+    woSelectedDayId = choice.dayId;
+  }
+  woSessionsSection.style.display = "none";
+  woSessionPage.style.display = "none";
+  woStartSection.style.display = "block";
+  if (typeof showTab === "function") showTab("workouts");
+  await renderWorkoutStartScreen();
+  woStartSection.scrollIntoView({ behavior: "smooth" });
+}
+
+function closeWorkoutStartScreen() {
+  if (woStartSection) woStartSection.style.display = "none";
+  woSessionsSection.style.display = "block";
+  renderSessions();
+}
+
+async function renderWorkoutStartScreen() {
+  if (!woStartSystems || !woStartDays || !db.splits || !db.workoutDays) return;
+  const splits = sortWorkoutDays(await db.splits.toArray());
+  const days = sortWorkoutDays(await db.workoutDays.toArray());
+  const exercises = await db.exercises.toArray();
+  const exercisesById = {};
+  exercises.forEach(function (exercise) { exercisesById[exercise.id] = exercise; });
+  const sessions = await db.sessions.toArray();
+  const gyms = await db.gyms.toArray();
+
+  if (woStartGym) {
+    const currentGym = woStartGym.value || (loadLastWorkoutGymId() || "");
+    const options = [["", "من غير جيم"]].concat(gyms.map(function (gym) {
+      return [String(gym.id), gym.name];
+    }));
+    fillSelectOptions(woStartGym, options, String(currentGym));
+    if (!gyms.some(function (gym) { return String(gym.id) === woStartGym.value; })) {
+      woStartGym.value = "";
+    }
+  }
+
+  if (!splits.some(function (split) { return split.id === woSelectedSplitId; })) {
+    woSelectedSplitId = splits.length ? splits[0].id : null;
+  }
+  const splitDays = days.filter(function (day) {
+    return day.splitId === woSelectedSplitId;
+  });
+  if (!splitDays.some(function (day) { return day.id === woSelectedDayId; })) {
+    woSelectedDayId = splitDays.length ? splitDays[0].id : null;
+  }
+
+  woStartSystems.innerHTML = "";
+  if (!splits.length) {
+    woStartSystems.appendChild(workoutEl("p", "empty-msg",
+      "لسه مفيش أنظمة، اعمل نظام من «أيام التمرين» تحت"));
+  }
+  splits.forEach(function (split) {
+    const btn = workoutEl("button",
+      "secondary-btn" + (split.id === woSelectedSplitId ? " wo-chip-active" : ""),
+      split.name);
+    btn.type = "button";
+    btn.style.width = "auto";
+    btn.style.flex = "1";
+    btn.addEventListener("click", async function () {
+      woSelectedSplitId = split.id;
+      const firstDay = days.find(function (day) { return day.splitId === split.id; });
+      woSelectedDayId = firstDay ? firstDay.id : null;
+      await renderWorkoutStartScreen();
+    });
+    woStartSystems.appendChild(btn);
+  });
+
+  woStartDays.innerHTML = "";
+  if (!splitDays.length) {
+    woStartDays.appendChild(workoutEl("p", "empty-msg",
+      "لسه مفيش أيام في النظام ده"));
+  }
+  splitDays.forEach(function (day) {
+    const card = workoutEl("button",
+      "secondary-btn" + (day.id === woSelectedDayId ? " wo-chip-active" : ""));
+    card.type = "button";
+    card.style.width = "100%";
+    card.style.marginTop = "8px";
+    card.style.textAlign = "start";
+    const title = workoutEl("strong", null, day.name);
+    const summary = workoutEl("div", "dish-sub",
+      workoutDayItems(day).length + " تمرين · " +
+      workoutDayMuscleSummary(day, exercisesById));
+    summary.style.color = "inherit";
+    summary.style.opacity = "0.85";
+    const last = workoutEl("div", "dish-sub",
+      workoutDayLastTimeText(day.id, sessions));
+    last.style.color = "inherit";
+    last.style.opacity = "0.85";
+    card.appendChild(title);
+    card.appendChild(summary);
+    card.appendChild(last);
+    card.addEventListener("click", async function () {
+      woSelectedDayId = day.id;
+      await renderWorkoutStartScreen();
+    });
+    woStartDays.appendChild(card);
+  });
+
+  const selectedDay = splitDays.find(function (day) {
+    return day.id === woSelectedDayId;
+  });
+  if (woStartDayBtn) {
+    woStartDayBtn.disabled = !selectedDay;
+    woStartDayBtn.textContent = selectedDay ? "ابدأ " + selectedDay.name : "ابدأ اليوم";
+  }
+}
+
+async function startWorkoutDaySession() {
+  if (!woSelectedDayId) return;
+  const day = await db.workoutDays.get(woSelectedDayId);
+  if (!day) {
+    showFastToast("اليوم ده مش موجود، اختار يوم تاني", false, null);
+    await renderWorkoutStartScreen();
+    return;
+  }
+  const gymId = woStartGym && woStartGym.value ? Number(woStartGym.value) : null;
+  const startedAt = Date.now();
+  let sessionId = null;
+  await db.transaction("rw", db.sessions, async function () {
+    sessionId = await db.sessions.add({
+      date: workoutLocalDateString(startedAt),
+      startedAt: startedAt,
+      endedAt: null,
+      gymId: gymId,
+      name: day.name,
+      notes: "",
+      legacyKey: "",
+      dayId: day.id,
+      plannedExerciseIds: workoutDayItems(day).map(function (item) {
+        return item.exerciseId;
+      }),
+      skippedExerciseIds: [],
+      extraExerciseIds: []
+    });
+  });
+  saveWorkoutDayChoice({ splitId: day.splitId, dayId: day.id });
+  saveLastWorkoutGymId(gymId);
+  await refreshWorkoutCountsLine();
+  await openSessionPage(sessionId);
+  requestWorkoutWakeLock();
+  await maybeShowReturnMessage(sessionId);
+}
+
+if (woStartBackBtn) woStartBackBtn.addEventListener("click", closeWorkoutStartScreen);
+if (woStartDayBtn) woStartDayBtn.addEventListener("click", startWorkoutDaySession);
+if (woStartFreeBtn) woStartFreeBtn.addEventListener("click", startFreeWorkoutSession);
+if (woStartLastBtn) woStartLastBtn.addEventListener("click", startFromLastSession);
+if (woFreeSessionBtn) woFreeSessionBtn.addEventListener("click", startFreeWorkoutSession);
+
+// ==========================================
+// 16. قائمة تمارين اليوم داخل الجلسة (Slice 5 D4)
+// تغييرات الجلسة ما بتلمسش القالب إلا بموافقة صريحة في سؤال الإنهاء.
+// ==========================================
+function sessionPlannedIds(session) {
+  return session && Array.isArray(session.plannedExerciseIds)
+    ? session.plannedExerciseIds : [];
+}
+function sessionSkippedIds(session) {
+  return session && Array.isArray(session.skippedExerciseIds)
+    ? session.skippedExerciseIds : [];
+}
+function sessionExtraIds(session) {
+  return session && Array.isArray(session.extraExerciseIds)
+    ? session.extraExerciseIds : [];
+}
+
+function workoutDayNextExerciseId(session, sessionSets, unavailableIds) {
+  const done = new Set((sessionSets || []).map(function (set) { return set.exerciseId; }));
+  const skipped = sessionSkippedIds(session);
+  const unavailable = unavailableIds || [];
+  const next = sessionPlannedIds(session).find(function (exerciseId) {
+    return !done.has(exerciseId) && skipped.indexOf(exerciseId) === -1 &&
+      unavailable.indexOf(exerciseId) === -1;
+  });
+  return next === undefined ? null : next;
+}
+
+function workoutSessionDaySummary(session, sessionSets, unavailableIds) {
+  const planned = sessionPlannedIds(session);
+  const doneIds = new Set((sessionSets || []).map(function (set) { return set.exerciseId; }));
+  const skipped = sessionSkippedIds(session);
+  const unavailable = unavailableIds || [];
+  return {
+    done: planned.filter(function (id) { return doneIds.has(id); }).length,
+    skipped: planned.filter(function (id) {
+      return !doneIds.has(id) &&
+        (skipped.indexOf(id) !== -1 || unavailable.indexOf(id) !== -1);
+    }).length,
+    extra: sessionExtraIds(session).length
+  };
+}
+
+// اللي هيتكتب في القالب لو المالك وافق: ترتيب الجلسة من غير الإضافي والمتخطي.
+function proposedWorkoutDayItems(session, sessionSets, unavailableIds) {
+  const doneIds = new Set((sessionSets || []).map(function (set) { return set.exerciseId; }));
+  const skipped = sessionSkippedIds(session);
+  const extra = sessionExtraIds(session);
+  const unavailable = unavailableIds || [];
+  return sessionPlannedIds(session).filter(function (exerciseId) {
+    if (extra.indexOf(exerciseId) !== -1) return false;
+    if (!doneIds.has(exerciseId) &&
+        (skipped.indexOf(exerciseId) !== -1 || unavailable.indexOf(exerciseId) !== -1)) {
+      return false;
+    }
+    return true;
+  }).map(function (exerciseId) { return { exerciseId: exerciseId }; });
+}
+
+function workoutLastTimeAtGymText(exerciseId, sets, sessionsById, machinesById, gymsById, currentSession) {
+  if (!currentSession || !currentSession.gymId) return "آخر مرة في نفس الجيم: —";
+  const prior = (sets || []).filter(function (set) {
+    if (set.exerciseId !== exerciseId || set.sessionId === currentSession.id) return false;
+    const session = sessionsById ? sessionsById[set.sessionId] : null;
+    if (!session || !session.date || session.legacyKey === "legacy-log") return false;
+    if (currentSession.date && session.date > currentSession.date) return false;
+    if (currentSession.date && session.date === currentSession.date) {
+      return !!(session.startedAt && currentSession.startedAt &&
+        session.startedAt < currentSession.startedAt);
+    }
+    return true;
+  });
+  const choice = chooseSetPrefill(prior, sessionsById, machinesById, currentSession);
+  if (choice.mode !== "same" || !choice.source) return "آخر مرة في نفس الجيم: —";
+  return "آخر مرة في نفس الجيم: " + formatSetLine(choice.source) + " (" +
+    workoutGymNameForSet(choice.source, sessionsById, machinesById, gymsById) + ")";
+}
+
+async function updateCurrentSessionFields(fields) {
+  if (!woCurrentSessionId) return null;
+  await db.transaction("rw", db.sessions, async function () {
+    await db.sessions.update(woCurrentSessionId, fields);
+  });
+  await renderSessionSets();
+  return db.sessions.get(woCurrentSessionId);
+}
+
+async function moveSessionPlannedExercise(index, direction) {
+  const session = woCurrentSessionId ? await db.sessions.get(woCurrentSessionId) : null;
+  if (!session) return;
+  const planned = sessionPlannedIds(session).slice();
+  const target = index + direction;
+  if (target < 0 || target >= planned.length) return;
+  const moved = planned[index];
+  planned[index] = planned[target];
+  planned[target] = moved;
+  await updateCurrentSessionFields({ plannedExerciseIds: planned });
+}
+
+async function skipSessionExercise(exerciseId) {
+  const session = woCurrentSessionId ? await db.sessions.get(woCurrentSessionId) : null;
+  if (!session) return;
+  const skipped = sessionSkippedIds(session).slice();
+  if (skipped.indexOf(exerciseId) === -1) skipped.push(exerciseId);
+  await updateCurrentSessionFields({ skippedExerciseIds: skipped });
+  showFastToast("اتخطى التمرين في الجلسة دي بس", true, null, async function () {
+    await unskipSessionExercise(exerciseId, true);
+  });
+}
+
+async function unskipSessionExercise(exerciseId, fromUndo) {
+  const session = woCurrentSessionId ? await db.sessions.get(woCurrentSessionId) : null;
+  if (!session) return;
+  const skipped = sessionSkippedIds(session).filter(function (id) {
+    return id !== exerciseId;
+  });
+  await updateCurrentSessionFields({ skippedExerciseIds: skipped });
+  if (fromUndo) showFastToast("رجع التمرين في قائمة الجلسة", false, null);
+}
+
+async function markExerciseUnavailableHere(exerciseId) {
+  const session = woCurrentSessionId ? await db.sessions.get(woCurrentSessionId) : null;
+  if (!session) return;
+  if (!session.gymId) {
+    showFastToast("اختار الجيم الأول من فوق عشان نحفظ إنه مش متاح هنا", false, null);
+    return;
+  }
+  const gym = await db.gyms.get(session.gymId);
+  if (!gym) return;
+  const unavailable = Array.isArray(gym.unavailableExerciseIds)
+    ? gym.unavailableExerciseIds.slice() : [];
+  const wasUnavailable = unavailable.indexOf(exerciseId) !== -1;
+  if (!wasUnavailable) unavailable.push(exerciseId);
+  const skipped = sessionSkippedIds(session).slice();
+  if (skipped.indexOf(exerciseId) === -1) skipped.push(exerciseId);
+
+  await db.transaction("rw", [db.gyms, db.sessions], async function () {
+    await db.gyms.update(gym.id, { unavailableExerciseIds: unavailable });
+    await db.sessions.update(session.id, { skippedExerciseIds: skipped });
+  });
+  await renderSessionSets();
+  showFastToast("اتعلم مش متاح في الجيم ده", true, null, async function () {
+    const currentGym = await db.gyms.get(gym.id);
+    const currentSession = await db.sessions.get(session.id);
+    if (!currentGym || !currentSession) return;
+    const restoredUnavailable = wasUnavailable
+      ? (currentGym.unavailableExerciseIds || [])
+      : (currentGym.unavailableExerciseIds || []).filter(function (id) {
+          return id !== exerciseId;
+        });
+    const restoredSkipped = sessionSkippedIds(currentSession).filter(function (id) {
+      return id !== exerciseId;
+    });
+    await db.transaction("rw", [db.gyms, db.sessions], async function () {
+      await db.gyms.update(gym.id, { unavailableExerciseIds: restoredUnavailable });
+      await db.sessions.update(session.id, { skippedExerciseIds: restoredSkipped });
+    });
+    await renderSessionSets();
+    showFastToast("رجع التمرين متاح في الجيم ده", false, null);
+  });
+}
+
+async function returnUnavailableExercise(exerciseId) {
+  const session = woCurrentSessionId ? await db.sessions.get(woCurrentSessionId) : null;
+  if (!session || !session.gymId) return;
+  const gym = await db.gyms.get(session.gymId);
+  if (!gym) return;
+  const unavailable = (gym.unavailableExerciseIds || []).filter(function (id) {
+    return id !== exerciseId;
+  });
+  const skipped = sessionSkippedIds(session).filter(function (id) {
+    return id !== exerciseId;
+  });
+  await db.transaction("rw", [db.gyms, db.sessions], async function () {
+    await db.gyms.update(gym.id, { unavailableExerciseIds: unavailable });
+    await db.sessions.update(session.id, { skippedExerciseIds: skipped });
+  });
+  await renderSessionSets();
+  showFastToast("رجع التمرين متاح في الجيم ده", false, null);
+}
+
+async function addExtraExerciseToSession(exercise) {
+  const session = woCurrentSessionId ? await db.sessions.get(woCurrentSessionId) : null;
+  if (!session || !exercise) return;
+  const planned = sessionPlannedIds(session).slice();
+  if (planned.indexOf(exercise.id) !== -1) {
+    showFastToast("التمرين ده موجود في قائمة الجلسة أصلًا", false, null);
+    openSetSheet(exercise, null);
+    return;
+  }
+  planned.push(exercise.id);
+  const extra = sessionExtraIds(session).slice();
+  if (extra.indexOf(exercise.id) === -1) extra.push(exercise.id);
+  const skipped = sessionSkippedIds(session).filter(function (id) {
+    return id !== exercise.id;
+  });
+  await updateCurrentSessionFields({
+    plannedExerciseIds: planned,
+    extraExerciseIds: extra,
+    skippedExerciseIds: skipped
+  });
+  openSetSheet(exercise, null);
+}
+
+let woFinishQuestionDismissedSessionId = null;
+
+async function renderFinishSummary(session, sessionSets, unavailableIds) {
+  const box = document.getElementById("wo-finish-summary");
+  if (!box) return;
+  if (!session || !session.dayId || !session.endedAt) {
+    box.style.display = "none";
+    box.innerHTML = "";
+    return;
+  }
+  const summary = workoutSessionDaySummary(session, sessionSets, unavailableIds);
+  box.innerHTML = "";
+  box.style.display = "block";
+  box.appendChild(workoutEl("strong", null, "ملخص الجلسة"));
+  box.appendChild(workoutEl("div", "dish-sub",
+    "اتعمل: " + summary.done + " · اتخطى: " + summary.skipped +
+    " · إضافي: " + summary.extra));
+
+  if (woFinishQuestionDismissedSessionId === session.id) return;
+  const day = db.workoutDays ? await db.workoutDays.get(session.dayId) : null;
+  if (!day) return;
+  const proposed = proposedWorkoutDayItems(session, sessionSets, unavailableIds);
+  const currentIds = workoutDayItems(day).map(function (item) { return item.exerciseId; });
+  const proposedIds = proposed.map(function (item) { return item.exerciseId; });
+  if (JSON.stringify(currentIds) === JSON.stringify(proposedIds)) return;
+
+  box.appendChild(workoutEl("p", "dish-sub",
+    "تحدّث اليوم بالتغييرات؟ التحديث هيحفظ ترتيب الجلسة ويشيل المتخطي من اليوم، ومش هيضيف الإضافي. لو سيبته، اليوم يفضل زي ما هو."));
+  const updateBtn = workoutEl("button", null, "حدّث اليوم");
+  updateBtn.type = "button";
+  updateBtn.style.marginTop = "8px";
+  updateBtn.addEventListener("click", async function () {
+    await db.transaction("rw", db.workoutDays, async function () {
+      await db.workoutDays.update(day.id, { items: proposed });
+    });
+    woFinishQuestionDismissedSessionId = session.id;
+    await renderWorkoutDays();
+    await renderSessionSets();
+    showFastToast("اتحدث اليوم بموافقتك", false, null);
+  });
+  const leaveBtn = workoutEl("button", "secondary-btn", "سيب اليوم زي ما هو");
+  leaveBtn.type = "button";
+  leaveBtn.style.width = "100%";
+  leaveBtn.style.marginTop = "8px";
+  leaveBtn.addEventListener("click", function () {
+    woFinishQuestionDismissedSessionId = session.id;
+    renderSessionSets();
+  });
+  box.appendChild(updateBtn);
+  box.appendChild(leaveBtn);
+}
+
+function loadSetSheetReturnToList() {
+  try {
+    return localStorage.getItem("setSheetReturnToListV1") !== "0";
+  } catch (e) {
+    return true;
+  }
+}
+
+function saveSetSheetReturnToList(value) {
+  const normalized = value !== false;
+  try {
+    localStorage.setItem("setSheetReturnToListV1", normalized ? "1" : "0");
+  } catch (e) {}
+  return normalized;
+}
+
+function initSetSheetReturnSetting() {
+  const input = document.getElementById("wo-set-return-to-list");
+  if (!input) return;
+  input.checked = loadSetSheetReturnToList();
+  if (!input.dataset.bound) {
+    input.dataset.bound = "1";
+    input.addEventListener("change", function () {
+      saveSetSheetReturnToList(input.checked);
+    });
+  }
+}
+initSetSheetReturnSetting();

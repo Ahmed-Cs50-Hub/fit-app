@@ -285,9 +285,24 @@
           <span id="wo-gym-day-text">النهاردة يوم الجيم</span>
           <button type="button" id="wo-gym-day-dismiss-btn" class="cancel-btn" style="width: auto; margin-inline-start: 8px;">تمام</button>
         </div>
-        <button type="button" id="wo-new-session-btn">+ جلسة جديدة</button>
-        <button type="button" id="wo-start-from-last-btn" class="secondary-btn" style="width: 100%; margin-top: 8px;">ابدأ من آخر جلسة</button>
+        <button type="button" id="wo-new-session-btn">ابدأ جلسة</button>
+        <button type="button" id="wo-free-session-btn" class="secondary-btn" style="width: 100%; margin-top: 8px;">جلسة حرة (من غير يوم)</button>
+        <button type="button" id="wo-start-from-last-btn" class="secondary-btn" style="width: 100%; margin-top: 8px;">ابدأ من آخر جلسة (أسماء التمارين بس)</button>
         <div id="wo-session-list" style="margin-top: 12px;"></div>
+      </section>
+
+      <section id="wo-start-section" style="display: none;">
+        <button type="button" id="wo-start-back-btn" class="cancel-btn">← رجوع للجلسات</button>
+        <h2 style="margin-top: 12px;">اختار يوم التمرين</h2>
+        <p class="dish-sub">اختار النظام واليوم بنفسك. «آخر مرة» معلومة بس، والتطبيق ما بيختارش مكانك.</p>
+        <label>الجيم (اختياري)
+          <select id="wo-start-gym"></select>
+        </label>
+        <div id="wo-start-systems" style="display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0;"></div>
+        <div id="wo-start-days"></div>
+        <button type="button" id="wo-start-day-btn" style="margin-top: 12px;">ابدأ اليوم</button>
+        <button type="button" id="wo-start-free-btn" class="secondary-btn" style="width: 100%; margin-top: 8px;">جلسة حرة (من غير يوم)</button>
+        <button type="button" id="wo-start-last-btn" class="secondary-btn" style="width: 100%; margin-top: 8px;">ابدأ من آخر جلسة (أسماء التمارين بس)</button>
       </section>
 
       <section id="wo-session-page" style="display: none;">
@@ -319,6 +334,7 @@
         </div>
         <div id="wo-planned-exercises"></div>
         <div id="wo-session-sets"></div>
+        <div id="wo-finish-summary" class="wo-history-note" style="display: none;"></div>
         <button type="button" id="wo-add-exercise-to-session-btn" style="margin-top: 12px;">+ إضافة تمرين</button>
         <div id="wo-pain-card" style="display: none; margin-top: 12px;">
           <h3 style="margin: 0 0 8px;">في شد أو وجع؟</h3>
@@ -448,6 +464,26 @@
         <button type="button" id="wo-exercise-cancel-btn" class="cancel-btn" style="margin-top: 8px;">إلغاء</button>
         <button type="button" id="wo-exercise-delete-btn" class="delete-btn" style="display: none; width: 100%; margin-top: 8px;">مسح التمرين من المكتبة</button>
       </section>
+      <section id="wo-days-section">
+        <h2>أيام التمرين</h2>
+        <p class="dish-sub">دي قوائمك وترتيبك انت. التطبيق ما بيقترحش تمارين أو ترتيب أو يوم تتمرن فيه.</p>
+        <div id="wo-days-list"></div>
+        <label>نظام جديد
+          <input type="text" id="wo-new-split-name" placeholder="اسم النظام">
+        </label>
+        <button type="button" id="wo-create-split-btn" class="secondary-btn" style="width: 100%;">+ إنشاء نظام</button>
+        <div id="wo-day-editor" style="display: none; margin-top: 16px;">
+          <h3 id="wo-day-editor-title" style="margin: 0 0 8px;">تعديل يوم</h3>
+          <label>اسم اليوم
+            <input type="text" id="wo-day-name">
+          </label>
+          <button type="button" id="wo-day-rename-btn" class="secondary-btn" style="width: 100%;">حفظ اسم اليوم</button>
+          <div id="wo-day-items" style="margin-top: 12px;"></div>
+          <button type="button" id="wo-day-add-exercise-btn" style="margin-top: 12px;">+ إضافة تمرين من المكتبة</button>
+          <button type="button" id="wo-day-delete-btn" class="delete-btn" style="width: 100%; margin-top: 8px;">مسح اليوم</button>
+          <button type="button" id="wo-day-editor-close-btn" class="cancel-btn" style="width: 100%; margin-top: 8px;">إغلاق المحرر</button>
+        </div>
+      </section>
     </div>
 
     <!-- تاب: التقرير -->
@@ -530,6 +566,12 @@
         </p>
         <label><input type="checkbox" id="wo-rest-enabled"> تشغيل مؤقت الراحة بعد كل مجموعة</label>
         <label><input type="checkbox" id="wo-rest-sound"> صوت عند الوصول للهدف</label>
+      </section>
+
+      <section id="wo-set-sheet-settings-section">
+        <h2>تسجيل المجموعات</h2>
+        <label><input type="checkbox" id="wo-set-return-to-list" checked> بعد حفظ المجموعة ارجع لقائمة اليوم</label>
+        <p class="dish-sub">لو قفلتها، شيت المجموعة هيفتح تاني لنفس التمرين عشان تسجل المجموعة اللي بعدها.</p>
       </section>
 
       <section id="wo-messages-section">

@@ -56,3 +56,22 @@ db.version(5).stores({
   sets: "++id, sessionId, exerciseId, machineId",
   painLogs: "++id, sessionId, muscleGroup, date"
 });
+
+// النسخة 6: أنظمة وأيام التمرين (Slice 5 D2) — إضافة بس، النسخ 1-5 زي ما هي.
+db.version(6).stores({
+  weights: "++id, date",
+  categories: "++id, name",
+  dishes: "++id, name, categoryId",
+  eatingOccasions: "++id, date",
+  occasionItems: "++id, occasionId, dishId",
+  savedMeals: "++id, name",
+  gyms: "++id, name",
+  machines: "++id, gymId, name",
+  plateConversion: "++id, machineId, &[machineId+plateNumber]",
+  exercises: "++id, legacyKey, muscleGroup, originalName",
+  sessions: "++id, date, legacyKey",
+  sets: "++id, sessionId, exerciseId, machineId",
+  painLogs: "++id, sessionId, muscleGroup, date",
+  splits: "++id, name",
+  workoutDays: "++id, splitId, sortOrder"
+});
