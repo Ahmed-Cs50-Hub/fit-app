@@ -9,7 +9,7 @@ Read this file fully at the start of every session, before touching any file.
 - Arabic UI, right-to-left (RTL), `lang="ar"`, `dir="rtl"`.
 - Offline-first: it must work with no internet after the first load.
 - Mobile-first: the phone is the primary device. The desktop browser is only for testing.
-- All data lives on the device (IndexedDB via Dexie). There is no server, no account, no sync, no analytics.
+- Data lives first on the device (IndexedDB via Dexie) and logging works offline. Owner-approved Firebase cloud sync (2026-12-19) optionally mirrors records to the owner's own Firebase project after Google sign-in; no analytics.
 - Hosted on GitHub Pages from the repository `fit-app` (public). The user's data is never in the repo.
 
 ## 2. The user (important)
@@ -27,8 +27,8 @@ Read this file fully at the start of every session, before touching any file.
 ## 3. Technical rules
 
 - Plain HTML + CSS + vanilla JavaScript. **No frameworks, no build tools, no npm, no bundlers, no TypeScript.**
-- Only one external library: Dexie (`dexie.min.js`, stored locally in the repo). Do not add others.
-- Scripts are loaded with plain `<script src="...">` tags in this order: `dexie.min.js`, `db.js`, `seed.js`, `backup.js`, `app.js`, `food.js`, `workouts.js`, `report.js`, `nav.js`. Files share global variables (for example `db`, `showWeights`). Do not convert to ES modules.
+- Dexie (`dexie.min.js`) is stored locally. The only other library is the pinned Firebase compat SDK 10.14.1, loaded dynamically from Google's CDN by `sync.js` and runtime-cached by `sw.js` after first online load; if it fails to load, the local app must keep working. Do not add other libraries.
+- Scripts are loaded with plain `<script src="...">` tags in this order: `dexie.min.js`, `db.js`, `seed.js`, `backup.js`, `app.js`, `food.js`, `workouts.js`, `report.js`, `nav.js`, `sync.js`. Files share global variables (for example `db`, `showWeights`). Do not convert to ES modules.
 - Keep each file short and commented in simple English (and Arabic UI text).
 - Wrap `localStorage` reads and writes in `try/catch`. Use it only for light conveniences such as the last opened tab and the last backup date. Real data goes in IndexedDB.
 - Test on both a desktop browser and a mobile viewport. The page is opened locally from `file:///` during development. Because of that, the `manifest.json` CORS message in the console is expected and harmless, and the service worker does not run on `file://`.
@@ -47,6 +47,7 @@ Read this file fully at the start of every session, before touching any file.
 | `report.js` | Weekly report (Slice 4), read-only: week navigation and weight/food/workouts sections |
 | `seed.js` | One-time workout seed (Slice 3 Stage A): 36 exercises, the undated "سجل سابق" session and its 49 sets; also shows the workout counts line in Settings |
 | `nav.js` | Tab switching, remembers the last tab |
+| `sync.js` | Optional Firebase Google sign-in and record-level Firestore sync (owner-approved 2026-12-19); local IndexedDB stays the fast offline copy |
 | `sw.js` | Service worker (offline cache) |
 | `manifest.json` | PWA manifest |
 | `icon-192.png`, `icon-512.png` | App icons (temporary, simple dumbbell) |
@@ -58,7 +59,7 @@ Element ids are referenced from JavaScript. Do not rename an id without updating
 ## 5. Database rules (critical)
 
 - Database name: `MyFitnessSystem`.
-- Current schema is **version 6** (version 5 adds only `painLogs: "++id, sessionId, muscleGroup, date"`; version 6 adds only `splits: "++id, name"` and `workoutDays: "++id, splitId, sortOrder"`):
+- Current schema is **version 7** (version 5 adds only `painLogs`; version 6 adds only `splits` and `workoutDays`; version 7 adds `syncId` indexes plus `syncTombstones` for Firebase sync):
   - version 1: `weights: "++id, date"`
   - version 2: `weights`, `categories: "++id, name"`, `dishes: "++id, name, categoryId"`
   - version 3: `weights`, `categories`, `dishes`, `eatingOccasions: "++id, date"`, `occasionItems: "++id, occasionId, dishId"`, `savedMeals: "++id, name"`
@@ -72,7 +73,7 @@ Weight record: `{ id, date: "YYYY-MM-DD", value: number (kg), condition: string,
 
 ## 6. Offline cache rules (critical)
 
-`sw.js` caches the app files listed in its `FILES` array under `CACHE_NAME` (currently `fit-app-v46`). Since v46 it is network-first for same-origin GET requests (fresh files when online, last cached copy when offline), installs with `cache: "reload"` requests, and `app.js` registers it with `updateViaCache: "none"`, checks for updates on load/online/visibility return, and reloads once if a new worker takes control within 30 seconds of page load.
+`sw.js` caches the app files listed in its `FILES` array under `CACHE_NAME` (currently `fit-app-v47`). Since v46 it is network-first for same-origin GET requests (fresh files when online, last cached copy when offline), installs with `cache: "reload"` requests, and `app.js` registers it with `updateViaCache: "none"`, checks for updates on load/online/visibility return, and reloads once if a new worker takes control within 30 seconds of page load.
 
 Every time you add, rename or change any app file:
 1. Add new files to the `FILES` array.
@@ -189,3 +190,14 @@ The full approved design is a 14-table design kept in the user's Claude project 
 - Do not commit or push unless he asks you to. When he asks, use a short clear commit message.
 - Another assistant (Claude, in a separate chat) also helps him on the same folder. Before starting, check what changed recently, never overwrite files you did not need to touch, and tell him which files you changed so he can tell the other assistant.
 - If you are not sure about something, ask. A wrong guess costs him more time than a question.
+
+
+## 10. Firebase cloud sync (owner-approved 2026-12-19, cache `fit-app-v47`)
+
+- Project `fit-app-ahmed` (Spark free), Google Auth, authorized domain `ahmed-cs50-hub.github.io`, Firestore production in europe-west1. Rules are owner-only: `users/{uid}/records/{recordId}` and `users/{uid}/meta/{document=**}`. The web config in `sync.js` is public identifiers, not a secret. Never enable billing or public rules without owner approval.
+- Local IndexedDB remains the offline working copy. Every record in the 14 data tables carries a stable `syncId` and `updatedAt`; deletes create `syncTombstones` rows so deletions propagate and undo can revive a record. Cloud documents are `users/{uid}/records/{table_syncId}` with relation fields translated from numeric local IDs to syncIds (including saved-meal/workout-day `items`, session planned/skipped/extra arrays, and gym unavailable arrays). Missing relations become null/filtered, never invented.
+- Deterministic syncIds are used for known seeds and name-unique records (legacy exercises/session/sets, starter categories/dishes, gyms, saved meals, splits, seeded workout days, machines within a gym, plate conversions) so the same seed on two devices merges instead of duplicating. Pre-existing records migrate with `updatedAt: 1` so migration does not claim a false edit time.
+- Merge is per record: newer `updatedAt`/`deletedAt` wins; ties prefer tombstone over record and cloud over local. First sign-in with meaningful data on both sides and no prior link for that uid must ask merge vs replace-local-with-cloud; replace downloads a safety backup first. Seed-only sides merge automatically.
+- Settings sync via `users/{uid}/meta/settings`, per key with timestamps: food reminder times, personal limits, rest settings, message settings, gym days, set-sheet return preference, rest targets (exercise syncIds), last workout day choice (split/day syncIds), and last gym (gym syncId). Device-only state is excluded: last tab, last backup date, seed flags, and daily dismissal flags.
+- Backups include record sync metadata plus `syncTombstones` and `exportedAt`; old backups without them still restore and never wipe absent tables. Restore creates tombstones for records removed by the restore so they do not resurrect from cloud, while a restored record older than its tombstone stays deleted at merge.
+- Sync runs on sign-in, online, visibility return, manual button, realtime listener, and debounced after local writes. Signing in never blocks offline logging. No analytics and no personal-data logging.

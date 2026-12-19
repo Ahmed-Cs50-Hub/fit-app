@@ -75,3 +75,24 @@ db.version(6).stores({
   splits: "++id, name",
   workoutDays: "++id, splitId, sortOrder"
 });
+
+// النسخة 7: مزامنة Firebase الاختيارية (2026-12-19) — إضافة بس، النسخ 1-6 زي ما هي.
+// syncId/updatedAt حقول على كل سجل، وجدول tombstones بيحفظ علامات الحذف للمزامنة.
+db.version(7).stores({
+  weights: "++id, date, syncId",
+  categories: "++id, name, syncId",
+  dishes: "++id, name, categoryId, syncId",
+  eatingOccasions: "++id, date, syncId",
+  occasionItems: "++id, occasionId, dishId, syncId",
+  savedMeals: "++id, name, syncId",
+  gyms: "++id, name, syncId",
+  machines: "++id, gymId, name, syncId",
+  plateConversion: "++id, machineId, &[machineId+plateNumber], syncId",
+  exercises: "++id, legacyKey, muscleGroup, originalName, syncId",
+  sessions: "++id, date, legacyKey, syncId",
+  sets: "++id, sessionId, exerciseId, machineId, syncId",
+  painLogs: "++id, sessionId, muscleGroup, date, syncId",
+  splits: "++id, name, syncId",
+  workoutDays: "++id, splitId, sortOrder, syncId",
+  syncTombstones: "++id, [tableName+syncId], tableName, syncId, deletedAt"
+});

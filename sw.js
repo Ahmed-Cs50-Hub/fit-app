@@ -1,6 +1,6 @@
 // sw.js — بيخلي التطبيق يشتغل من غير نت، وبيجيب أحدث نسخة لما النت موجود
 
-const CACHE_NAME = "fit-app-v46";
+const CACHE_NAME = "fit-app-v47";
 
 const FILES = [
   "./",
@@ -15,6 +15,7 @@ const FILES = [
   "./workouts.js",
   "./report.js",
   "./nav.js",
+  "./sync.js",
   "./manifest.json",
   "./icon-192.png",
   "./icon-512.png"
@@ -54,7 +55,11 @@ self.addEventListener("fetch", function (event) {
   if (event.request.method !== "GET") return;
 
   const url = new URL(event.request.url);
-  if (url.origin !== self.location.origin) return;
+  // مكتبة Firebase المثبتة الإصدار تتخزن بعد أول تحميل أونلاين عشان
+  // المزامنة ترجع بسرعة، لكن فشلها ما يوقفش التطبيق المحلي.
+  var isFirebaseSdk = url.origin === "https://www.gstatic.com" &&
+    url.pathname.indexOf("/firebasejs/10.14.1/") === 0;
+  if (url.origin !== self.location.origin && !isFirebaseSdk) return;
 
   event.respondWith(
     fetch(event.request)

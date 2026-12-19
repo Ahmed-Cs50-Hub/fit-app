@@ -523,6 +523,24 @@
 
     <!-- تاب: الإعدادات -->
     <div class="tab-page" id="tab-settings">
+      <section id="cloud-sync-section">
+        <h2>المزامنة السحابية</h2>
+        <p style="font-size: 0.85rem; color: #475569; margin: 0 0 10px;">
+          سجل دخولك بـGoogle عشان بياناتك تتحفظ على حسابك في Firebase وتظهر على موبايلك والكمبيوتر. حسابك بس هو اللي يقدر يوصلها. التسجيل على الجهاز يفضل شغال من غير نت، والمزامنة تحصل لما النت يرجع.
+        </p>
+        <p id="sync-email">مش مسجل دخول</p>
+        <p>الحالة: <span id="sync-status">غير مسجل</span></p>
+        <p id="sync-last">آخر مزامنة: لسه ما حصلتش</p>
+        <button type="button" id="sync-signin-btn">تسجيل الدخول بـGoogle</button>
+        <button type="button" id="sync-now-btn" class="secondary-btn" style="width: 100%; margin-top: 8px;">زامن دلوقتي</button>
+        <button type="button" id="sync-signout-btn" class="cancel-btn" style="width: 100%; margin-top: 8px; display: none;">تسجيل الخروج</button>
+        <div id="sync-first-choice" style="display: none; margin-top: 12px;">
+          <p>في بيانات على الجهاز ده وفي السحابة. الدمج هو الاختيار الأسلم: يجمع الاتنين والأحدث يكسب عند التعارض. الاستبدال هينزل نسخة أمان الأول وبعدين يحط نسخة السحابة مكان المحلي.</p>
+          <button type="button" id="sync-merge-btn">ادمج البيانات</button>
+          <button type="button" id="sync-replace-btn" class="cancel-btn" style="width: 100%; margin-top: 8px;">استبدل المحلي بنسخة السحابة</button>
+        </div>
+      </section>
+
       <section id="food-reminders-section">
         <h2>تذكير تسجيل الأكل</h2>
         <p style="font-size: 0.85rem; color: #475569; margin: 0 0 10px;">
@@ -933,5 +951,6 @@
   <script src="workouts.js"></script>
   <script src="report.js"></script>
   <script src="nav.js"></script>
+  <script src="sync.js"></script>
 </body>
 </html>

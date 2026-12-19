@@ -1,7 +1,7 @@
 // backup.js — حفظ واسترجاع نسخة احتياطية لكافة بيانات التطبيق
 
 // نسخة التطبيق المعروضة في الإعدادات (نفس رقم كاش sw.js).
-const APP_VERSION = "fit-app-v46";
+const APP_VERSION = "fit-app-v47";
 
 // كل جداول البيانات اللي النسخة الاحتياطية بتشملها.
 const BACKUP_TABLES = ["weights", "categories", "dishes", "eatingOccasions",
@@ -134,6 +134,10 @@ async function buildBackupData() {
   for (const table of BACKUP_TABLES) {
     data[table] = db[table] ? await db[table].toArray() : [];
   }
+  // علامات الحذف ووقت التصدير جزء من حالة المزامنة؛ الباك أب القديم من غيرهم يسترجع عادي.
+  data.syncTombstones = db.syncTombstones
+    ? await db.syncTombstones.toArray() : [];
+  data.exportedAt = Date.now();
   return data;
 }
 
@@ -232,7 +236,16 @@ importFile.addEventListener("change", async function () {
 
     // الاسترجاع بالكامل داخل Transaction واحدة لحماية البيانات.
     // الجداول الغائبة في باك أب قديم ما بتتمسحش.
-    await restoreBackupTables(db, data);
+    if (typeof window.fitSyncBeforeRestore === "function") {
+      await window.fitSyncBeforeRestore(data);
+    }
+    try {
+      await restoreBackupTables(db, data);
+    } finally {
+      if (typeof window.fitSyncAfterRestore === "function") {
+        await window.fitSyncAfterRestore(data);
+      }
+    }
 
     // تحديث مواعيد التذكير إن وجدت في ملف النسخة (متوافق مع النسخ القديمة)
     if (Array.isArray(data.reminderTimes) && data.reminderTimes.length === 3 && typeof saveReminderTimes === "function") {
