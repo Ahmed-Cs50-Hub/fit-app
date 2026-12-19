@@ -3056,13 +3056,23 @@ async function getNeedsNumbersDishes() {
 }
 
 async function updateNeedsNumbersBadge() {
-  if (!needsNumbersBadge) return;
   const list = await getNeedsNumbersDishes();
-  if (list.length > 0) {
-    needsNumbersBadge.textContent = String(list.length);
-    needsNumbersBadge.style.display = "inline-block";
-  } else {
-    needsNumbersBadge.style.display = "none";
+  if (needsNumbersBadge) {
+    if (list.length > 0) {
+      needsNumbersBadge.textContent = String(list.length);
+      needsNumbersBadge.style.display = "inline-block";
+    } else {
+      needsNumbersBadge.style.display = "none";
+    }
+  }
+  // سطر «المزيد» الفرعي: جملة كاملة بالعدد الحي، مش حتة جملة
+  const moreSub = document.getElementById("more-dishes-sub");
+  if (moreSub) {
+    const n = list.length;
+    moreSub.textContent = n === 0 ? "كل الأطباق ليها أرقام"
+      : n === 1 ? "طبق واحد محتاج أرقام"
+      : n === 2 ? "طبقين محتاجين أرقام"
+      : n + " طبق محتاج أرقام";
   }
 }
 

@@ -1664,3 +1664,61 @@ label:has(> input[type="checkbox"]) {
   padding:12px 16px calc(16px + env(safe-area-inset-bottom));
   background:var(--surface); border-top:1px solid var(--border);
 }
+
+/* ===== v64: إصلاحات بصرية صغيرة ===== */
+
+/* بلاطات الأرقام: الوحدة (سعر/جم) على نفس خط أساس الرقم، أصغر وباهتة */
+.stat-tile strong {
+  display:flex; align-items:baseline; justify-content:center; gap:4px;
+}
+.stat-tile strong small {
+  font-size:.72rem; font-weight:600; color:var(--muted); line-height:1;
+}
+
+/* هيرو الرئيسية: أيقونة في دايرة ناعمة على الناحية الفاضية (آخر السطر) */
+.home-hero-top { display:flex; align-items:flex-start; gap:14px; }
+.home-hero-txt { flex:1; min-width:0; }
+.home-hero-ic {
+  flex:0 0 64px; width:64px; height:64px; border-radius:50%;
+  display:flex; align-items:center; justify-content:center;
+  background:var(--primary-soft); color:var(--primary);
+  border:1px solid var(--border);
+}
+.home-hero-ic .ic { width:32px; height:32px; max-width:32px; max-height:32px; }
+
+/* انتقالات محسوسة بس سريعة: تبويب 220ms وشيت 260ms.
+   anim-in بتتشال وتتحط من جديد مع reflow في nav.js مع كل ظهور */
+@keyframes tab-in { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:none; } }
+@keyframes sheet-up { from { transform:translateY(56px); opacity:.35; } to { transform:none; opacity:1; } }
+@keyframes backdrop-in { from { opacity:0; } to { opacity:1; } }
+.tab-page.anim-in { animation:tab-in .22s ease-out; }
+.quick-add-sheet.anim-in, .bottom-sheet-content.anim-in {
+  animation:sheet-up .26s cubic-bezier(.2,.8,.25,1);
+}
+.bottom-sheet-backdrop, .quick-add-backdrop { animation:backdrop-in .26s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .tab-page.anim-in, .quick-add-sheet.anim-in, .bottom-sheet-content.anim-in,
+  .bottom-sheet-backdrop, .quick-add-backdrop { animation:none; }
+}
+
+/* شيت الوجبة (وكل الشيتات): ما يعديش الشاشة أبدًا، سكرول داخلي بس */
+.bottom-sheet-modal, .quick-add-modal { height:100vh; height:100dvh; }
+.bottom-sheet-content {
+  max-height:92vh; max-height:92dvh;
+  overflow-y:auto; overscroll-behavior:contain;
+  scrollbar-width:thin; scrollbar-color:var(--border-strong) transparent;
+}
+.bottom-sheet-content::-webkit-scrollbar { width:4px; }
+.bottom-sheet-content::-webkit-scrollbar-thumb {
+  background:var(--border-strong); border-radius:999px;
+}
+.bottom-sheet-content::-webkit-scrollbar-track { background:transparent; }
+/* فوتر الحفظ ثابت تحت جوه الشيت من غير ما يزق لتحت بره الشاشة:
+   bottom:0 وهامش سفلي صفر، وحشو الشيت السفلي صفر عشان يبقى ملزوق */
+#fast-log-modal .bottom-sheet-content { padding-bottom:0; }
+.sheet-footer {
+  position:sticky; bottom:0; z-index:2;
+  margin:14px -16px 0;
+  padding:12px 16px calc(12px + env(safe-area-inset-bottom));
+  background:var(--surface); border-top:1px solid var(--border);
+}
