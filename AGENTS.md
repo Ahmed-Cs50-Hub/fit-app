@@ -72,7 +72,7 @@ Weight record: `{ id, date: "YYYY-MM-DD", value: number (kg), condition: string,
 
 ## 6. Offline cache rules (critical)
 
-`sw.js` caches the app files listed in its `FILES` array under `CACHE_NAME` (currently `fit-app-v45`).
+`sw.js` caches the app files listed in its `FILES` array under `CACHE_NAME` (currently `fit-app-v46`). Since v46 it is network-first for same-origin GET requests (fresh files when online, last cached copy when offline), installs with `cache: "reload"` requests, and `app.js` registers it with `updateViaCache: "none"`, checks for updates on load/online/visibility return, and reloads once if a new worker takes control within 30 seconds of page load.
 
 Every time you add, rename or change any app file:
 1. Add new files to the `FILES` array.

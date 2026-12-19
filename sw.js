@@ -1,6 +1,6 @@
-// sw.js — بيخلي التطبيق يشتغل من غير نت
+// sw.js — بيخلي التطبيق يشتغل من غير نت، وبيجيب أحدث نسخة لما النت موجود
 
-const CACHE_NAME = "fit-app-v45";
+const CACHE_NAME = "fit-app-v46";
 
 const FILES = [
   "./",
@@ -11,7 +11,7 @@ const FILES = [
   "./seed.js",
   "./backup.js",
   "./app.js",
-    "./food.js",
+  "./food.js",
   "./workouts.js",
   "./report.js",
   "./nav.js",
@@ -20,35 +20,61 @@ const FILES = [
   "./icon-512.png"
 ];
 
-// أول مرة: احفظ كل الملفات
+// أول مرة: احفظ كل الملفات من الشبكة مباشرة، من غير كاش المتصفح القديم
 self.addEventListener("install", function (event) {
   event.waitUntil(
-    caches.open(CACHE_NAME).then(function (cache) {
-      return cache.addAll(FILES);
-    })
+    caches.open(CACHE_NAME)
+      .then(function (cache) {
+        return cache.addAll(FILES.map(function (file) {
+          return new Request(file, { cache: "reload" });
+        }));
+      })
+      .then(function () { return self.skipWaiting(); })
   );
-  self.skipWaiting();
 });
 
-// امسح النسخ القديمة
+// امسح النسخ القديمة وخلي النسخة الجديدة تتحكم في الصفحات المفتوحة
 self.addEventListener("activate", function (event) {
   event.waitUntil(
-    caches.keys().then(function (names) {
-      return Promise.all(
-        names
-          .filter(function (n) { return n !== CACHE_NAME; })
-          .map(function (n) { return caches.delete(n); })
-      );
-    })
+    caches.keys()
+      .then(function (names) {
+        return Promise.all(
+          names
+            .filter(function (n) { return n !== CACHE_NAME; })
+            .map(function (n) { return caches.delete(n); })
+        );
+      })
+      .then(function () { return self.clients.claim(); })
   );
-  self.clients.claim();
 });
 
-// لما التطبيق يطلب ملف: هات من الفون، ولو مش موجود هاته من النت
+// لما النت موجود هات أحدث ملف وحدّث النسخة المحفوظة.
+// لو النت قطع، استخدم آخر نسخة محفوظة عشان التطبيق يفضل شغال.
 self.addEventListener("fetch", function (event) {
+  if (event.request.method !== "GET") return;
+
+  const url = new URL(event.request.url);
+  if (url.origin !== self.location.origin) return;
+
   event.respondWith(
-    caches.match(event.request).then(function (cached) {
-      return cached || fetch(event.request);
-    })
+    fetch(event.request)
+      .then(function (response) {
+        if (response && response.ok) {
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then(function (cache) {
+            return cache.put(event.request, copy);
+          });
+        }
+        return response;
+      })
+      .catch(function () {
+        return caches.match(event.request).then(function (cached) {
+          if (cached) return cached;
+          if (event.request.mode === "navigate") {
+            return caches.match("./index.html");
+          }
+          return Response.error();
+        });
+      })
   );
 });

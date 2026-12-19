@@ -83,5 +83,27 @@ dateInput.value = todayString();
 showWeights();
 // تسجيل الحارس عشان التطبيق يشتغل من غير نت
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("sw.js").catch(function () {});
+  const hadController = Boolean(navigator.serviceWorker.controller);
+  const pageLoadedAt = Date.now();
+  let reloadingForUpdate = false;
+
+  navigator.serviceWorker.addEventListener("controllerchange", function () {
+    if (!hadController || reloadingForUpdate) return;
+    if (Date.now() - pageLoadedAt > 30000) return;
+    reloadingForUpdate = true;
+    window.location.reload();
+  });
+
+  navigator.serviceWorker.register("sw.js", { updateViaCache: "none" })
+    .then(function (registration) {
+      function checkForUpdate() {
+        registration.update().catch(function () {});
+      }
+      checkForUpdate();
+      window.addEventListener("online", checkForUpdate);
+      document.addEventListener("visibilitychange", function () {
+        if (!document.hidden) checkForUpdate();
+      });
+    })
+    .catch(function () {});
 }
