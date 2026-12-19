@@ -1557,7 +1557,7 @@ async function showWeeklyView() {
   const satStr = formatDateString(currentWeekSaturday);
   const friStr = formatDateString(friday);
 
-  weekRangeLabel.textContent = satStr + " إلى " + friStr;
+  weekRangeLabel.innerHTML = "<bdi dir=\"ltr\" class=\"ltr-date\">" + satStr + "</bdi> إلى <bdi dir=\"ltr\" class=\"ltr-date\">" + friStr + "</bdi>";
 
   weeklyDaysListEl.innerHTML = "";
 
