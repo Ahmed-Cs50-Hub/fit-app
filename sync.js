@@ -69,6 +69,8 @@
   var unsubscribeRecords = null;
   var unsubscribeSettings = null;
   var lastCloudSignature = "";
+  var lastSettingsSignature = "";
+  var lastRawSettingsHash = "";
   var pendingFirstSync = null; // {cloudDocs, cloudSettings} لما نحتاج اختيار المالك
   var sdkPromise = null;
   var firestoreReady = false;
@@ -77,6 +79,18 @@
   function isObj(v) { return v !== null && typeof v === "object" && !Array.isArray(v); }
   function clone(v) { return v === undefined ? undefined : JSON.parse(JSON.stringify(v)); }
 
+  // JSON بترتيب مفاتيح ثابت، عشان اختلاف ترتيب Firestore ما يبانش تغييرًا.
+  function stableStringify(value) {
+    if (Array.isArray(value)) {
+      return "[" + value.map(stableStringify).join(",") + "]";
+    }
+    if (isObj(value)) {
+      return "{" + Object.keys(value).sort().map(function (key) {
+        return JSON.stringify(key) + ":" + stableStringify(value[key]);
+      }).join(",") + "}";
+    }
+    return JSON.stringify(value === undefined ? null : value);
+  }
   function hashText(text) {
     var h = 0x811c9dc5;
     var s = String(text || "");
@@ -518,7 +532,7 @@
     var values = settingsToCloud(snapshot);
     var changed = false;
     Object.keys(values).forEach(function (key) {
-      var hash = hashText(JSON.stringify(values[key]));
+      var hash = hashText(stableStringify(values[key]));
       if (!meta[key]) {
         meta[key] = { hash: hash, updatedAt: 1 };
         changed = true;
@@ -670,6 +684,7 @@
     unsubscribeRecords = null;
     unsubscribeSettings = null;
     lastCloudSignature = "";
+    lastSettingsSignature = "";
   }
   function startListeners() {
     if (!currentUser) return;
@@ -692,7 +707,13 @@
           setStatus(navigator.onLine ? "خطأ في المزامنة" : "في انتظار النت");
         });
       unsubscribeSettings = settingsRef(fs, currentUser.uid)
-        .onSnapshot(function () { scheduleSync(600); }, function () {});
+        .onSnapshot(function (doc) {
+          var signature = hashText(stableStringify(
+            doc.exists ? (doc.data() || {}) : null));
+          if (signature === lastSettingsSignature) return;
+          lastSettingsSignature = signature;
+          scheduleSync(600);
+        }, function () {});
     }).catch(function () {});
   }
 
@@ -843,16 +864,16 @@
       var refreshed = settingsToCloud(local);
       Object.keys(applyLocally).forEach(function (key) {
         mergedMeta[key] = {
-          hash: hashText(JSON.stringify(refreshed[key])),
+          hash: hashText(stableStringify(refreshed[key])),
           updatedAt: mergedMeta[key].updatedAt
         };
       });
     }
     writeSettingsMeta(mergedMeta);
-    var cloudSignature = hashText(JSON.stringify({
+    var cloudSignature = hashText(stableStringify({
       values: cloudValues, meta: cloudMeta
     }));
-    var mergedSignature = hashText(JSON.stringify({
+    var mergedSignature = hashText(stableStringify({
       values: mergedValues, meta: mergedMeta
     }));
     if (cloudSignature !== mergedSignature) {
@@ -888,7 +909,8 @@
     });
     await uploadEntries(fs, uid, fresh, uploadKeys);
     await syncSettings(fs, uid, fresh, cloud.settings);
-    return updatedLocal;
+    return { snapshot: updatedLocal,
+      changed: Object.keys(cloudWinnerKeys).length > 0 };
   }
 
   async function replaceLocalWithCloud() {
@@ -921,7 +943,7 @@
       var values = settingsToCloud(fresh);
       Object.keys(values).forEach(function (key) {
         meta[key] = {
-          hash: hashText(JSON.stringify(values[key])),
+          hash: hashText(stableStringify(values[key])),
           updatedAt: cloud.settings.meta && cloud.settings.meta[key]
             ? Number(cloud.settings.meta[key].updatedAt) || 1 : 1
         };
@@ -972,11 +994,12 @@
         return;
       }
       pendingFirstSync = null;
-      await performMerge(fs, currentUser.uid, local, cloud);
+      var mergeResult = await performMerge(fs, currentUser.uid, local, cloud);
       storageSet(LINKED_UID_KEY, currentUser.uid);
       storageSet(LAST_SYNC_KEY, String(nowMs()));
       setStatus("متزامن");
-      refreshScreens();
+      // تحديث الشاشات بس لو نزل تغيير فعلي، عشان معاينة الأكل ما تتمسحش.
+      if (mergeResult && mergeResult.changed) refreshScreens();
     } catch (err) {
       setStatus(navigator.onLine
         ? "خطأ في المزامنة، بياناتك المحلية سليمة وهنحاول تاني"
@@ -1076,9 +1099,20 @@
       if (!document.hidden) scheduleSync(300);
     });
     setInterval(function () {
-      // اكتشاف تغيير إعدادات localStorage اللي ملهاش hook.
-      if (currentUser && navigator.onLine) scheduleSync(1500);
-    }, 30000);
+      // اكتشاف تغيير إعدادات localStorage اللي ملهاش hook، من غير
+      // مزامنة دورية تقلب الحالة كل شوية.
+      if (!currentUser || !navigator.onLine) return;
+      var raw = SETTING_KEYS.concat(["restTargetsV1",
+        "workoutDayLastChoiceV1", "lastWorkoutGymIdV1"]).map(function (key) {
+        return key + "=" + (storageGet(key) || "");
+      }).join("|");
+      var hash = hashText(raw);
+      if (!lastRawSettingsHash) { lastRawSettingsHash = hash; return; }
+      if (hash !== lastRawSettingsHash) {
+        lastRawSettingsHash = hash;
+        scheduleSync(1500);
+      }
+    }, 5000);
     renderSyncUI();
     setStatus(navigator.onLine ? "غير مسجل" : "في انتظار النت");
     // تحميل SDK في الخلفية؛ فشله ما يوقفش أي حاجة محلية.

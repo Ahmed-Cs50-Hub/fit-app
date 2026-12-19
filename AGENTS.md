@@ -73,7 +73,7 @@ Weight record: `{ id, date: "YYYY-MM-DD", value: number (kg), condition: string,
 
 ## 6. Offline cache rules (critical)
 
-`sw.js` caches the app files listed in its `FILES` array under `CACHE_NAME` (currently `fit-app-v47`). Since v46 it is network-first for same-origin GET requests (fresh files when online, last cached copy when offline), installs with `cache: "reload"` requests, and `app.js` registers it with `updateViaCache: "none"`, checks for updates on load/online/visibility return, and reloads once if a new worker takes control within 30 seconds of page load.
+`sw.js` caches the app files listed in its `FILES` array under `CACHE_NAME` (currently `fit-app-v48`). Since v46 it is network-first for same-origin GET requests (fresh files when online, last cached copy when offline), installs with `cache: "reload"` requests, and `app.js` registers it with `updateViaCache: "none"`, checks for updates on load/online/visibility return, and reloads once if a new worker takes control within 30 seconds of page load.
 
 Every time you add, rename or change any app file:
 1. Add new files to the `FILES` array.
@@ -192,7 +192,7 @@ The full approved design is a 14-table design kept in the user's Claude project 
 - If you are not sure about something, ask. A wrong guess costs him more time than a question.
 
 
-## 10. Firebase cloud sync (owner-approved 2026-12-19, cache `fit-app-v47`)
+## 10. Firebase cloud sync (owner-approved 2026-12-19, cache `fit-app-v48`)
 
 - Project `fit-app-ahmed` (Spark free), Google Auth, authorized domain `ahmed-cs50-hub.github.io`, Firestore production in europe-west1. Rules are owner-only: `users/{uid}/records/{recordId}` and `users/{uid}/meta/{document=**}`. The web config in `sync.js` is public identifiers, not a secret. Never enable billing or public rules without owner approval.
 - Local IndexedDB remains the offline working copy. Every record in the 14 data tables carries a stable `syncId` and `updatedAt`; deletes create `syncTombstones` rows so deletions propagate and undo can revive a record. Cloud documents are `users/{uid}/records/{table_syncId}` with relation fields translated from numeric local IDs to syncIds (including saved-meal/workout-day `items`, session planned/skipped/extra arrays, and gym unavailable arrays). Missing relations become null/filtered, never invented.
