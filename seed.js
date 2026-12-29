@@ -3,10 +3,10 @@
 
 // كل تمرين: [legacyKey, originalName, unifiedName, muscleGroup, equipmentType, confirmStatus, notes]
 const WORKOUT_SEED_EXERCISES = [
-  ["E01", "No Cheat Curls", "Dumbbell Curl (back supported on Lat Pulldown machine)", "Baysips", "دامبل", "مؤكد", ""],
-  ["E02", "Recline dummbbel curl", "Incline Dumbbell Curl (seated on bench)", "Baysips", "دامبل", "مؤكد", "no data recorded"],
-  ["E03", "Cable", "Cable Curl", "Baysips", "كيبل", "مؤكد", ""],
-  ["E04", "Long hid dummbbel", "Long Head Dumbbell Curl (single-arm, on bench)", "Baysips", "دامبل", "مؤكد", ""],
+  ["E01", "No Cheat Curls", "Dumbbell Curl (back supported on Lat Pulldown machine)", "Biceps", "دامبل", "مؤكد", ""],
+  ["E02", "Recline dummbbel curl", "Incline Dumbbell Curl (seated on bench)", "Biceps", "دامبل", "مؤكد", "no data recorded"],
+  ["E03", "Cable", "Cable Curl", "Biceps", "كيبل", "مؤكد", ""],
+  ["E04", "Long hid dummbbel", "Long Head Dumbbell Curl (single-arm, on bench)", "Biceps", "دامبل", "مؤكد", ""],
   ["E05", "Dummbbell Press", "Incline Dumbbell Press (paired)", "Incline Chest", "دامبل", "مؤكد", ""],
   ["E06", "Incline chest machine", "Incline Chest Press Machine (cable stack)", "Incline Chest", "جهاز", "مؤكد", ""],
   ["E07", "Low to High capole fly", "Low-to-High Cable Fly (chest, single-arm)", "Incline Chest", "كيبل", "يحتاج مراجعة", "reps missing"],
@@ -306,7 +306,28 @@ async function seedWorkoutDaysOnce() {
   return { seeded: seeded, counts: counts };
 }
 
+// إصلاح إملائي آمن (v66): إعادة تسمية المجموعة العضلية «Baysips» إلى
+// «Biceps» في بيانات المستخدم الحالية، بالحرف بس، من غير لمس أي أرقام
+// أو تمارين. updatedAt بيترفع للسجلات المتغيرة بس عشان المزامنة ما ترجعش الاسم القديم.
+async function fixBicepsSpellingOnce() {
+  const now = Date.now();
+  const tables = [db.exercises];
+  if (db.painLogs) tables.push(db.painLogs);
+  await db.transaction("rw", tables, async function () {
+    for (const table of tables) {
+      const rows = await table.where("muscleGroup").equals("Baysips").toArray()
+        .catch(function () { return table.toArray(); });
+      for (const row of rows) {
+        if (row.muscleGroup === "Baysips") {
+          await table.update(row.id, { muscleGroup: "Biceps", updatedAt: now });
+        }
+      }
+    }
+  });
+}
+
 const workoutSeedPromise = seedWorkoutsOnce()
+  .then(function () { return fixBicepsSpellingOnce(); })
   .catch(function () {})
   .then(function () { return seedWorkoutDaysOnce(); })
   .then(function () { return showWorkoutCounts(); })

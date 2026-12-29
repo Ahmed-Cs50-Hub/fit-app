@@ -649,6 +649,9 @@
         </p>
         <label><input type="checkbox" id="wo-rest-enabled"> تشغيل مؤقت الراحة بعد كل مجموعة</label>
         <label><input type="checkbox" id="wo-rest-sound"> صوت عند الوصول للهدف</label>
+        <label>هدف الراحة الافتراضي (ثانية)
+          <input type="number" id="wo-rest-default-target" step="5" min="5" inputmode="numeric">
+        </label>
       </section>
 
       <section id="wo-set-sheet-settings-section">
@@ -1010,7 +1013,6 @@
   <div id="wo-rest-bar" class="wo-rest-bar" style="display: none;">
     <span>راحة <strong id="wo-rest-clock">00:00</strong></span>
     <span id="wo-rest-target-label"></span>
-    <label>الهدف (ثانية) <input type="number" id="wo-rest-target-input" step="5" min="5" inputmode="numeric"></label>
     <button type="button" id="wo-rest-skip-btn">تخطي</button>
   </div>
 

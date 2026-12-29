@@ -1724,3 +1724,17 @@ label:has(> input[type="checkbox"]) {
 }
 
 .home-avatar { font-family: inherit; line-height:1; padding-bottom:2px; }
+
+/* ===== إصلاحات v66 (مرحلة 1): قفل التزحلق الأفقي + راحة/توست ===== */
+html, body { overflow-x: clip; max-width: 100%; }
+.wo-row { flex-wrap: wrap; }
+.dish-actions { flex-shrink: 1; max-width: 100%; }
+.dish-actions button { min-width: 0; }
+.wo-rest-bar {
+  flex-wrap: nowrap; padding: 8px 12px; gap: 8px;
+  bottom: calc(96px + env(safe-area-inset-bottom));
+}
+.wo-rest-bar > span { white-space: nowrap; }
+body.wo-rest-active .toast-bar {
+  bottom: calc(164px + env(safe-area-inset-bottom));
+}

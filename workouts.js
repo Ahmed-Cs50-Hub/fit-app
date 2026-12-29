@@ -987,7 +987,9 @@ function formatRestClock(totalSeconds) {
 }
 function restTargetFor(targets, exerciseId) {
   const value = targets ? Number(targets[exerciseId]) : NaN;
-  return value > 0 ? value : REST_DEFAULT_TARGET_SECONDS;
+  if (value > 0) return value;
+  const fallback = Number(loadRestSettings().defaultTarget);
+  return fallback > 0 ? fallback : REST_DEFAULT_TARGET_SECONDS;
 }
 function actualRestText(previousSet, set) {
   if (!previousSet || !set || !previousSet.loggedAt || !set.loggedAt ||
@@ -1004,7 +1006,8 @@ function saveRestTargets(targets) {
 function loadRestSettings() {
   try {
     const saved = JSON.parse(localStorage.getItem("restSettingsV1") || "null");
-    return { enabled: !saved || saved.enabled !== false, sound: !!(saved && saved.sound) };
+    return { enabled: !saved || saved.enabled !== false, sound: !!(saved && saved.sound),
+      defaultTarget: saved && Number(saved.defaultTarget) > 0 ? Number(saved.defaultTarget) : null };
   } catch (e) { return { enabled: true, sound: false }; }
 }
 function saveRestSettings(settings) {
@@ -1051,6 +1054,7 @@ function startRestTimer(exerciseId) {
   const input = document.getElementById("wo-rest-target-input");
   if (input) input.value = restTargetFor(loadRestTargets(), exerciseId);
   if (bar) bar.style.display = "flex";
+  document.body.classList.add("wo-rest-active");
   if (woRestInterval) clearInterval(woRestInterval);
   woRestInterval = setInterval(updateRestBar, 500);
   updateRestBar();
@@ -1062,6 +1066,7 @@ function hideRestTimer() {
   woRestInterval = null;
   const bar = document.getElementById("wo-rest-bar");
   if (bar) bar.style.display = "none";
+  document.body.classList.remove("wo-rest-active");
 }
 function initRestTimerUI() {
   const skip = document.getElementById("wo-rest-skip-btn");
@@ -1086,6 +1091,18 @@ function initRestTimerUI() {
     sound.addEventListener("change", function () {
       const cur = loadRestSettings(); cur.sound = sound.checked; saveRestSettings(cur);
     }); }
+  const defaultTargetInput = document.getElementById("wo-rest-default-target");
+  if (defaultTargetInput) {
+    const currentTarget = loadRestSettings().defaultTarget;
+    defaultTargetInput.value = currentTarget || REST_DEFAULT_TARGET_SECONDS;
+    defaultTargetInput.addEventListener("change", function () {
+      const value = Number(defaultTargetInput.value);
+      if (value > 0) {
+        const cur = loadRestSettings(); cur.defaultTarget = value; saveRestSettings(cur);
+        updateRestBar();
+      }
+    });
+  }
   document.addEventListener("visibilitychange", function () {
     if (!document.hidden) { updateRestBar(); if (woCurrentSessionId) requestWorkoutWakeLock(); }
   });
@@ -2195,6 +2212,11 @@ async function saveSetSheet() {
   if (!woSetSheetExercise || !woCurrentSessionId) return;
   const sheetExercise = woSetSheetExercise;
   const values = readSetFormValues("wo-set-");
+  if (values.weight === null && values.repsBoth === null &&
+      values.repsRight === null && values.repsLeft === null) {
+    showFastToast("اكتب الوزن أو العدات الأول، المجموعة الفاضية ما بتتحفظش", false, null);
+    return;
+  }
   if (loadWorkoutMessageSettings().outlier) {
     const candidate = Object.assign({}, values, {
       id: woSetSheetEditingSet ? woSetSheetEditingSet.id : null,

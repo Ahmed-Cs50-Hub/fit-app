@@ -2513,6 +2513,14 @@ if (fastTextMealParseBtn) {
 
 if (fastTextMealAddBtn) {
   fastTextMealAddBtn.addEventListener("click", function () {
+    const unresolved = parsedTextMealRows.filter(function (row) {
+      return !(row.status === "matched" && row.dish);
+    });
+    if (unresolved.length > 0) {
+      showFastToast("في صنف لسه ما اخترتوش: «" + unresolved[0].rawName +
+        "» — اختاره أو شيله الأول عشان الوجبة ما تتحفظش ناقصة", false, null);
+      return;
+    }
     const resolved = parsedTextMealRows.filter(function (row) {
       return row.status === "matched" && row.dish;
     });
