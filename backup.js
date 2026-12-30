@@ -1,7 +1,7 @@
 // backup.js — حفظ واسترجاع نسخة احتياطية لكافة بيانات التطبيق
 
 // نسخة التطبيق المعروضة في الإعدادات (نفس رقم كاش sw.js).
-const APP_VERSION = "fit-app-v70";
+const APP_VERSION = "fit-app-v71";
 
 // كل جداول البيانات اللي النسخة الاحتياطية بتشملها.
 const BACKUP_TABLES = ["weights", "categories", "dishes", "eatingOccasions",

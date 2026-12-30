@@ -4,39 +4,39 @@
 // كل تمرين: [legacyKey, originalName, unifiedName, muscleGroup, equipmentType, confirmStatus, notes]
 const WORKOUT_SEED_EXERCISES = [
   ["E01", "No Cheat Curls", "Dumbbell Curl (back supported on Lat Pulldown machine)", "Biceps", "دامبل", "مؤكد", ""],
-  ["E02", "Recline dummbbel curl", "Incline Dumbbell Curl (seated on bench)", "Biceps", "دامبل", "مؤكد", "no data recorded"],
+  ["E02", "Incline Dumbbell Curl", "Incline Dumbbell Curl (seated on bench)", "Biceps", "دامبل", "مؤكد", "no data recorded"],
   ["E03", "Cable", "Cable Curl", "Biceps", "كيبل", "مؤكد", ""],
-  ["E04", "Long hid dummbbel", "Long Head Dumbbell Curl (single-arm, on bench)", "Biceps", "دامبل", "مؤكد", ""],
-  ["E05", "Dummbbell Press", "Incline Dumbbell Press (paired)", "Incline Chest", "دامبل", "مؤكد", ""],
+  ["E04", "Long Head Dumbbell", "Long Head Dumbbell Curl (single-arm, on bench)", "Biceps", "دامبل", "مؤكد", ""],
+  ["E05", "Dumbbell Press", "Incline Dumbbell Press (paired)", "Incline Chest", "دامبل", "مؤكد", ""],
   ["E06", "Incline chest machine", "Incline Chest Press Machine (cable stack)", "Incline Chest", "جهاز", "مؤكد", ""],
-  ["E07", "Low to High capole fly", "Low-to-High Cable Fly (chest, single-arm)", "Incline Chest", "كيبل", "يحتاج مراجعة", "reps missing"],
+  ["E07", "Low to High Cable Fly", "Low-to-High Cable Fly (chest, single-arm)", "Incline Chest", "كيبل", "يحتاج مراجعة", "reps missing"],
   ["E08", "Machine Press", "Plate-Loaded Machine Press", "Incline Chest", "جهاز بالطارات", "مؤكد", "different machine from E06"],
-  ["E09", "Betterfly", "Butterfly / Pec Deck", "Flat Chest", "جهاز", "مؤكد", "NOT the same as E23"],
-  ["E10", "Lateral Raises capole", "Cable Lateral Raise", "Lateral shoulder", "كيبل", "مؤكد", ""],
-  ["E11", "Machine", "Lateral Raise Machine", "Lateral shoulder", "جهاز", "مؤكد", ""],
-  ["E12", "DM Lateral", "Dumbbell Lateral Raise (single-arm)", "Lateral shoulder", "دامبل", "مؤكد", ""],
-  ["E13", "Shoulder Flexion DM", "Seated Dumbbell Front Raise (paired)", "Anterior shoulder", "دامبل", "مؤكد", ""],
-  ["E14", "Front Raises capole", "Cable Front Raise", "Anterior shoulder", "كيبل", "مؤكد", ""],
-  ["E15", "Shoulder press", "Dumbbell Shoulder Press (paired)", "Anterior shoulder", "دامبل", "يحتاج مراجعة", ""],
-  ["E16", "Squat (1)", "Barbell Squat (full range)", "Leg Quadr", "بار", "مؤكد", ""],
-  ["E17", "Extention (1)", "Leg Extension (single leg)", "Leg Quadr", "جهاز", "مؤكد", ""],
-  ["E18", "Squat (2)", "Barbell Squat (partial range)", "Leg Quadr", "بار", "يحتاج مراجعة", ""],
-  ["E19", "Extention (2)", "Leg Extension (both legs)", "Leg Quadr", "جهاز", "مؤكد", ""],
-  ["E20", "Capole protraction", "Cable Serratus Protraction", "Serratus anterior", "كيبل", "مؤكد", ""],
-  ["E21", "Capole cranshes", "Cable Crunch", "Rectus Abdominis (البطن)", "كيبل", "مؤكد", ""],
-  ["E22", "Rear Delt Fly", "Cable Rear Delt Fly (single-arm)", "Back shoulder", "كيبل", "مؤكد", ""],
-  ["E23", "Betterfly", "Reverse Butterfly (Rear Delt Machine)", "Back shoulder", "جهاز", "يحتاج مراجعة", "played paired and single; currently paired at about 10 plates (verbal)"],
-  ["E24", "Seated Cable Row", "Seated Cable Row", "Apper Back", "كيبل", "مؤكد", "personal notes: with 11 he got 8 reps; he later played 12 with decent reps. Sometimes played on the red plate-loaded upper-back machine (40-50 per side)"],
+  ["E09", "Butterfly", "Butterfly / Pec Deck", "Flat Chest", "جهاز", "مؤكد", "NOT the same as E23"],
+  ["E10", "Lateral Raises Cable", "Cable Lateral Raise", "Lateral Shoulder", "كيبل", "مؤكد", ""],
+  ["E11", "Machine", "Lateral Raise Machine", "Lateral Shoulder", "جهاز", "مؤكد", ""],
+  ["E12", "DM Lateral", "Dumbbell Lateral Raise (single-arm)", "Lateral Shoulder", "دامبل", "مؤكد", ""],
+  ["E13", "Shoulder Flexion DM", "Seated Dumbbell Front Raise (paired)", "Anterior Shoulder", "دامبل", "مؤكد", ""],
+  ["E14", "Front Raises Cable", "Cable Front Raise", "Anterior Shoulder", "كيبل", "مؤكد", ""],
+  ["E15", "Shoulder press", "Dumbbell Shoulder Press (paired)", "Anterior Shoulder", "دامبل", "يحتاج مراجعة", ""],
+  ["E16", "Squat (1)", "Barbell Squat (full range)", "Quadriceps", "بار", "مؤكد", ""],
+  ["E17", "Extension (1)", "Leg Extension (single leg)", "Quadriceps", "جهاز", "مؤكد", ""],
+  ["E18", "Squat (2)", "Barbell Squat (partial range)", "Quadriceps", "بار", "يحتاج مراجعة", ""],
+  ["E19", "Extension (2)", "Leg Extension (both legs)", "Quadriceps", "جهاز", "مؤكد", ""],
+  ["E20", "Cable Protraction", "Cable Serratus Protraction", "Serratus Anterior", "كيبل", "مؤكد", ""],
+  ["E21", "Cable Crunches", "Cable Crunch", "Rectus Abdominis (البطن)", "كيبل", "مؤكد", ""],
+  ["E22", "Rear Delt Fly", "Cable Rear Delt Fly (single-arm)", "Back Shoulder", "كيبل", "مؤكد", ""],
+  ["E23", "Butterfly", "Reverse Butterfly (Rear Delt Machine)", "Back Shoulder", "جهاز", "يحتاج مراجعة", "played paired and single; currently paired at about 10 plates (verbal)"],
+  ["E24", "Seated Cable Row", "Seated Cable Row", "Upper Back", "كيبل", "مؤكد", "personal notes: with 11 he got 8 reps; he later played 12 with decent reps. Sometimes played on the red plate-loaded upper-back machine (40-50 per side)"],
   ["E25", "Back Extension", "Back Extension (floor pulldown machine)", "Erectors", "كيبل", "مؤكد", "the red plate-loaded machine (40 per side) is also used for erectors"],
   ["E26", "LatPull = abduction", "Lat Pulldown", "Lats", "جهاز", "مؤكد", "best weight was 12 plates; now plays 11 (verbal, not a record)"],
   ["E27", "Pull Over", "Single-Arm Cable Pullover", "Lats", "كيبل", "مؤكد", ""],
   ["E28", "Elyac", "", "Lats", "كيبل", "مؤكد", "seated on bench pulling from cable; not played now"],
-  ["E29", "RDL Dummbbel", "Dumbbell RDL", "Curls (هامسترنج)", "دامبل", "مؤكد", ""],
-  ["E30", "Leg Curl Machine", "Leg Curl Machine", "Curls (هامسترنج)", "جهاز", "مؤكد", ""],
-  ["E31", "Push dowen", "Cable Triceps Pushdown", "Tray (Triceps)", "كيبل", "مؤكد", ""],
-  ["E32", "Over hid", "Cable Overhead Triceps Extension", "Tray (Triceps)", "كيبل", "مؤكد", ""],
+  ["E29", "RDL Dumbbell", "Dumbbell RDL", "Hamstrings (هامسترنج)", "دامبل", "مؤكد", ""],
+  ["E30", "Leg Curl Machine", "Leg Curl Machine", "Hamstrings (هامسترنج)", "جهاز", "مؤكد", ""],
+  ["E31", "Pushdown", "Cable Triceps Pushdown", "Triceps", "كيبل", "مؤكد", ""],
+  ["E32", "Overhead", "Cable Overhead Triceps Extension", "Triceps", "كيبل", "مؤكد", ""],
   ["E33", "Smith", "Standing Smith Calf Raise", "Calf", "سميث", "مؤكد", ""],
-  ["E34", "Capole Low to High", "Cable Low to High (forearm, paired)", "Brachioradialis", "كيبل", "يحتاج مراجعة", "movement not described; NOT the same as E07"],
+  ["E34", "Cable Low to High", "Cable Low to High (forearm, paired)", "Brachioradialis", "كيبل", "يحتاج مراجعة", "movement not described; NOT the same as E07"],
   ["E35", "Rest Flexors", "", "Rest Flexors", "كيبل", "يحتاج مراجعة", "real name unknown; not from the file, told verbally"],
   ["E36", "Trabies", "", "Traps", "كيبل", "يحتاج مراجعة", "real name unknown; file only says \"(13) stick\""]
 ];
@@ -306,20 +306,57 @@ async function seedWorkoutDaysOnce() {
   return { seeded: seeded, counts: counts };
 }
 
-// إصلاح إملائي آمن (v66): إعادة تسمية المجموعة العضلية «Baysips» إلى
-// «Biceps» في بيانات المستخدم الحالية، بالحرف بس، من غير لمس أي أرقام
-// أو تمارين. updatedAt بيترفع للسجلات المتغيرة بس عشان المزامنة ما ترجعش الاسم القديم.
-async function fixBicepsSpellingOnce() {
+// إصلاح إملائي آمن (v66 + v71): إعادة تسمية الأخطاء الإملائية الواضحة في
+// المجموعات العضلية وأسماء التمارين الأصلية في بيانات المستخدم الحالية،
+// بالمطابق بالحرف بس، من غير لمس أي أرقام أو دمج تمارين. الأسماء غير
+// المؤكدة (Elyac وTrabies وRest Flexors) ما اتلمستش. updatedAt بيترفع
+// للسجلات المتغيرة بس عشان المزامنة ما ترجعش الاسم القديم.
+const MUSCLE_GROUP_SPELLING_FIXES = {
+  "Baysips": "Biceps",
+  "Apper Back": "Upper Back",
+  "Tray (Triceps)": "Triceps",
+  "Leg Quadr": "Quadriceps",
+  "Lateral shoulder": "Lateral Shoulder",
+  "Anterior shoulder": "Anterior Shoulder",
+  "Back shoulder": "Back Shoulder",
+  "Serratus anterior": "Serratus Anterior",
+  "Curls (هامسترنج)": "Hamstrings (هامسترنج)"
+};
+const EXERCISE_NAME_SPELLING_FIXES = {
+  "Recline dummbbel curl": "Incline Dumbbell Curl",
+  "Long hid dummbbel": "Long Head Dumbbell",
+  "Dummbbell Press": "Dumbbell Press",
+  "Low to High capole fly": "Low to High Cable Fly",
+  "Betterfly": "Butterfly",
+  "Lateral Raises capole": "Lateral Raises Cable",
+  "Front Raises capole": "Front Raises Cable",
+  "Extention (1)": "Extension (1)",
+  "Extention (2)": "Extension (2)",
+  "Capole protraction": "Cable Protraction",
+  "Capole cranshes": "Cable Crunches",
+  "RDL Dummbbel": "RDL Dumbbell",
+  "Push dowen": "Pushdown",
+  "Over hid": "Overhead",
+  "Capole Low to High": "Cable Low to High"
+};
+async function fixExerciseSpellingOnce() {
   const now = Date.now();
   const tables = [db.exercises];
   if (db.painLogs) tables.push(db.painLogs);
   await db.transaction("rw", tables, async function () {
     for (const table of tables) {
-      const rows = await table.where("muscleGroup").equals("Baysips").toArray()
-        .catch(function () { return table.toArray(); });
+      const rows = await table.toArray();
       for (const row of rows) {
-        if (row.muscleGroup === "Baysips") {
-          await table.update(row.id, { muscleGroup: "Biceps", updatedAt: now });
+        const changes = {};
+        if (MUSCLE_GROUP_SPELLING_FIXES[row.muscleGroup]) {
+          changes.muscleGroup = MUSCLE_GROUP_SPELLING_FIXES[row.muscleGroup];
+        }
+        if (table === db.exercises && EXERCISE_NAME_SPELLING_FIXES[row.originalName]) {
+          changes.originalName = EXERCISE_NAME_SPELLING_FIXES[row.originalName];
+        }
+        if (Object.keys(changes).length) {
+          changes.updatedAt = now;
+          await table.update(row.id, changes);
         }
       }
     }
@@ -327,7 +364,7 @@ async function fixBicepsSpellingOnce() {
 }
 
 const workoutSeedPromise = seedWorkoutsOnce()
-  .then(function () { return fixBicepsSpellingOnce(); })
+  .then(function () { return fixExerciseSpellingOnce(); })
   .catch(function () {})
   .then(function () { return seedWorkoutDaysOnce(); })
   .then(function () { return showWorkoutCounts(); })

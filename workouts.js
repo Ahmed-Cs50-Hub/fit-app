@@ -824,7 +824,9 @@ function sortSetsRecentFirst(sets, sessionsById) {
     return ka < kb ? 1 : (ka > kb ? -1 : 0);
   });
 }
-// يقرر التعبئة: نفس الجيم كامل، جيم تاني كجم بس، بلطات/سجل سابق مرجع فقط.
+// يقرر التعبئة: نفس الجيم كامل، جيم تاني كجم بس، بلطات جيم تاني مرجع
+// فقط، والسجل السابق يتعبى كقيم قابلة للتعديل بعلامة واضحة (قرار المالك
+// 2026-12-30) من غير ما يتحفظ إلا بضغطة حفظ.
 function chooseSetPrefill(sets, sessionsById, machinesById, currentSession) {
   const sorted = sortSetsRecentFirst(sets, sessionsById);
   const currentGymId = currentSession && currentSession.gymId ? currentSession.gymId : null;
@@ -2218,7 +2220,8 @@ async function openSetSheet(exercise, editingSet) {
     ? { mode: "editing", source: editingSet, shown: [], clearMachine: false }
     : chooseSetPrefill(sets, sessionsById, machinesById, currentSession);
   const reference = choice.source;
-  const prefillNumbers = choice.mode === "editing" || choice.mode === "same" || choice.mode === "other-kg";
+  const prefillNumbers = choice.mode === "editing" || choice.mode === "same" ||
+    choice.mode === "other-kg" || choice.mode === "legacy";
   const source = reference;
 
   if (editingSet) {
@@ -2242,8 +2245,8 @@ async function openSetSheet(exercise, editingSet) {
         workoutShowNumber(reference.weight) + " " + unitWord +
         " — الأرقام بتختلف بين الجيمات، سجّل أول مجموعة خفيفة";
     } else if (choice.mode === "legacy" && reference) {
-      headline = "مرجع من سجل سابق: " + formatSetLine(reference) +
-        " — ده مرجع بس، سجّل أرقامك بنفسك";
+      headline = "من سجل سابق: " + formatSetLine(reference) +
+        " — الخانات متعبية منه، عدّلها لو محتاج ودوس حفظ";
     }
     if (choice.clearMachine && currentSession && currentSession.gymId) {
       headline += " اختار جهاز من الجيم الحالي.";
