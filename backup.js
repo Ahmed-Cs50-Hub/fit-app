@@ -1,7 +1,7 @@
 // backup.js — حفظ واسترجاع نسخة احتياطية لكافة بيانات التطبيق
 
 // نسخة التطبيق المعروضة في الإعدادات (نفس رقم كاش sw.js).
-const APP_VERSION = "fit-app-v68";
+const APP_VERSION = "fit-app-v69";
 
 // كل جداول البيانات اللي النسخة الاحتياطية بتشملها.
 const BACKUP_TABLES = ["weights", "categories", "dishes", "eatingOccasions",
@@ -99,7 +99,10 @@ function hideBackupReminderCard() {
 function goToBackupButton() {
   if (typeof showTab === "function") showTab("settings");
   const section = document.getElementById("backup");
-  if (section) section.scrollIntoView({ behavior: "smooth" });
+  if (section) {
+    if (section.tagName === "DETAILS") section.open = true;
+    section.scrollIntoView({ behavior: "smooth" });
+  }
 }
 // مشاركة النسخة: Web Share بملف لو مدعومة، وإلا تنزيل عادي.
 function backupShareMode(nav, file) {
@@ -129,7 +132,8 @@ async function buildBackupData() {
     messageSettings: (typeof loadWorkoutMessageSettings === "function") ? loadWorkoutMessageSettings() : undefined,
     gymDays: (typeof loadGymDaySettings === "function") ? loadGymDaySettings() : undefined,
     workoutDayChoice: (typeof loadWorkoutDayChoice === "function") ? loadWorkoutDayChoice() : undefined,
-    setSheetReturnToList: (typeof loadSetSheetReturnToList === "function") ? loadSetSheetReturnToList() : undefined
+    setSheetReturnToList: (typeof loadSetSheetReturnToList === "function") ? loadSetSheetReturnToList() : undefined,
+    goalWeight: (typeof loadGoalWeight === "function") ? loadGoalWeight() : undefined
   };
   for (const table of BACKUP_TABLES) {
     data[table] = db[table] ? await db[table].toArray() : [];
@@ -272,6 +276,10 @@ importFile.addEventListener("change", async function () {
         typeof saveSetSheetReturnToList === "function") {
       saveSetSheetReturnToList(data.setSheetReturnToList);
       if (typeof initSetSheetReturnSetting === "function") initSetSheetReturnSetting();
+    }
+    if (data.goalWeight && typeof saveGoalWeight === "function") {
+      saveGoalWeight(data.goalWeight);
+      if (typeof refreshGoalWeightSetting === "function") refreshGoalWeightSetting();
     }
     if (data.workoutDayChoice && typeof saveWorkoutDayChoice === "function") {
       saveWorkoutDayChoice(data.workoutDayChoice);

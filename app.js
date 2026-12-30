@@ -1,6 +1,44 @@
 // app.js — تسجيل الوزن وعرضه
 
-const GOAL_WEIGHT = 80;
+// هدف الوزن من الإعدادات (الافتراضي 80 زي ما كان ثابت في الكود).
+const GOAL_WEIGHT_DEFAULT = 80;
+const GOAL_WEIGHT_STORAGE_KEY = "goalWeightKgV1";
+function loadGoalWeight() {
+  try {
+    const value = Number(JSON.parse(localStorage.getItem(GOAL_WEIGHT_STORAGE_KEY) || "null"));
+    return value >= 20 && value <= 300 ? value : GOAL_WEIGHT_DEFAULT;
+  } catch (e) { return GOAL_WEIGHT_DEFAULT; }
+}
+function saveGoalWeight(value) {
+  const number = Number(value);
+  if (!(number >= 20 && number <= 300)) return null;
+  try { localStorage.setItem(GOAL_WEIGHT_STORAGE_KEY, JSON.stringify(number)); } catch (e) {}
+  return number;
+}
+function refreshGoalWeightSetting() {
+  const input = document.getElementById("goal-weight-input");
+  if (input) input.value = loadGoalWeight();
+  const label = document.getElementById("goal-weight-label");
+  if (label) label.textContent = loadGoalWeight();
+}
+function initGoalWeightSetting() {
+  refreshGoalWeightSetting();
+  const btn = document.getElementById("goal-weight-save-btn");
+  if (!btn || btn.dataset.bound) return;
+  btn.dataset.bound = "1";
+  btn.addEventListener("click", async function () {
+    const input = document.getElementById("goal-weight-input");
+    const saved = saveGoalWeight(input ? input.value : "");
+    if (saved === null) {
+      if (typeof showFastToast === "function") showFastToast("اكتب هدف وزن بين 20 و300 كجم", false, null);
+      return;
+    }
+    refreshGoalWeightSetting();
+    await showWeights();
+    if (typeof renderReport === "function") await renderReport();
+    if (typeof showFastToast === "function") showFastToast("تم حفظ هدف الوزن: " + saved + " كجم", false, null);
+  });
+}
 
 const form = document.getElementById("weight-form");
 const dateInput = document.getElementById("weight-date");
@@ -21,6 +59,7 @@ function todayString() {
 
 // عرض السجل والملخص
 async function showWeights() {
+  refreshGoalWeightSetting();
   const all = await db.weights.orderBy("date").reverse().toArray();
 
   listEl.innerHTML = "";
@@ -51,7 +90,7 @@ async function showWeights() {
 
   if (all.length > 0) {
     const last = all[0].value;
-    const diff = (last - GOAL_WEIGHT).toFixed(1);
+    const diff = (last - loadGoalWeight()).toFixed(1);
     lastWeightEl.textContent = last + " كجم";
     diffEl.textContent = diff + " كجم";
   } else {
@@ -80,6 +119,7 @@ form.addEventListener("submit", async function (event) {
 
 // أول ما الصفحة تفتح
 dateInput.value = todayString();
+initGoalWeightSetting();
 showWeights();
 // تسجيل الحارس عشان التطبيق يشتغل من غير نت
 if ("serviceWorker" in navigator) {

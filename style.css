@@ -1789,3 +1789,26 @@ body.wo-rest-active .toast-bar {
 .wo-set-type-row { margin:10px 0 4px; }
 .wo-set-type-btn { width:auto; min-height:44px; padding:8px 18px; border-radius:999px; font-weight:700; }
 .wo-set-details { margin:8px 0 12px; }
+
+/* ===== مرحلة 3 (v69): إعدادات مقفولة + شيت وجبة يبدأ بالأكل ===== */
+.settings-group {
+  background:var(--surface); border:1px solid var(--border); border-radius:18px;
+  padding:6px 16px; margin-bottom:12px; box-shadow:var(--shadow);
+}
+.settings-group > summary {
+  cursor:pointer; font-size:1.12rem; font-weight:800; color:var(--text);
+  min-height:52px; display:flex; align-items:center; list-style:none;
+}
+.settings-group > summary::-webkit-details-marker { display:none; }
+.settings-group > summary::after {
+  content:""; margin-inline-start:auto; width:9px; height:9px; flex:0 0 auto;
+  border-inline-end:2px solid var(--muted); border-bottom:2px solid var(--muted);
+  transform:rotate(45deg); transition:transform .15s ease;
+}
+.settings-group[open] > summary::after { transform:rotate(225deg); }
+.settings-group-body { padding:2px 0 12px; }
+.meal-meta-details { margin:10px 0; }
+.meal-meta-details > summary { cursor:pointer; font-weight:700; color:var(--primary); min-height:44px; display:flex; align-items:center; gap:6px; }
+.meal-meta-details > summary small { color:var(--muted); font-weight:600; direction:ltr; unicode-bidi:isolate; }
+.basket-details { margin-top:6px; }
+.basket-details > summary { cursor:pointer; font-size:.85rem; font-weight:700; color:var(--primary); min-height:36px; display:flex; align-items:center; }

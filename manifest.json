@@ -1,6 +1,6 @@
 {
-  "name": "My Fitness System",
-  "short_name": "My Fitness",
+  "name": "نظامي الصحي",
+  "short_name": "نظامي الصحي",
   "lang": "ar",
   "dir": "rtl",
   "start_url": "./index.html",

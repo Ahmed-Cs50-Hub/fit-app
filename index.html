@@ -17,14 +17,14 @@
     document.querySelector('meta[name="theme-color"]').setAttribute("content",theme==="dark"?"#0b100e":"#f7f8f5");
     }catch(e){document.documentElement.setAttribute("data-theme","light");}})();
   </script>
-  <title>My Fitness System</title>
+  <title>نظامي الصحي</title>
   <link rel="stylesheet" href="style.css">
   <link rel="manifest" href="manifest.json">
 </head>
 <body>
 
   <header>
-    <h1>My Fitness System</h1>
+    <h1>نظامي الصحي</h1>
   </header>
 
   <main>
@@ -73,7 +73,7 @@
           <span class="home-week-note" id="home-week-note"></span>
         </div>
         <div class="home-week" id="home-week" aria-label="أيام الأسبوع"></div>
-        <p class="home-goal-line">الفرق عن هدف 80 كجم: <strong id="diff-to-goal">—</strong></p>
+        <p class="home-goal-line">الفرق عن هدف <span id="goal-weight-label">80</span> كجم: <strong id="diff-to-goal">—</strong></p>
       </section>
 
       <details id="home-weight-details" class="home-weight-details">
@@ -82,7 +82,7 @@
         <h2>تسجيل وزن</h2>
         <form id="weight-form">
           <label>التاريخ
-            <input type="date" id="weight-date" required>
+            <input type="date" lang="en-GB" id="weight-date" required>
           </label>
           <label>الوزن (كجم)
             <input type="number" id="weight-value" step="0.1" min="20" max="300" required>
@@ -132,7 +132,7 @@
           <div class="day-nav-bar">
             <button type="button" id="prev-day-btn" class="day-nav-btn">◀ السابق</button>
             <div class="day-nav-center">
-              <input type="date" id="selected-day-input">
+              <input type="date" lang="en-GB" id="selected-day-input" aria-label="اختيار اليوم">
               <button type="button" id="today-btn" class="today-shortcut-btn">اليوم</button>
             </div>
             <button type="button" id="next-day-btn" class="day-nav-btn">التالي ▶</button>
@@ -162,22 +162,25 @@
         <section>
           <button type="button" id="meal-editor-back-btn" class="cancel-btn" style="width: auto;">رجوع</button>
           <h2 id="meal-editor-title">تعديل الوجبة</h2>
-          <div style="display: flex; gap: 8px;">
-            <label style="flex: 1;">التاريخ
-              <input type="date" id="meal-editor-date">
-            </label>
-            <label style="flex: 1;">الوقت
-              <input type="time" id="meal-editor-time">
-            </label>
-          </div>
-          <div style="margin: 10px 0;">
-            <div style="font-size: 0.9rem; font-weight: bold; margin-bottom: 6px;">نوع الوجبة (اختياري)</div>
-            <div id="meal-editor-type-chips" style="display: flex; gap: 6px; flex-wrap: wrap;"></div>
-          </div>
-          <label>ملاحظة (اختياري)
-            <input type="text" id="meal-editor-note" placeholder="اكتب ملاحظة...">
-          </label>
           <div id="meal-editor-shared-slot"></div>
+          <details id="meal-editor-meta" class="meal-meta-details">
+            <summary>التاريخ والوقت وخيارات</summary>
+            <div style="display: flex; gap: 8px;">
+              <label style="flex: 1;">التاريخ
+                <input type="date" lang="en-GB" id="meal-editor-date">
+              </label>
+              <label style="flex: 1;">الوقت
+                <input type="time" lang="en-GB" id="meal-editor-time">
+              </label>
+            </div>
+            <div style="margin: 10px 0;">
+              <div style="font-size: 0.9rem; font-weight: bold; margin-bottom: 6px;">نوع الوجبة (اختياري)</div>
+              <div id="meal-editor-type-chips" style="display: flex; gap: 6px; flex-wrap: wrap;"></div>
+            </div>
+            <label>ملاحظة (اختياري)
+              <input type="text" id="meal-editor-note" aria-label="ملاحظة الوجبة" placeholder="اكتب ملاحظة...">
+            </label>
+          </details>
           <button type="button" id="meal-editor-save-btn" style="width: 100%; padding: 12px; margin-top: 12px;">حفظ التعديل</button>
           <div style="display: flex; gap: 8px; margin-top: 8px;">
             <button type="button" id="meal-editor-delete-btn" class="delete-btn" style="flex: 1;">مسح الوجبة</button>
@@ -277,7 +280,7 @@
           </form>
 
           <label style="margin-top: 16px;">بحث في الأطباق
-            <input type="text" id="dish-search" placeholder="اكتب اسم الطبق للبحث...">
+            <input type="text" id="dish-search" aria-label="بحث في الأطباق" placeholder="اكتب اسم الطبق للبحث...">
           </label>
           <ul id="dish-list"></ul>
         </section>
@@ -314,7 +317,7 @@
         <section id="needs-numbers-section">
           <h2>أكلات محتاجة أرقام</h2>
           <p style="font-size: 0.9rem; color: var(--muted); margin: 0 0 12px;">
-            الأكلات دي لسه من غير سعرات أو اتسجلت كأصناف مؤقتة. تقدر تنسخ القائمة وتبعتها لـ Claude يجيب لك أرقامها، أو تضغط على أي أكلة وتدخل أرقامها.
+            الأكلات دي لسه من غير سعرات أو اتسجلت كأصناف مؤقتة. اضغط على أي أكلة عشان تكمل أرقامها بنفسك، أو انسخ القائمة لو حابب تراجعها بره التطبيق. الأرقام الناقصة بتفضل ناقصة ومش بتتحسب صفر.
           </p>
           <div id="weigh-once-box" style="display: none; margin-bottom: 16px;">
             <h3 style="margin: 0 0 8px;">أكلات بتتكرر وأرقامها تقدير</h3>
@@ -371,7 +374,7 @@
           <summary>بيانات الجلسة</summary>
           <div style="display: flex; gap: 8px;">
             <label style="flex: 1;">التاريخ
-              <input type="date" id="wo-session-date">
+              <input type="date" lang="en-GB" id="wo-session-date">
             </label>
             <label style="flex: 1;">الجيم (اختياري)
               <select id="wo-session-gym"></select>
@@ -491,7 +494,7 @@
 
       <section id="wo-exercises-section">
         <h2>مكتبة التمارين</h2>
-        <input type="text" id="wo-exercise-search" placeholder="ابحث باسم التمرين أو العضلة...">
+        <input type="text" id="wo-exercise-search" aria-label="بحث عن تمرين" placeholder="ابحث باسم التمرين أو العضلة...">
         <div id="wo-exercise-list"></div>
         <button type="button" id="wo-add-exercise-btn" style="margin-top: 12px;">+ تمرين جديد</button>
       </section>
@@ -529,7 +532,7 @@
         <p class="dish-sub">دي قوائمك وترتيبك انت. التطبيق ما بيقترحش تمارين أو ترتيب أو يوم تتمرن فيه.</p>
         <div id="wo-days-list"></div>
         <label>نظام جديد
-          <input type="text" id="wo-new-split-name" placeholder="اسم النظام">
+          <input type="text" id="wo-new-split-name" aria-label="اسم النظام" placeholder="اسم النظام">
         </label>
         <button type="button" id="wo-create-split-btn" class="secondary-btn" style="width: 100%;">+ إنشاء نظام</button>
         <div id="wo-day-editor" style="display: none; margin-top: 16px;">
@@ -584,8 +587,7 @@
     <!-- تاب: الإعدادات -->
     <div class="tab-page" id="tab-settings">
       <div class="subpage-head"><button type="button" class="sub-back-btn"><span class="back-chevron" aria-hidden="true"></span><span>المزيد</span></button><h2>الإعدادات</h2></div>
-      <section id="appearance-section">
-        <h2>المظهر</h2>
+      <details class="settings-group" id="appearance-section"><summary>المظهر</summary><div class="settings-group-body">
         <p class="dish-sub">فاتح نظيف نهارًا وليلي رياضي هادي ليلًا. الاختيار ده على الجهاز ده بس.</p>
         <div class="theme-mode-row">
           <button type="button" class="theme-mode-btn" data-theme-mode="auto">تلقائي</button>
@@ -593,12 +595,11 @@
           <button type="button" class="theme-mode-btn" data-theme-mode="dark">ليلي</button>
         </div>
         <div id="theme-times" class="theme-times-row" style="margin-top: 10px;">
-          <label>الفاتح يبدأ<input type="time" id="theme-light-start" value="07:00"></label>
-          <label>الليلي يبدأ<input type="time" id="theme-dark-start" value="19:00"></label>
+          <label>الفاتح يبدأ<input type="time" lang="en-GB" id="theme-light-start" value="07:00"></label>
+          <label>الليلي يبدأ<input type="time" lang="en-GB" id="theme-dark-start" value="19:00"></label>
         </div>
-      </section>
-      <section id="cloud-sync-section">
-        <h2>المزامنة السحابية</h2>
+      </div></details>
+      <details class="settings-group" id="cloud-sync-section"><summary>المزامنة السحابية</summary><div class="settings-group-body">
         <p style="font-size: 0.85rem; color: var(--muted); margin: 0 0 10px;">
           سجل دخولك بـGoogle عشان بياناتك تتحفظ على حسابك في Firebase وتظهر على موبايلك والكمبيوتر. حسابك بس هو اللي يقدر يوصلها. التسجيل على الجهاز يفضل شغال من غير نت، والمزامنة تحصل لما النت يرجع.
         </p>
@@ -613,32 +614,38 @@
           <button type="button" id="sync-merge-btn">ادمج البيانات</button>
           <button type="button" id="sync-replace-btn" class="cancel-btn" style="width: 100%; margin-top: 8px;">استبدل المحلي بنسخة السحابة</button>
         </div>
-      </section>
+      </div></details>
 
-      <section id="food-reminders-section">
-        <h2>تذكير تسجيل الأكل</h2>
+      <details class="settings-group" id="food-reminders-section"><summary>تذكير تسجيل الأكل</summary><div class="settings-group-body">
         <p style="font-size: 0.85rem; color: var(--muted); margin: 0 0 10px;">
           لو عدى ميعاد من المواعيد دي ولسه ما سجلتش أكل من الفترة اللي قبلها، هتظهر نقطة صغيرة على تاب "الأكل" (جوه التطبيق فقط).
         </p>
         <div style="display: flex; gap: 8px; flex-wrap: wrap;">
           <label style="flex: 1; min-width: 90px;">التذكير 1
-            <input type="time" id="reminder-time-1" value="10:00">
+            <input type="time" lang="en-GB" id="reminder-time-1" value="10:00">
           </label>
           <label style="flex: 1; min-width: 90px;">التذكير 2
-            <input type="time" id="reminder-time-2" value="15:00">
+            <input type="time" lang="en-GB" id="reminder-time-2" value="15:00">
           </label>
           <label style="flex: 1; min-width: 90px;">التذكير 3
-            <input type="time" id="reminder-time-3" value="21:00">
+            <input type="time" lang="en-GB" id="reminder-time-3" value="21:00">
           </label>
         </div>
         <div style="display: flex; gap: 8px; margin-top: 4px;">
           <button type="button" id="save-reminders-btn" style="flex: 2;">حفظ مواعيد التذكير</button>
           <button type="button" id="reset-reminders-btn" class="cancel-btn" style="flex: 1;">الافتراضي</button>
         </div>
-      </section>
+      </div></details>
 
-      <section id="report-limits-section" style="display: none;">
-        <h2>حدودي الشخصية (اختياري)</h2>
+      <details class="settings-group" id="goal-weight-section"><summary>هدف الوزن</summary><div class="settings-group-body">
+        <p class="dish-sub">الهدف اللي بيتحسب الفرق عنه في «النهارده» والتقرير الأسبوعي.</p>
+        <label>هدف الوزن (كجم)
+          <input type="number" id="goal-weight-input" step="0.1" min="20" max="300" inputmode="decimal">
+        </label>
+        <button type="button" id="goal-weight-save-btn">حفظ هدف الوزن</button>
+      </div></details>
+
+      <details class="settings-group" id="report-limits-section" style="display: none;"><summary>حدودي الشخصية (اختياري)</summary><div class="settings-group-body">
         <p style="font-size: 0.85rem; color: var(--muted); margin: 0 0 10px;">
           دي أرقامك انت لو حابب تحطها بعد أسبوعين تسجيل. سيبها فاضية لو مش عايز، ومفيش حاجة هتتغير.
         </p>
@@ -649,10 +656,9 @@
           <input type="number" id="report-protein-goal" step="1" inputmode="decimal">
         </label>
         <button type="button" id="report-limits-save-btn">حفظ الحدود</button>
-      </section>
+      </div></details>
 
-      <section id="wo-rest-settings-section">
-        <h2>مؤقت الراحة</h2>
+      <details class="settings-group" id="wo-rest-settings-section"><summary>مؤقت الراحة</summary><div class="settings-group-body">
         <p style="font-size: 0.85rem; color: var(--muted); margin: 0 0 10px;">
           المؤقت بيشتغل والتطبيق مفتوح بس، ومفيش إشعار لو قفلت التطبيق.
         </p>
@@ -661,16 +667,14 @@
         <label>هدف الراحة الافتراضي (ثانية)
           <input type="number" id="wo-rest-default-target" step="5" min="5" inputmode="numeric">
         </label>
-      </section>
+      </div></details>
 
-      <section id="wo-set-sheet-settings-section">
-        <h2>تسجيل المجموعات</h2>
+      <details class="settings-group" id="wo-set-sheet-settings-section"><summary>تسجيل المجموعات</summary><div class="settings-group-body">
         <label><input type="checkbox" id="wo-set-return-to-list" checked> بعد حفظ المجموعة ارجع لقائمة اليوم</label>
         <p class="dish-sub">لو قفلتها، شيت المجموعة هيفتح تاني لنفس التمرين عشان تسجل المجموعة اللي بعدها.</p>
-      </section>
+      </div></details>
 
-      <section id="wo-messages-section">
-        <h2>الرسائل</h2>
+      <details class="settings-group" id="wo-messages-section"><summary>الرسائل</summary><div class="settings-group-body">
         <p style="font-size: 0.85rem; color: var(--muted); margin: 0 0 10px;">
           الرسائل دي وصف للي اتسجل بس. تقدر تقفل أي نوع منها.
         </p>
@@ -681,10 +685,9 @@
         <label><input type="checkbox" id="wo-msg-return"> رسالة الرجوع بعد غياب</label>
         <label><input type="checkbox" id="wo-msg-left-right"> ملحوظة فرق الشمال واليمين</label>
         <label><input type="checkbox" id="wo-msg-alternatives"> قائمة تمارين نفس العضلة</label>
-      </section>
+      </div></details>
 
-      <section id="wo-gym-days-section">
-        <h2>أيام الجيم</h2>
+      <details class="settings-group" id="wo-gym-days-section"><summary>أيام الجيم</summary><div class="settings-group-body">
         <p style="font-size: 0.85rem; color: var(--muted); margin: 0 0 10px;">
           اختار أيام جيمك المعتادة. في اليوم اللي تختاره، لو لسه ما سجلتش جلسة، هتظهر بطاقة صغيرة «النهاردة يوم الجيم» في تاب التمارين. دي جوه التطبيق بس: مفيش إشعارات والتطبيق مقفول، لأن دي محتاجة سيرفر. والوقت المفضل مجرد نص للتذكير، مش منبه. التطبيق ما بيجدولش تمارين ولا بيقترح تتمرن إيه.
         </p>
@@ -698,10 +701,9 @@
         <label>الوقت المفضل (اختياري، نص بس)
           <input type="text" id="wo-gym-day-time" placeholder="مثلاً: 7 بالليل">
         </label>
-      </section>
+      </div></details>
 
-      <section id="wo-gyms-section">
-        <h2>الجيمات</h2>
+      <details class="settings-group" id="wo-gyms-section"><summary>الجيمات</summary><div class="settings-group-body">
         <ul id="wo-gym-list" class="wo-list"></ul>
         <h3 id="wo-gym-form-title" style="margin: 16px 0 8px;">جيم جديد</h3>
         <label>اسم الجيم
@@ -713,10 +715,9 @@
         <button type="button" id="wo-gym-save-btn">حفظ الجيم</button>
         <button type="button" id="wo-gym-cancel-btn" class="cancel-btn" style="margin-top: 8px;">إلغاء</button>
         <button type="button" id="wo-gym-delete-btn" class="delete-btn" style="display: none; width: 100%; margin-top: 8px;">مسح الجيم</button>
-      </section>
+      </div></details>
 
-      <section id="wo-machines-section">
-        <h2>الأجهزة</h2>
+      <details class="settings-group" id="wo-machines-section"><summary>الأجهزة</summary><div class="settings-group-body">
         <div id="wo-machine-list"></div>
         <h3 id="wo-machine-form-title" style="margin: 16px 0 8px;">جهاز جديد</h3>
         <label>الجيم
@@ -737,10 +738,9 @@
         <button type="button" id="wo-machine-save-btn">حفظ الجهاز</button>
         <button type="button" id="wo-machine-cancel-btn" class="cancel-btn" style="margin-top: 8px;">إلغاء</button>
         <button type="button" id="wo-machine-delete-btn" class="delete-btn" style="display: none; width: 100%; margin-top: 8px;">مسح الجهاز</button>
-      </section>
+      </div></details>
 
-      <section id="wo-plates-section">
-        <h2>تحويل البلطات (اختياري)</h2>
+      <details class="settings-group" id="wo-plates-section"><summary>تحويل البلطات (اختياري)</summary><div class="settings-group-body">
         <p style="font-size: 0.85rem; color: var(--muted); margin: 0 0 10px;">
           لو عرفت قيمة بلطات جهاز بالكجم، اكتبها هنا. لو مش عارف، سيبها فاضية وده عادي.
         </p>
@@ -757,10 +757,9 @@
           </label>
         </div>
         <button type="button" id="wo-plate-add-btn">إضافة سطر تحويل</button>
-      </section>
+      </div></details>
 
-      <section id="backup">
-        <h2>النسخة الاحتياطية</h2>
+      <details class="settings-group" id="backup"><summary>النسخة الاحتياطية</summary><div class="settings-group-body">
         <button type="button" id="export-btn">حفظ نسخة احتياطية</button>
         <button type="button" id="share-backup-btn" class="secondary-btn" style="width: 100%; margin-top: 8px;">شارك النسخة</button>
         <label>استرجاع من نسخة
@@ -770,7 +769,7 @@
         <p id="workout-counts">بيانات التمارين: جاري التحميل…</p>
         <p id="persistent-storage-status">التخزين الدائم: غير ممنوح (المتصفح ممكن يمسح البيانات لو المساحة ضاقت)</p>
         <p id="app-version">نسخة التطبيق: —</p>
-      </section>
+      </div></details>
     </div>
 
     <!-- تاب: المزيد -->
@@ -822,34 +821,13 @@
         <button type="button" id="fast-log-close" class="sheet-close-btn" aria-label="إغلاق">✕</button>
       </div>
 
-      <div class="sheet-meta-row" style="display: flex; gap: 8px; margin: 10px 0;">
-        <label style="flex: 1; margin: 0; font-size: 0.85rem;">التاريخ
-          <input type="date" id="fast-log-date">
-        </label>
-        <label style="flex: 1; margin: 0; font-size: 0.85rem;">الوقت
-          <input type="time" id="fast-log-time">
-        </label>
-      </div>
-
-      <details id="fast-meal-options" style="margin-bottom: 10px; background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px;">
-        <summary style="cursor: pointer; font-size: 0.9rem; color: var(--primary); font-weight: bold;">خيارات</summary>
-        <div style="margin-top: 8px;">
-          <div style="font-size: 0.85rem; font-weight: bold; margin-bottom: 6px;">نوع الوجبة (اختياري)</div>
-          <div id="fast-meal-type-chips" style="display: flex; gap: 6px; flex-wrap: wrap;"></div>
-          <details id="fast-meal-note-details" style="margin-top: 10px;">
-            <summary style="cursor: pointer; font-size: 0.85rem; color: var(--primary);">+ ملاحظة</summary>
-            <input type="text" id="fast-meal-note" placeholder="اكتب ملاحظة..." style="margin-top: 6px;">
-          </details>
-        </div>
-      </details>
-
       <div id="fast-shared-slot">
       <div id="fast-shared-content">
       <!-- كتابة الوجبة كلها مرة واحدة -->
       <details id="fast-text-meal-details" style="margin-bottom: 10px; background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px;">
         <summary style="cursor: pointer; font-size: 0.9rem; color: var(--primary); font-weight: bold;">اكتب أكلك كله</summary>
         <div style="margin-top: 8px;">
-          <input type="text" id="fast-text-meal-input" placeholder="اكتب أكلك كله: عيش 1 طعمية 3 بيض 3 لفت 3" style="margin-bottom: 6px;">
+          <input type="text" id="fast-text-meal-input" aria-label="اكتب أكلك كله" placeholder="اكتب أكلك كله: عيش 1 طعمية 3 بيض 3 لفت 3" style="margin-bottom: 6px;">
           <button type="button" id="fast-text-meal-parse-btn" class="secondary-btn" style="width: 100%; margin: 0;">فهّم</button>
           <div id="fast-text-meal-preview" style="margin-top: 8px;"></div>
           <button type="button" id="fast-text-meal-add-btn" class="secondary-btn" style="display: none; width: 100%; margin: 8px 0 0;">ضيف للسلة</button>
@@ -873,7 +851,7 @@
 
       <!-- خانة اختيار الأطباق السريع -->
       <div style="margin-bottom: 8px;">
-        <input type="text" id="fast-dish-search" placeholder="اضغط أو ابحث لاختيار الأكل..." style="margin-bottom: 6px;">
+        <input type="text" id="fast-dish-search" aria-label="بحث عن أكلة" placeholder="اضغط أو ابحث لاختيار الأكل..." style="margin-bottom: 6px;">
         <div id="fast-dish-picker-chips" class="fast-dish-chips"></div>
       </div>
 
@@ -881,7 +859,7 @@
       <details id="fast-other-food-details" style="margin-bottom: 12px; background: var(--surface2); border: 1px dashed var(--border-strong); border-radius: 8px; padding: 6px 10px;">
         <summary style="cursor: pointer; font-size: 0.85rem; color: var(--primary); font-weight: bold;">+ أكلت حاجة تانية (مش في أطباقك)</summary>
         <div style="margin-top: 8px; display: flex; flex-direction: column; gap: 6px;">
-          <input type="text" id="fast-custom-label" placeholder="اسم الأكلة (مثلاً: فطيرة، كريب)" style="margin: 0; padding: 7px 8px; font-size: 0.9rem;">
+          <input type="text" id="fast-custom-label" aria-label="اسم الأكلة" placeholder="اسم الأكلة (مثلاً: فطيرة، كريب)" style="margin: 0; padding: 7px 8px; font-size: 0.9rem;">
           <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
             <span style="font-size: 0.8rem; color: var(--muted);">الحجم:</span>
             <div class="size-btn-group" id="fast-temp-size-group" style="flex: 1;">
@@ -889,7 +867,7 @@
               <button type="button" class="size-btn active" data-fast-size="طبق وسط">متوسط</button>
               <button type="button" class="size-btn" data-fast-size="طبق كبير">كبير</button>
             </div>
-            <input type="number" id="fast-custom-calories" placeholder="أو سعرات تقريبية" style="width: 120px; margin: 0; padding: 6px 8px; font-size: 0.85rem;">
+            <input type="number" id="fast-custom-calories" aria-label="سعرات تقريبية" placeholder="أو سعرات تقريبية" style="width: 120px; margin: 0; padding: 6px 8px; font-size: 0.85rem;">
           </div>
           <button type="button" id="fast-custom-add-btn" class="secondary-btn" style="padding: 7px 10px; font-size: 0.85rem; margin: 0;">إضافة كصنف مؤقت</button>
         </div>
@@ -905,6 +883,31 @@
 
       </div>
       </div>
+
+      <details id="fast-meal-meta" class="meal-meta-details">
+        <summary><span>التاريخ والوقت وخيارات</span> <small id="fast-meal-meta-summary"></small></summary>
+      <div class="sheet-meta-row" style="display: flex; gap: 8px; margin: 10px 0;">
+        <label style="flex: 1; margin: 0; font-size: 0.85rem;">التاريخ
+          <input type="date" lang="en-GB" id="fast-log-date">
+        </label>
+        <label style="flex: 1; margin: 0; font-size: 0.85rem;">الوقت
+          <input type="time" lang="en-GB" id="fast-log-time">
+        </label>
+      </div>
+
+      <details id="fast-meal-options" style="margin-bottom: 10px; background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px;">
+        <summary style="cursor: pointer; font-size: 0.9rem; color: var(--primary); font-weight: bold;">خيارات</summary>
+        <div style="margin-top: 8px;">
+          <div style="font-size: 0.85rem; font-weight: bold; margin-bottom: 6px;">نوع الوجبة (اختياري)</div>
+          <div id="fast-meal-type-chips" style="display: flex; gap: 6px; flex-wrap: wrap;"></div>
+          <details id="fast-meal-note-details" style="margin-top: 10px;">
+            <summary style="cursor: pointer; font-size: 0.85rem; color: var(--primary);">+ ملاحظة</summary>
+            <input type="text" id="fast-meal-note" aria-label="ملاحظة الوجبة" placeholder="اكتب ملاحظة..." style="margin-top: 6px;">
+          </details>
+        </div>
+      </details>
+
+      </details>
 
       <!-- أزرار الحفظ والإجراءات -->
       <div class="sheet-footer">
@@ -926,7 +929,7 @@
         <h3 style="margin: 0; font-size: 1.1rem; color: var(--primary);">اختار تمرين</h3>
         <button type="button" id="wo-picker-close" class="sheet-close-btn" aria-label="إغلاق">✕</button>
       </div>
-      <input type="text" id="wo-picker-search" placeholder="ابحث عن تمرين..." style="margin: 10px 0 6px;">
+      <input type="text" id="wo-picker-search" aria-label="بحث عن تمرين" placeholder="ابحث عن تمرين..." style="margin: 10px 0 6px;">
       <div id="wo-picker-alternatives"></div>
       <div id="wo-picker-list"></div>
       <div id="wo-picker-add-box" style="display: none; margin-top: 10px; background: var(--surface2); border: 1px dashed var(--border-strong); border-radius: 8px; padding: 10px;">

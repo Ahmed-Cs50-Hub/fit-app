@@ -56,7 +56,7 @@
   // gymDayDismissedDate, وحالة ربط المزامنة نفسها.
   var SETTING_KEYS = ["foodReminderTimes", "reportPersonalLimitsV1",
     "restSettingsV1", "workoutMessageSettingsV1", "gymDaysV1",
-    "setSheetReturnToListV1"];
+    "setSheetReturnToListV1", "goalWeightKgV1"];
   var LINKED_UID_KEY = "fitSyncLinkedUidV1";
   var LAST_SYNC_KEY = "fitSyncLastSyncAtV1";
   var SETTINGS_META_KEY = "fitSyncSettingsMetaV1";
@@ -604,7 +604,7 @@
   function formatSyncTime(ms) {
     if (!ms) return "لسه ما حصلتش";
     try {
-      return new Date(Number(ms)).toLocaleString("ar-EG");
+      return new Date(Number(ms)).toLocaleString("ar-EG-u-nu-latn", { hour12: false });
     } catch (e) { return new Date(Number(ms)).toLocaleString(); }
   }
   function renderSyncUI() {

@@ -1763,14 +1763,41 @@ async function deleteCurrentSession() {
 
 async function deleteSetWithUndo(set) {
   const copy = Object.assign({}, set);
+  // إعادة ترقيم مجموعات نفس التمرين في نفس الجلسة بعد المسح (1،2،3…)
+  // عشان ما تفضلش فجوة في الأرقام. «سجل سابق» سجل مراجعة: ما نرقمش فيه.
+  const session = copy.sessionId ? await db.sessions.get(copy.sessionId) : null;
+  const isLegacy = session && session.legacyKey === "legacy-log";
+  const siblings = isLegacy ? [] : (await db.sets.where("sessionId").equals(copy.sessionId)
+    .filter(function (s) { return s.exerciseId === copy.exerciseId; }).toArray())
+    .sort(function (a, b) {
+      return ((a.setNumber || 0) - (b.setNumber || 0)) ||
+        ((a.playOrder || 0) - (b.playOrder || 0)) || (a.id - b.id);
+    });
+  const originalNumbers = siblings.map(function (s) {
+    return { id: s.id, setNumber: s.setNumber };
+  });
   await db.transaction("rw", db.sets, async function () {
     await db.sets.delete(copy.id);
+    let next = 1;
+    for (const sibling of siblings) {
+      if (sibling.id === copy.id) continue;
+      if (sibling.setNumber !== next) {
+        await db.sets.update(sibling.id, { setNumber: next });
+      }
+      next++;
+    }
   });
   await renderSessionSets();
   await refreshWorkoutCountsLine();
   showFastToast("تم مسح المجموعة", true, null, async function () {
     await db.transaction("rw", db.sets, async function () {
       await db.sets.add(copy);
+      // التراجع يرجع الترقيم الأصلي بالحرف.
+      for (const original of originalNumbers) {
+        if (original.id !== copy.id) {
+          await db.sets.update(original.id, { setNumber: original.setNumber });
+        }
+      }
     });
     await renderSessionSets();
     await refreshWorkoutCountsLine();

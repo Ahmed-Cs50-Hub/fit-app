@@ -10,7 +10,10 @@ const REPORT_READY_LOGGED_DAYS = 14;
 // اليوم المسجل في الأكل = يوم فيه وجبتين على الأقل.
 const REPORT_MIN_MEALS_PER_LOGGED_DAY = 2;
 // هدف الوزن بالكجم (نفس GOAL_WEIGHT في app.js).
-const REPORT_GOAL_WEIGHT_KG = 80;
+const REPORT_GOAL_WEIGHT_KG = 80; // افتراضي بس؛ القيمة الفعلية من الإعدادات
+function reportGoalWeightKg() {
+  return typeof loadGoalWeight === "function" ? loadGoalWeight() : REPORT_GOAL_WEIGHT_KG;
+}
 
 function reportAddDays(dateObj, days) {
   return new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate() + days);
@@ -128,7 +131,7 @@ function reportWeightStats(weights, startStr, endStr) {
     latest: latest,
     previous: previous,
     diffFromPrevious: (latest && previous) ? Number(latest.value) - Number(previous.value) : null,
-    diffFromGoal: latest ? Number(latest.value) - REPORT_GOAL_WEIGHT_KG : null
+    diffFromGoal: latest ? Number(latest.value) - reportGoalWeightKg() : null
   };
 }
 
@@ -398,7 +401,7 @@ function renderReportWeightSection(container, model) {
   if (w.diffFromPrevious !== null) {
     tiles.push(["الفرق عن اللي قبله", reportSignedNumber(w.diffFromPrevious), "كجم"]);
   }
-  tiles.push(["الفرق عن هدف " + REPORT_GOAL_WEIGHT_KG, reportSignedNumber(w.diffFromGoal), "كجم"]);
+  tiles.push(["الفرق عن هدف " + reportGoalWeightKg(), reportSignedNumber(w.diffFromGoal), "كجم"]);
   reportTiles(container, tiles);
   const dateLine = reportEl("p", "report-line", "تاريخ آخر وزن: ");
   dateLine.appendChild(reportDateSpan(w.latest.date));

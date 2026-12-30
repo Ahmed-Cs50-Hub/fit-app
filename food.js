@@ -1347,6 +1347,7 @@ async function showLoggedMeals() {
       itemDelBtn.style.fontSize = "0.75rem";
       itemDelBtn.textContent = "×";
       itemDelBtn.title = "مسح هذا الصنف من الوجبة";
+      itemDelBtn.setAttribute("aria-label", "مسح " + it.label + " من الوجبة");
       itemDelBtn.addEventListener("click", async function (e) {
         e.stopPropagation();
         await deleteMealItemWithUndo(occ, it, items.length);
@@ -1382,103 +1383,46 @@ async function showLoggedMeals() {
       openMealEditor(occ.id);
     });
 
-    const delBtn = document.createElement("button");
-    delBtn.type = "button";
-    delBtn.className = "delete-btn";
-    delBtn.textContent = "مسح الوجبة";
-    delBtn.addEventListener("click", async function (e) {
-      e.stopPropagation();
-      await deleteMealWithUndo(occ, items);
-    });
-
-    const saveAsMealBtn = document.createElement("button");
-    saveAsMealBtn.type = "button";
-    saveAsMealBtn.className = "saved-meal-chip";
-    saveAsMealBtn.style.padding = "5px 10px";
-    saveAsMealBtn.textContent = "احفظها كوجبة متكررة";
-    saveAsMealBtn.title = "حفظ هذه الوجبة كوجبة جاهزة للاستخدام بضغطة واحدة لاحقاً";
-    const saveAsBox = document.createElement("div");
-    saveAsBox.style.display = "none";
-    saveAsBox.style.marginTop = "10px";
-    const saveAsInput = document.createElement("input");
-    saveAsInput.type = "text";
-    saveAsInput.value = mealCardTitle(occ, items);
-    saveAsInput.placeholder = "اسم الوجبة الجاهزة";
-    const saveAsConfirmBtn = document.createElement("button");
-    saveAsConfirmBtn.type = "button";
-    saveAsConfirmBtn.textContent = "حفظ الوجبة الجاهزة";
-    const saveAsCancelBtn = document.createElement("button");
-    saveAsCancelBtn.type = "button";
-    saveAsCancelBtn.className = "cancel-btn";
-    saveAsCancelBtn.textContent = "إلغاء";
-    saveAsBox.appendChild(saveAsInput);
-    saveAsBox.appendChild(saveAsConfirmBtn);
-    saveAsBox.appendChild(saveAsCancelBtn);
-    saveAsBox.addEventListener("click", function (e) { e.stopPropagation(); });
-
-    saveAsMealBtn.addEventListener("click", function (e) {
-      e.stopPropagation();
-      saveAsBox.style.display = saveAsBox.style.display === "none" ? "block" : "none";
-      if (saveAsBox.style.display === "block") saveAsInput.focus();
-    });
-    saveAsCancelBtn.addEventListener("click", function () {
-      saveAsBox.style.display = "none";
-    });
-    saveAsConfirmBtn.addEventListener("click", async function (e) {
-      e.stopPropagation();
-      const name = saveAsInput.value.trim();
-      if (!name) {
-        showFastToast("اكتب اسم الوجبة الجاهزة الأول", false, null);
-        return;
-      }
-
+    // حفظ مباشر بالاسم المقترح مع تراجع، من غير خطوة تأكيد اسم.
+    async function saveAsRepeatedMeal() {
+      const baseName = mealCardTitle(occ, items).trim() || "وجبة متكررة";
       const allSaved = await db.savedMeals.toArray();
-      const exists = allSaved.some(function (m) {
-        return m.name.trim().toLowerCase() === name.toLowerCase();
-      });
-      if (exists) {
-        showFastToast("في وجبة محفوظة بنفس الاسم ده بالفعل", false, null);
-        return;
-      }
-
-      await db.savedMeals.add({
-        name: name.trim(),
+      const taken = {};
+      allSaved.forEach(function (m) { taken[m.name.trim().toLowerCase()] = true; });
+      let name = baseName;
+      let suffix = 2;
+      while (taken[name.toLowerCase()]) { name = baseName + " (" + suffix + ")"; suffix++; }
+      const savedId = await db.savedMeals.add({
+        name: name,
         items: items.map(function (it) {
           return {
-            dishId: it.dishId,
-            label: it.label,
-            unit: it.unit,
-            multiplier: it.multiplier,
-            grams: it.grams,
-            calories: it.calories,
-            unitCalories: it.unitCalories,
-            protein: it.protein,
-            carbs: it.carbs,
-            fat: it.fat,
-            unitProtein: it.unitProtein,
-            unitCarbs: it.unitCarbs,
-            unitFat: it.unitFat,
-            unitGrams: it.unitGrams,
-            sugar: it.sugar,
-            sodium: it.sodium,
-            reliability: normalizeReliability(it.reliability)
+            dishId: it.dishId, label: it.label, unit: it.unit,
+            multiplier: it.multiplier, grams: it.grams, calories: it.calories,
+            unitCalories: it.unitCalories, protein: it.protein, carbs: it.carbs,
+            fat: it.fat, unitProtein: it.unitProtein, unitCarbs: it.unitCarbs,
+            unitFat: it.unitFat, unitGrams: it.unitGrams, sugar: it.sugar,
+            sodium: it.sodium, reliability: normalizeReliability(it.reliability)
           };
         })
       });
-
-      saveAsBox.style.display = "none";
-      showFastToast('تم حفظ "' + name + '" كوجبة جاهزة', false, null);
+      showFastToast('تم حفظ "' + name + '" كوجبة متكررة', true, null, async function () {
+        await db.savedMeals.delete(savedId);
+        await showSavedMeals();
+        if (typeof renderFastSavedMeals === "function") await renderFastSavedMeals();
+        showFastToast("اتلغى حفظ الوجبة المتكررة", false, null);
+      });
       await showSavedMeals();
-      if (typeof renderFastSavedMeals === "function") {
-        await renderFastSavedMeals();
-      }
-    });
+      if (typeof renderFastSavedMeals === "function") await renderFastSavedMeals();
+    }
 
     actions.appendChild(editBtn);
-    actions.appendChild(saveAsMealBtn);
-    actions.appendChild(delBtn);
+    if (typeof woMakeMenu === "function") {
+      actions.appendChild(woMakeMenu("قائمة الوجبة", [
+        { text: "احفظها كوجبة متكررة", action: function () { saveAsRepeatedMeal(); } },
+        { text: "مسح الوجبة", danger: true, action: function () { deleteMealWithUndo(occ, items); } }
+      ]));
+    }
     card.appendChild(actions);
-    card.appendChild(saveAsBox);
 
     loggedMealsListEl.appendChild(card);
   }
@@ -1772,6 +1716,15 @@ function renderMealTypeChips() {
   });
 }
 
+function refreshFastMealMetaSummary() {
+  const el = document.getElementById("fast-meal-meta-summary");
+  if (el && fastLogDate && fastLogTime) {
+    el.textContent = "(" + fastLogDate.value + " " + fastLogTime.value + ")";
+  }
+}
+if (fastLogDate) fastLogDate.addEventListener("change", refreshFastMealMetaSummary);
+if (fastLogTime) fastLogTime.addEventListener("change", refreshFastMealMetaSummary);
+
 function setMealOptions(mealType, note) {
   selectedMealType = MEAL_TYPES.includes(mealType) ? mealType : "";
   if (fastMealNoteInput) fastMealNoteInput.value = note || "";
@@ -1816,6 +1769,9 @@ async function openFastLogSheet(editOccasionId = null) {
   await renderFastSavedMeals();
   await renderFastDishChips();
   renderFastBasket();
+  refreshFastMealMetaSummary();
+  const metaDetails = document.getElementById("fast-meal-meta");
+  if (metaDetails) metaDetails.open = false;
   fastLogModal.style.display = "flex";
   if (window.navLayerOpened) navLayerOpened("fast-log");
 }
@@ -2424,6 +2380,7 @@ function renderTextMealPreview() {
     qtyInput.className = "custom-qty-input";
     qtyInput.value = row.quantity;
     qtyInput.title = "الكمية";
+    qtyInput.setAttribute("aria-label", "كمية " + (row.label || "الصنف"));
     qtyInput.addEventListener("change", function () {
       const val = parseFloat(qtyInput.value);
       if (val > 0) {
@@ -2441,6 +2398,7 @@ function renderTextMealPreview() {
     removeBtn.style.fontSize = "0.75rem";
     removeBtn.textContent = "×";
     removeBtn.title = "شيل السطر ده";
+    removeBtn.setAttribute("aria-label", "شيل السطر ده");
     removeBtn.addEventListener("click", function () {
       parsedTextMealRows.splice(rowIndex, 1);
       renderTextMealPreview();
@@ -2604,6 +2562,7 @@ function renderFastBasket() {
     delBtn.style.fontSize = "0.75rem";
     delBtn.textContent = "×";
     delBtn.title = "حذف من الوجبة";
+    delBtn.setAttribute("aria-label", "حذف " + item.label + " من الوجبة");
     delBtn.addEventListener("click", function () {
       fastBasketItems.splice(index, 1);
       renderFastBasket();
@@ -2636,6 +2595,7 @@ function renderFastBasket() {
       minusBtn.className = "qty-btn qty-stepper-btn";
       minusBtn.textContent = "−";
       minusBtn.title = "قلل واحدة";
+      minusBtn.setAttribute("aria-label", "قلل كمية " + item.label);
       minusBtn.addEventListener("click", function () {
         item.multiplier = item.multiplier > 1
           ? Number((item.multiplier - 1).toFixed(2))
@@ -2649,6 +2609,7 @@ function renderFastBasket() {
       plusBtn.className = "qty-btn qty-stepper-btn";
       plusBtn.textContent = "+";
       plusBtn.title = "زوّد واحدة";
+      plusBtn.setAttribute("aria-label", "زوّد كمية " + item.label);
       plusBtn.addEventListener("click", function () {
         item.multiplier = Number((item.multiplier + 1).toFixed(2));
         renderFastBasket();
@@ -2665,6 +2626,7 @@ function renderFastBasket() {
     customInput.className = "custom-qty-input";
     customInput.value = item.multiplier;
     customInput.title = "أو اكتب كمية مخصصة";
+    customInput.setAttribute("aria-label", "كمية مخصصة لـ" + item.label);
     customInput.addEventListener("change", function () {
       const val = parseFloat(customInput.value);
       if (val > 0) {
@@ -2675,7 +2637,13 @@ function renderFastBasket() {
     qtyGroup.appendChild(customInput);
     row.appendChild(qtyGroup);
 
-    // سطر الجرامات والسعرات اليدوية الاختيارية
+    // الجرامات والسعرات اليدوية اختيارية ومطوية في «تفاصيل الصنف»
+    const extraDetails = document.createElement("details");
+    extraDetails.className = "basket-details";
+    if (item.grams || item.manualCalories !== undefined) extraDetails.open = true;
+    const extraSummary = document.createElement("summary");
+    extraSummary.textContent = "تفاصيل الصنف";
+    extraDetails.appendChild(extraSummary);
     const extraInputs = document.createElement("div");
     extraInputs.className = "basket-extra-inputs";
 
@@ -2687,6 +2655,7 @@ function renderFastBasket() {
     const gramsInput = document.createElement("input");
     gramsInput.type = "number";
     gramsInput.placeholder = "جم";
+    gramsInput.setAttribute("aria-label", "جرامات " + item.label);
     gramsInput.className = "basket-sub-input";
     gramsInput.value = item.grams || "";
     gramsInput.addEventListener("change", function () {
@@ -2708,6 +2677,7 @@ function renderFastBasket() {
     calsInput.className = "basket-sub-input";
     calsInput.value = (item.manualCalories !== undefined) ? item.manualCalories : "";
     calsInput.title = "اكتب السعرات بنفسك لو أنت حاسبها";
+    calsInput.setAttribute("aria-label", "سعرات " + item.label + " بإيدك");
     calsInput.addEventListener("change", function () {
       if (calsInput.value !== "") {
         item.manualCalories = Number(calsInput.value);
@@ -2719,7 +2689,8 @@ function renderFastBasket() {
     calsLabel.appendChild(calsInput);
     extraInputs.appendChild(calsLabel);
 
-    row.appendChild(extraInputs);
+    extraDetails.appendChild(extraInputs);
+    row.appendChild(extraDetails);
     fastBasketList.appendChild(row);
   });
 

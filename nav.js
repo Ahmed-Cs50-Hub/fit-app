@@ -226,7 +226,12 @@ document.querySelectorAll(".more-item").forEach(function (item) {
       }
       if (item.dataset.scrollTo) {
         const target = document.getElementById(item.dataset.scrollTo);
-        if (target) target.scrollIntoView({ behavior: "smooth" });
+        if (target) {
+          if (target.tagName === "DETAILS") target.open = true;
+          const group = target.closest ? target.closest("details") : null;
+          if (group) group.open = true;
+          target.scrollIntoView({ behavior: "smooth" });
+        }
       }
     }, 60);
   });
@@ -287,7 +292,7 @@ async function refreshHome() {
       : hour >= 12 && hour < 18 ? "نهارك سعيد يا أحمد" : "مساء الخير يا أحمد";
   }
   if (dateEl) {
-    dateEl.textContent = now.toLocaleDateString("ar-EG",
+    dateEl.textContent = now.toLocaleDateString("ar-EG-u-nu-latn",
       { weekday: "long", day: "numeric", month: "long" });
   }
   try {
