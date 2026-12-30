@@ -697,6 +697,8 @@ async function initWorkoutScreens() {
   await openMachineForm(null);
   if (typeof renderSessions === "function") await renderSessions();
   if (typeof renderWorkoutDays === "function") await renderWorkoutDays();
+  // زرار «تخطي» وإعدادات الراحة لازم يتربطوا من أول فتح، مش بعد حفظ تمرين.
+  initRestTimerUI();
 }
 
 initWorkoutScreens();
@@ -1068,7 +1070,10 @@ function hideRestTimer() {
   if (bar) bar.style.display = "none";
   document.body.classList.remove("wo-rest-active");
 }
+let woRestUiBound = false;
 function initRestTimerUI() {
+  if (woRestUiBound) return;
+  woRestUiBound = true;
   const skip = document.getElementById("wo-rest-skip-btn");
   if (skip) skip.addEventListener("click", hideRestTimer);
   const input = document.getElementById("wo-rest-target-input");
@@ -2664,6 +2669,9 @@ function initWorkoutMessageSettings() {
     const input = document.getElementById(pair[0]);
     if (!input) return;
     input.checked = settings[pair[1]] !== false;
+    // الدالة بتتنادى تاني بعد المزامنة/الاسترجاع؛ اربط مرة واحدة بس.
+    if (input.dataset.bound) return;
+    input.dataset.bound = "1";
     input.addEventListener("change", function () {
       const current = loadWorkoutMessageSettings();
       current[pair[1]] = input.checked;
@@ -2939,6 +2947,9 @@ function initGymDaySettingsUI() {
   const settings = loadGymDaySettings();
   checks.forEach(function (check) {
     check.checked = settings.days.indexOf(Number(check.value)) !== -1;
+    // الدالة بتتنادى تاني بعد المزامنة/الاسترجاع؛ اربط مرة واحدة بس.
+    if (check.dataset.bound) return;
+    check.dataset.bound = "1";
     check.addEventListener("change", function () {
       const days = [];
       checks.forEach(function (other) {
@@ -2950,18 +2961,24 @@ function initGymDaySettingsUI() {
   });
   if (timeInput) {
     timeInput.value = settings.time;
-    timeInput.addEventListener("change", function () {
-      const current = loadGymDaySettings();
-      current.time = timeInput.value;
-      saveGymDaySettings(current);
+    if (!timeInput.dataset.bound) {
+      timeInput.dataset.bound = "1";
+      timeInput.addEventListener("change", function () {
+        const current = loadGymDaySettings();
+        current.time = timeInput.value;
+        saveGymDaySettings(current);
+        renderGymDayCard();
+      });
+    }
+  }
+  const dismissBtn = document.getElementById("wo-gym-day-dismiss-btn");
+  if (dismissBtn && !dismissBtn.dataset.bound) {
+    dismissBtn.dataset.bound = "1";
+    dismissBtn.addEventListener("click", function () {
+      try { localStorage.setItem("gymDayDismissedDateV1", workoutTodayString()); } catch (e) {}
       renderGymDayCard();
     });
   }
-  const dismissBtn = document.getElementById("wo-gym-day-dismiss-btn");
-  if (dismissBtn) dismissBtn.addEventListener("click", function () {
-    try { localStorage.setItem("gymDayDismissedDateV1", workoutTodayString()); } catch (e) {}
-    renderGymDayCard();
-  });
   renderGymDayCard();
 }
 initGymDaySettingsUI();
