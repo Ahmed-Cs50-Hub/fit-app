@@ -19,7 +19,7 @@ const NAV_LAYERS = {
   "wo-session":       { tab: "workouts", modal: false, close: function () { if (typeof closeSessionPage === "function") closeSessionPage(); } },
   "wo-start":         { tab: "workouts", modal: false, close: function () { if (typeof closeWorkoutStartScreen === "function") closeWorkoutStartScreen(); } },
   "wo-day-editor":    { tab: "workouts", modal: false, close: function () { if (typeof closeWorkoutDayEditor === "function") closeWorkoutDayEditor(); } },
-  "wo-history":       { tab: "workouts", modal: false, close: function () { const s = document.getElementById("wo-history-section"); if (s) s.style.display = "none"; navLayerClosed("wo-history"); } },
+  "wo-history":       { tab: "workouts", modal: false, close: function () { if (typeof closeExerciseHistory === "function") closeExerciseHistory(); } },
   "wo-full-editor":   { tab: "workouts", modal: false, close: function () { if (typeof closeFullSetEditor === "function") closeFullSetEditor(); } },
   "wo-exercise-form": { tab: "workouts", modal: false, close: function () { if (typeof closeExerciseForm === "function") closeExerciseForm(); } }
 };
