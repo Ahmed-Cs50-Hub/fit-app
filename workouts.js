@@ -1017,7 +1017,7 @@ function loadRestSettings() {
 function saveRestSettings(settings) {
   try { localStorage.setItem("restSettingsV1", JSON.stringify(settings)); } catch (e) {}
 }
-let woRestStartedAt = null, woRestExerciseId = null, woRestInterval = null, woRestNotified = false;
+let woRestStartedAt = null, woRestExerciseId = null, woRestSetId = null, woRestInterval = null, woRestNotified = false;
 let woWakeLock = null;
 async function requestWorkoutWakeLock() {
   try {
@@ -1051,9 +1051,10 @@ function updateRestBar() {
     }
   }
 }
-function startRestTimer(exerciseId) {
+function startRestTimer(exerciseId, setId) {
   if (!loadRestSettings().enabled) return;
-  woRestStartedAt = Date.now(); woRestExerciseId = exerciseId; woRestNotified = false;
+  woRestStartedAt = Date.now(); woRestExerciseId = exerciseId;
+  woRestSetId = setId || null; woRestNotified = false;
   const bar = document.getElementById("wo-rest-bar");
   const input = document.getElementById("wo-rest-target-input");
   if (input) input.value = restTargetFor(loadRestTargets(), exerciseId);
@@ -1066,11 +1067,19 @@ function startRestTimer(exerciseId) {
 }
 function hideRestTimer() {
   woRestStartedAt = null;
+  woRestExerciseId = null;
+  woRestSetId = null;
   if (woRestInterval) clearInterval(woRestInterval);
   woRestInterval = null;
   const bar = document.getElementById("wo-rest-bar");
   if (bar) bar.style.display = "none";
   document.body.classList.remove("wo-rest-active");
+}
+// الراحة مربوطة بالمجموعة اللي بدأتها: لو المجموعة دي اتلغت (تراجع عن
+// الحفظ أو مسح)، الراحة تتلغي معاها. مسح مجموعة أقدم ما يوقفش راحة
+// مجموعة أحدث، والتراجع عن تعديل ما يوقفهاش لأن المجموعة لسه موجودة.
+function hideRestTimerForSet(setId) {
+  if (woRestStartedAt && setId && woRestSetId === setId) hideRestTimer();
 }
 let woRestUiBound = false;
 function initRestTimerUI() {
@@ -1789,6 +1798,8 @@ async function deleteSetWithUndo(set) {
       next++;
     }
   });
+  // مسح المجموعة اللي بدأت الراحة يلغي الراحة معاها.
+  hideRestTimerForSet(copy.id);
   await renderSessionSets();
   await refreshWorkoutCountsLine();
   showFastToast("تم مسح المجموعة", true, null, async function () {
@@ -1812,6 +1823,8 @@ async function deleteExerciseFromSession(exercise, exerciseSets) {
   await db.transaction("rw", db.sets, async function () {
     for (const set of copies) await db.sets.delete(set.id);
   });
+  // مسح التمرين كله من الجلسة يلغي الراحة لو كانت بدأت من مجموعة فيه.
+  for (const set of copies) hideRestTimerForSet(set.id);
   await renderSessionSets();
   await refreshWorkoutCountsLine();
   showFastToast("تم مسح التمرين من الجلسة", true, null, async function () {
@@ -1847,7 +1860,7 @@ async function copyLastSetInSession(lastSet) {
   await refreshWorkoutCountsLine();
   const savedSet = Object.assign({}, copy, { id: newId });
   showSetSavedToast(savedSet, null, prText);
-  startRestTimer(savedSet.exerciseId);
+  startRestTimer(savedSet.exerciseId, savedSet.id);
 }
 
 function showSetSavedToast(savedSet, previousSet, prText) {
@@ -1860,6 +1873,8 @@ function showSetSavedToast(savedSet, previousSet, prText) {
           await db.sets.put(Object.assign({}, previousSet));
         } else {
           await db.sets.delete(savedSet.id);
+          // التراجع عن حفظ مجموعة جديدة يلغي راحتها معاها.
+          hideRestTimerForSet(savedSet.id);
         }
       });
       await renderSessionSets();
@@ -2406,7 +2421,7 @@ async function saveSetSheet() {
   await renderSessionSets();
   await refreshWorkoutCountsLine();
   showSetSavedToast(Object.assign({}, data, { id: newId }), null, prText);
-  startRestTimer(data.exerciseId);
+  startRestTimer(data.exerciseId, newId);
   if (stayInSheet) await openSetSheet(sheetExercise, null);
 }
 
