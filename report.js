@@ -313,6 +313,12 @@ async function buildReportModel(weekSaturday) {
       progressSessions = sessions.concat(extraSessions.filter(Boolean));
     }
   }
+  const fastingRecords = (db.fastingDays)
+    ? await db.fastingDays.where("date")
+        .between(range.startStr, range.endStr, true, true).toArray() : [];
+  const fasting = (typeof fastingWeekStats === "function")
+    ? fastingWeekStats(range.startStr, range.endStr, fastingRecords,
+        reportDateText(new Date())) : null;
   const referenceStr = reportDateText(new Date()) < range.endStr
     ? reportDateText(new Date()) : range.endStr;
   const trainingDays = reportTrainingDays(sessions, sets, range.startStr,
@@ -346,6 +352,7 @@ async function buildReportModel(weekSaturday) {
     workouts: workouts,
     muscleVolume: reportMuscleVolume(sessions, sets, exercises, range.startStr, range.endStr),
     trainingDays: trainingDays,
+    fasting: fasting,
     allWeights: weights,
     allSessions: sessions,
     allSets: sets,
@@ -490,6 +497,28 @@ function renderReportWorkoutsSection(container, model) {
   container.appendChild(list);
 }
 
+function renderReportFastingSection(container, model) {
+  if (!container) return;
+  container.innerHTML = "";
+  const f = model.fasting;
+  if (!f || f.scheduled === 0) {
+    container.appendChild(reportEl("p", "report-empty",
+      "لسه مفيش أيام صيام مقررة عدّت في الأسبوع ده"));
+    return;
+  }
+  container.appendChild(reportEl("p", "report-line",
+    "صمت " + f.fasted + " من " + f.scheduled + " يوم صيام مقرر" +
+    (f.unknown > 0 ? " (و" + f.unknown + " مش معروف)" : "")));
+  const list = reportEl("ul", "report-list");
+  f.rows.filter(function (row) { return row.elapsed; }).forEach(function (row) {
+    const status = row.status === "fasted" ? "صمت"
+      : row.status === "not" ? "ما صمتش" : "مش معروف";
+    list.appendChild(reportEl("li", "",
+      row.date + " — صيام (" + row.reason + "): " + status));
+  });
+  container.appendChild(list);
+}
+
 async function renderReport() {
   const label = document.getElementById("report-week-label");
   if (!label) return;
@@ -504,6 +533,7 @@ async function renderReport() {
   renderReportWeightSection(document.getElementById("report-weight-body"), model);
   renderReportFoodSection(document.getElementById("report-food-body"), model);
   renderReportWorkoutsSection(document.getElementById("report-workouts-body"), model);
+  renderReportFastingSection(document.getElementById("report-fasting-body"), model);
   await renderReportVerdictSection(document.getElementById("report-verdict-body"), model);
   await renderReportProgressSection(document.getElementById("report-progress-body"), model);
 }
@@ -921,6 +951,12 @@ function buildReportSummaryText(model, limits) {
     if (limits && limits.proteinGoal) {
       lines.push("هدف البروتين: " + limits.proteinGoal + " جم / يوم");
     }
+  }
+  if (model.fasting && model.fasting.scheduled > 0) {
+    lines.push("الصيام: صمت " + model.fasting.fasted + " من " +
+      model.fasting.scheduled + " يوم مقرر" +
+      (model.fasting.unknown > 0
+        ? " (" + model.fasting.unknown + " مش معروف)" : ""));
   }
   const wo = model.workouts;
   if (model.trainingDays) {

@@ -1,12 +1,13 @@
 // backup.js — حفظ واسترجاع نسخة احتياطية لكافة بيانات التطبيق
 
 // نسخة التطبيق المعروضة في الإعدادات (نفس رقم كاش sw.js).
-const APP_VERSION = "fit-app-v69";
+const APP_VERSION = "fit-app-v70";
 
 // كل جداول البيانات اللي النسخة الاحتياطية بتشملها.
 const BACKUP_TABLES = ["weights", "categories", "dishes", "eatingOccasions",
   "occasionItems", "savedMeals", "gyms", "machines", "plateConversion",
-  "exercises", "sessions", "sets", "painLogs", "splits", "workoutDays"];
+  "exercises", "sessions", "sets", "painLogs", "splits", "workoutDays",
+  "fastingDays"];
 
 // الجداول اللي هتتسترجع من ملف: الأوزان دايمًا، وأي جدول موجود كمصفوفة في الملف.
 // الجدول الغائب في باك أب قديم ما بيتمسحش من البيانات الحالية.
@@ -133,7 +134,8 @@ async function buildBackupData() {
     gymDays: (typeof loadGymDaySettings === "function") ? loadGymDaySettings() : undefined,
     workoutDayChoice: (typeof loadWorkoutDayChoice === "function") ? loadWorkoutDayChoice() : undefined,
     setSheetReturnToList: (typeof loadSetSheetReturnToList === "function") ? loadSetSheetReturnToList() : undefined,
-    goalWeight: (typeof loadGoalWeight === "function") ? loadGoalWeight() : undefined
+    goalWeight: (typeof loadGoalWeight === "function") ? loadGoalWeight() : undefined,
+    fastingLunarShift: (typeof loadFastingLunarShift === "function") ? loadFastingLunarShift() : undefined
   };
   for (const table of BACKUP_TABLES) {
     data[table] = db[table] ? await db[table].toArray() : [];
@@ -281,6 +283,12 @@ importFile.addEventListener("change", async function () {
       saveGoalWeight(data.goalWeight);
       if (typeof refreshGoalWeightSetting === "function") refreshGoalWeightSetting();
     }
+    if ((data.fastingLunarShift === -1 || data.fastingLunarShift === 0 ||
+         data.fastingLunarShift === 1) &&
+        typeof saveFastingLunarShift === "function") {
+      saveFastingLunarShift(data.fastingLunarShift);
+      if (typeof initFastingSettings === "function") initFastingSettings();
+    }
     if (data.workoutDayChoice && typeof saveWorkoutDayChoice === "function") {
       saveWorkoutDayChoice(data.workoutDayChoice);
     }
@@ -309,6 +317,7 @@ importFile.addEventListener("change", async function () {
     if (typeof renderWorkoutDays === "function") await renderWorkoutDays();
     if (typeof renderGymDayCard === "function") await renderGymDayCard();
     if (typeof renderReport === "function") await renderReport();
+    if (typeof renderFastingHome === "function") await renderFastingHome();
 
     showBackupMessage("تم الاسترجاع بنجاح");
   } catch (e) {

@@ -41,6 +41,8 @@
         <span class="home-avatar" aria-hidden="true">أ</span>
       </div>
 
+      <div id="fasting-home-line" class="fasting-home-line" style="display: none;"></div>
+
       <section id="summary" class="home-hero">
         <div class="home-hero-top">
           <div class="home-hero-txt">
@@ -579,6 +581,10 @@
         <div id="report-workouts-body"></div>
       </section>
       <section>
+        <h2>الصيام</h2>
+        <div id="report-fasting-body"></div>
+      </section>
+      <section>
         <h2>تقدم التمارين</h2>
         <div id="report-progress-body"></div>
       </section>
@@ -643,6 +649,17 @@
           <input type="number" id="goal-weight-input" step="0.1" min="20" max="300" inputmode="decimal">
         </label>
         <button type="button" id="goal-weight-save-btn">حفظ هدف الوزن</button>
+      </div></details>
+
+      <details class="settings-group" id="fasting-section"><summary>متابعة الصيام</summary><div class="settings-group-body">
+        <p class="dish-sub">التطبيق بيتابع صيام الاثنين والخميس والأيام القمرية 13 و14 و15 هجري. الأيام القمرية محسوبة بتقويم أم القرى وبتظهر «متوقع»، لأن رؤية الهلال ممكن تحرّك الشهر يوم — لو حصل، حرّكها من هنا.</p>
+        <div class="fasting-shift-row" role="group" aria-label="تزحيل الأيام القمرية">
+          <button type="button" class="fasting-shift-btn" data-shift="-1">بدري يوم</button>
+          <button type="button" class="fasting-shift-btn" data-shift="0">زي الحساب</button>
+          <button type="button" class="fasting-shift-btn" data-shift="1">متأخرة يوم</button>
+        </div>
+        <p class="dish-sub" id="fasting-next-note" style="margin-top: 10px;"></p>
+        <p class="dish-sub">التنبيه بيظهر جوه التطبيق لما تفتحه بس، ومفيش إشعار والتطبيق مقفول. تذكيرات الكاليندر بتاعتك تفضل زي ما هي، دي متابعة وتسجيل بس.</p>
       </div></details>
 
       <details class="settings-group" id="report-limits-section" style="display: none;"><summary>حدودي الشخصية (اختياري)</summary><div class="settings-group-body">
@@ -1043,6 +1060,7 @@
   <script src="food.js"></script>
   <script src="workouts.js"></script>
   <script src="report.js"></script>
+  <script src="fasting.js"></script>
   <script src="nav.js"></script>
   <script src="theme.js"></script>
   <script src="sync.js"></script>

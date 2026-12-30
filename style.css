@@ -1812,3 +1812,38 @@ body.wo-rest-active .toast-bar {
 .meal-meta-details > summary small { color:var(--muted); font-weight:600; direction:ltr; unicode-bidi:isolate; }
 .basket-details { margin-top:6px; }
 .basket-details > summary { cursor:pointer; font-size:.85rem; font-weight:700; color:var(--primary); min-height:36px; display:flex; align-items:center; }
+
+/* ===== مرحلة 4 (v70): متابعة الصيام ===== */
+.fasting-home-line {
+  background:var(--surface); border:1px solid var(--border); border-radius:18px;
+  padding:10px 14px; margin-bottom:12px; box-shadow:var(--shadow);
+}
+.fasting-home-row {
+  display:flex; align-items:center; gap:10px; flex-wrap:wrap; min-height:48px;
+}
+.fasting-home-row + .fasting-home-row {
+  border-top:1px solid var(--border); margin-top:6px; padding-top:6px;
+}
+.fasting-home-text { font-weight:700; color:var(--text); flex:1 1 auto; }
+.fasting-home-actions { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+.fasting-home-btn {
+  width:auto; flex:0 0 auto;
+  min-height:44px; padding:8px 16px; border-radius:999px; font-weight:700;
+  background:var(--surface2); color:var(--text); border:1px solid var(--border-strong);
+}
+.fasting-home-btn.active {
+  background:var(--primary); color:var(--on-primary); border-color:var(--primary);
+}
+.fasting-home-clear {
+  width:auto; flex:0 0 auto;
+  min-height:44px; padding:8px 10px; background:transparent; border:none;
+  color:var(--muted); font-size:.85rem; text-decoration:underline;
+}
+.fasting-shift-row { display:flex; gap:8px; }
+.fasting-shift-btn {
+  flex:1; min-height:48px; border-radius:12px;
+  background:var(--surface2); color:var(--text); border:1px solid var(--border-strong);
+}
+.fasting-shift-btn.active {
+  background:var(--primary); color:var(--on-primary); border-color:var(--primary);
+}

@@ -96,3 +96,25 @@ db.version(7).stores({
   workoutDays: "++id, splitId, sortOrder, syncId",
   syncTombstones: "++id, [tableName+syncId], tableName, syncId, deletedAt"
 });
+
+// النسخة 8: متابعة الصيام (المرحلة 4) — إضافة بس، النسخ 1-7 زي ما هي.
+// سجل واحد لكل يوم صيام مقرر اتسجلت حالته: {date, status: fasted|not}.
+db.version(8).stores({
+  weights: "++id, date, syncId",
+  categories: "++id, name, syncId",
+  dishes: "++id, name, categoryId, syncId",
+  eatingOccasions: "++id, date, syncId",
+  occasionItems: "++id, occasionId, dishId, syncId",
+  savedMeals: "++id, name, syncId",
+  gyms: "++id, name, syncId",
+  machines: "++id, gymId, name, syncId",
+  plateConversion: "++id, machineId, &[machineId+plateNumber], syncId",
+  exercises: "++id, legacyKey, muscleGroup, originalName, syncId",
+  sessions: "++id, date, legacyKey, syncId",
+  sets: "++id, sessionId, exerciseId, machineId, syncId",
+  painLogs: "++id, sessionId, muscleGroup, date, syncId",
+  splits: "++id, name, syncId",
+  workoutDays: "++id, splitId, sortOrder, syncId",
+  syncTombstones: "++id, [tableName+syncId], tableName, syncId, deletedAt",
+  fastingDays: "++id, date, syncId"
+});

@@ -1676,6 +1676,18 @@ let toastActionCallback = null;
 let selectedMealType = "";
 let isMealEditorOpen = false;
 const MEAL_TYPES = ["فطار", "غداء", "عشاء", "سناك", "مشروب", "أخرى"];
+// «سحور/إفطار» بيظهروا في أيام الصيام بس (fasting.js)، والتسجيل العادي زي ما هو.
+const FASTING_MEAL_TYPES = ["سحور", "إفطار"];
+function mealTypesForDate(dateStr) {
+  const extra = (typeof fastingMealTypesForDate === "function")
+    ? fastingMealTypesForDate(dateStr) : [];
+  const types = MEAL_TYPES.concat(extra);
+  // نوع محفوظ أصلًا يفضل ظاهر حتى لو اليوم اتغير، عشان ما يضيعش.
+  if (selectedMealType && !types.includes(selectedMealType)) {
+    types.push(selectedMealType);
+  }
+  return types;
+}
 
 const FAST_QTY_STEPS = [0.25, 0.5, 1, 1.5, 2, 3];
 const FAST_QTY_LABELS = {
@@ -1695,10 +1707,12 @@ function getCurrentTimeString() {
 }
 
 function renderMealTypeChips() {
-  [fastMealTypeChips, mealEditorTypeChips].forEach(function (container) {
+  [[fastMealTypeChips, fastLogDate], [mealEditorTypeChips, mealEditorDate]]
+  .forEach(function (pair) {
+    const container = pair[0];
     if (!container) return;
     container.innerHTML = "";
-    MEAL_TYPES.forEach(function (type) {
+    mealTypesForDate(pair[1] ? pair[1].value : "").forEach(function (type) {
       const chip = document.createElement("button");
       chip.type = "button";
       chip.className = "saved-meal-chip";
@@ -1723,10 +1737,13 @@ function refreshFastMealMetaSummary() {
   }
 }
 if (fastLogDate) fastLogDate.addEventListener("change", refreshFastMealMetaSummary);
+if (fastLogDate) fastLogDate.addEventListener("change", renderMealTypeChips);
+if (mealEditorDate) mealEditorDate.addEventListener("change", renderMealTypeChips);
 if (fastLogTime) fastLogTime.addEventListener("change", refreshFastMealMetaSummary);
 
 function setMealOptions(mealType, note) {
-  selectedMealType = MEAL_TYPES.includes(mealType) ? mealType : "";
+  selectedMealType = (MEAL_TYPES.includes(mealType) ||
+    FASTING_MEAL_TYPES.includes(mealType)) ? mealType : "";
   if (fastMealNoteInput) fastMealNoteInput.value = note || "";
   if (mealEditorNoteInput) mealEditorNoteInput.value = note || "";
   if (fastMealOptions) fastMealOptions.open = false;

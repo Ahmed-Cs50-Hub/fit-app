@@ -20,11 +20,13 @@
 
   var TABLES = ["weights", "categories", "dishes", "eatingOccasions",
     "occasionItems", "savedMeals", "gyms", "machines", "plateConversion",
-    "exercises", "sessions", "sets", "painLogs", "splits", "workoutDays"];
+    "exercises", "sessions", "sets", "painLogs", "splits", "workoutDays",
+    "fastingDays"];
   // ترتيب التطبيق عند التنزيل: الأب قبل الابن عشان العلاقات تترجم لأرقام محلية.
   var APPLY_ORDER = ["categories", "gyms", "exercises", "splits", "dishes",
     "machines", "workoutDays", "eatingOccasions", "savedMeals", "sessions",
-    "plateConversion", "occasionItems", "sets", "painLogs", "weights"];
+    "plateConversion", "occasionItems", "sets", "painLogs", "weights",
+    "fastingDays"];
 
   // علاقات كل جدول: حقل محلي برقم -> جدول الهدف. في السحابة القيمة syncId نص.
   var RELATIONS = {
@@ -56,7 +58,7 @@
   // gymDayDismissedDate, وحالة ربط المزامنة نفسها.
   var SETTING_KEYS = ["foodReminderTimes", "reportPersonalLimitsV1",
     "restSettingsV1", "workoutMessageSettingsV1", "gymDaysV1",
-    "setSheetReturnToListV1", "goalWeightKgV1"];
+    "setSheetReturnToListV1", "goalWeightKgV1", "fastingLunarShiftV1"];
   var LINKED_UID_KEY = "fitSyncLinkedUidV1";
   var LAST_SYNC_KEY = "fitSyncLastSyncAtV1";
   var SETTINGS_META_KEY = "fitSyncSettingsMetaV1";
@@ -124,6 +126,10 @@
     context = context || {};
     if (table === "exercises" && record.legacyKey) {
       return "seed-exercise-" + record.legacyKey;
+    }
+    if (table === "fastingDays" && record.date) {
+      // سجل واحد لكل يوم: نفس اليوم على جهازين يندمج والأحدث يكسب.
+      return "fasting-" + record.date;
     }
     if (table === "sessions" && record.legacyKey === "legacy-log") {
       return "seed-session-legacy-log";
@@ -632,7 +638,8 @@
       "renderMachines", "renderSessions", "renderWorkoutDays",
       "renderGymDayCard", "renderReport", "initRemindersUI",
       "initWorkoutMessageSettings", "initSetSheetReturnSetting",
-      "initGymDaySettingsUI", "refreshReportLimitsVisibility"];
+      "initGymDaySettingsUI", "refreshReportLimitsVisibility",
+      "renderFastingHome", "initFastingSettings"];
     calls.forEach(function (name) {
       try {
         if (typeof window[name] === "function") {

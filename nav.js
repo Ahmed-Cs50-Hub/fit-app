@@ -279,6 +279,9 @@ if (homeWeightBtn) homeWeightBtn.addEventListener("click", function () {
 
 // شاشة النهارده: وصف بس، من غير أرقام مخترعة أو ذنب
 async function refreshHome() {
+  if (typeof renderFastingHome === "function") {
+    renderFastingHome().catch(function () {});
+  }
   const dateEl = document.getElementById("home-date");
   const titleEl = document.getElementById("home-next-title");
   const subEl = document.getElementById("home-next-sub");
