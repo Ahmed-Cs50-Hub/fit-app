@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#12805f">
+<title>نظامي المالي — تسجيل سريع</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg">
+<style>
+:root{--green:#12805f;--green2:#0b6b4f;--bg:#f4f8f5;--card:#fff;--ink:#17352b;--muted:#6b7f76;--line:#dce8df;--warn:#fff4e0;--warnink:#8a5a00;--red:#c0392b}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+.wrap{max-width:520px;margin:0 auto;padding:14px 14px 96px}
+.banner{border-radius:14px;padding:10px 14px;font-size:14px;margin-bottom:12px;display:none}
+.banner.off{display:block;background:var(--warn);color:var(--warnink)}
+.banner.on{display:block;background:#e3f4ea;color:var(--green2)}
+h1{font-size:22px;margin:4px 0 2px}.sub{color:var(--muted);font-size:13px;margin-bottom:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:14px}
+.amount{display:flex;align-items:baseline;justify-content:center;gap:8px}
+.amount input{width:180px;font-size:52px;font-weight:800;text-align:center;border:none;outline:none;color:var(--ink);background:transparent}
+.amount span{font-size:18px;color:var(--green);font-weight:700}
+label.t{display:block;font-weight:700;margin:14px 0 8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:9px 14px;font-size:15px;cursor:pointer}
+.chip.sel{border-color:var(--green);background:#e3f4ea;font-weight:700}
+select,input[type=text],input[type=date],input[type=url],input[type=password]{width:100%;padding:12px;border:1.5px solid var(--line);border-radius:12px;font-size:16px;background:#fff}
+.row{display:flex;gap:10px}.row>*{flex:1}
+.save{position:fixed;bottom:0;right:0;left:0;padding:12px 14px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 30%)}
+.save button{width:100%;max-width:492px;margin:0 auto;display:block;background:var(--green);color:#fff;border:none;border-radius:16px;padding:16px;font-size:18px;font-weight:800;cursor:pointer}
+.save button:active{background:var(--green2)}
+.tabs{display:flex;gap:8px;margin-bottom:14px}
+.tabs button{flex:1;padding:11px;border-radius:12px;border:1.5px solid var(--line);background:#fff;font-size:15px;cursor:pointer}
+.tabs button.sel{background:var(--green);color:#fff;border-color:var(--green);font-weight:700}
+.item{display:flex;justify-content:space-between;align-items:center;padding:12px 4px;border-bottom:1px solid var(--line)}
+.item:last-child{border-bottom:none}
+.amt{font-weight:800;font-size:17px}.meta{color:var(--muted);font-size:13px}
+.pill{background:var(--warn);color:var(--warnink);border-radius:999px;padding:3px 10px;font-size:12px}
+.del{background:none;border:none;color:var(--red);font-size:14px;cursor:pointer}
+.syncbtn{width:100%;padding:13px;border-radius:14px;border:none;background:var(--green);color:#fff;font-size:16px;font-weight:700;cursor:pointer}
+.syncbtn:disabled{background:#b9cdc2}
+.toast{position:fixed;bottom:92px;right:50%;transform:translateX(50%);background:var(--ink);color:#fff;padding:11px 18px;border-radius:999px;font-size:14px;display:none;z-index:9;white-space:nowrap}
+details summary{cursor:pointer;font-weight:700}
+small{color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div id="banner" class="banner"></div>
+  <h1>نظامي المالي</h1>
+  <div class="sub">تسجيل سريع — بيتحفظ على الموبايل ويتزامن في الشيت لما النت يرجع</div>
+  <div class="tabs">
+    <button id="tab-new" class="sel">حركة جديدة</button>
+    <button id="tab-queue">المستنية (<span id="qcount">0</span>)</button>
+  </div>
+
+  <section id="screen-new">
+    <div class="card">
+      <div class="amount"><input id="amount" inputmode="decimal" placeholder="0"><span>جنيه</span></div>
+      <label class="t">نوع الحركة</label>
+      <div class="chips" id="types"></div>
+      <label class="t">التصنيف</label>
+      <div class="chips" id="cats"></div>
+      <select id="catAll" style="margin-top:10px"></select>
+      <label class="t">الحساب</label>
+      <div class="chips" id="accounts"></div>
+      <div class="row">
+        <div><label class="t">خدها/بعتها إزاي</label><select id="counterpart"></select></div>
+        <div><label class="t">طريقة الدفع</label><select id="pay"></select></div>
+      </div>
+      <div class="row">
+        <div><label class="t">التاريخ</label><input type="date" id="date"></div>
+        <div id="necWrap"><label class="t">ضرورية؟</label><select id="nec"><option>نعم</option><option>لا</option></select></div>
+      </div>
+      <label class="t">من/إلى (اختياري)</label>
+      <input type="text" id="party" placeholder="اسم الشخص أو الجهة">
+      <label class="t">ملاحظة (اختياري)</label>
+      <input type="text" id="note" placeholder="أي تفصيلة تفتكرها بيها">
+    </div>
+    <div class="card">
+      <details>
+        <summary>إعدادات المزامنة</summary>
+        <label class="t">رابط الويب آب</label>
+        <input type="url" id="endpoint" placeholder="https://script.google.com/macros/s/.../exec">
+        <label class="t">المفتاح السري</label>
+        <input type="password" id="secret" placeholder="نفس المفتاح اللي في الكود">
+        <p><small>بيتحفظوا على موبايلك بس. من غيرهم الحركات هتفضل مستنية على الجهاز ومش هتضيع.</small></p>
+        <button class="syncbtn" id="saveSettings">احفظ الإعدادات</button>
+      </details>
+    </div>
+  </section>
+
+  <section id="screen-queue" hidden>
+    <div class="card">
+      <div id="qlist"></div>
+      <p id="qempty"><small>مفيش حركات مستنية. كله متزامن.</small></p>
+      <button class="syncbtn" id="syncNow">زامن دلوقتي</button>
+    </div>
+  </section>
+</div>
+<div class="save"><button id="save">احفظ الحركة</button></div>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+const TYPES=["مصروف","دخل","تحويل","دين لي","دين عليّ","سداد دين علي","تحصيل دين لي","تخصيص للتحويش","سحب من التحويش","تسوية"];
+const CATS=["مواصلات","اكل وشرب","اشتراك جيم","جيم ورياضه","تبرعات","فلوس تبرعات","تعليم وكورسات","مصاريف شخصية","مصاريف منزلية","ملابس","ترفيه","اكل ترفية مش احتياج","مواصلات لي صحابي","مجاملة","هدايا","تسوق","فواتير","رسوم خدمات","صحه وعلاج","طوارئ","استثمار","ادخار","جمعية","براند الاحذية","معرفش راحو فين","اخري"];
+const QUICK_CATS=["مواصلات","اكل وشرب","اشتراك جيم","تبرعات","مصاريف شخصية","تعليم وكورسات"];
+const ACCOUNTS=["كاش","محفظه الكترونية","ميزه بنكيه فوري","ميزة بنكية QNB","ميزه البنك الاهلي"];
+const PAYMAP={"كاش":"كاش / نقدي","محفظه الكترونية":"محفظة الكترونية","ميزه بنكيه فوري":"بطاقة بنكية فوري","ميزة بنكية QNB":"بطاقه بنكيه QNB","ميزه البنك الاهلي":"ميزه البنك الاهلي"};
+const PAYS=[...new Set(Object.values(PAYMAP))];
+let sel={type:"مصروف",cat:"مواصلات",account:"كاش"};
+const $=id=>document.getElementById(id);
+const store={
+  get queue(){try{return JSON.parse(localStorage.getItem("fq")||"[]")}catch(e){return[]}},
+  set queue(v){localStorage.setItem("fq",JSON.stringify(v))},
+  get settings(){try{return JSON.parse(localStorage.getItem("fs")||"{}")}catch(e){return{}}},
+  set settings(v){localStorage.setItem("fs",JSON.stringify(v))}
+};
+function chips(el,items,key,onpick){
+  el.innerHTML="";
+  items.forEach(it=>{
+    const b=document.createElement("button");b.className="chip"+(sel[key]===it?" sel":"");b.textContent=it;
+    b.onclick=()=>{sel[key]=it;chips(el,items,key,onpick);if(onpick)onpick(it)};
+    el.appendChild(b);
+  });
+}
+function fillSelect(el,items,val){el.innerHTML=items.map(i=>`<option${i===val?" selected":""}>${i}</option>`).join("")}
+function toast(msg){const t=$("toast");t.textContent=msg;t.style.display="block";setTimeout(()=>t.style.display="none",2600)}
+function banner(){
+  const b=$("banner"),n=store.queue.length;
+  if(!navigator.onLine){b.className="banner off";b.textContent=`غير متصل — ${n} حركة مستنية، هتتزامن لما النت يرجع`}
+  else if(n){b.className="banner on";b.textContent=`متصل — ${n} حركة مستنية المزامنة`}
+  else{b.className="banner on";b.textContent="متصل — كله متزامن"}
+}
+function renderQueue(){
+  const q=store.queue;$("qcount").textContent=q.length;$("qempty").hidden=q.length>0;
+  $("qlist").innerHTML=q.map((m,i)=>`<div class="item"><div><div>${m.category} — ${m.type}</div><div class="meta">${m.date} · ${m.account}${m.note?" · "+m.note:""}</div></div><div style="text-align:left"><div class="amt">${m.amount} جنيه</div><span class="pill">بانتظار المزامنة</span> <button class="del" data-i="${i}">احذف</button></div></div>`).join("");
+  document.querySelectorAll(".del").forEach(b=>b.onclick=()=>{const q=store.queue;q.splice(+b.dataset.i,1);store.queue=q;renderQueue();banner()});
+  $("syncNow").disabled=!q.length||!navigator.onLine;
+}
+function uid(){return "TX-APP-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,8)}
+$("save").onclick=()=>{
+  const amount=parseFloat($("amount").value.replace(",","."));
+  if(!amount||amount<=0){toast("اكتب المبلغ الأول");$("amount").focus();return}
+  const m={id:uid(),date:$("date").value||new Date().toISOString().slice(0,10),amount,
+    account:sel.account,counterpart:$("counterpart").value,type:sel.type,category:sel.cat,
+    pay:$("pay").value,party:$("party").value.trim(),
+    necessity:sel.type.startsWith("مصروف")?$("nec").value:"",
+    note:$("note").value.trim(),enteredAt:new Date().toISOString()};
+  const q=store.queue;q.push(m);store.queue=q;
+  $("amount").value="";$("note").value="";$("party").value="";
+  renderQueue();banner();toast(navigator.onLine?"اتحفظت — بنزامن":"اتحفظت على الموبايل");
+  sync();
+};
+async function sync(){
+  const s=store.settings;let q=store.queue;
+  if(!q.length||!navigator.onLine)return;
+  if(!s.endpoint||!s.secret){toast("حط رابط المزامنة والمفتاح في الإعدادات");return}
+  try{
+    const res=await fetch(s.endpoint,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},
+      body:JSON.stringify({secret:s.secret,movements:q})});
+    const data=await res.json();
+    if(!data.ok)throw new Error(data.error||"sync failed");
+    const done=new Set(data.done||[]);
+    store.queue=store.queue.filter(m=>!done.has(m.id));
+    renderQueue();banner();
+    if(done.size)toast(`اتزامنت ${done.size} حركة في الشيت`);
+  }catch(e){toast("المزامنة فشلت — الحركات لسه محفوظة على الموبايل")}
+}
+$("syncNow").onclick=sync;
+$("saveSettings").onclick=()=>{store.settings={endpoint:$("endpoint").value.trim(),secret:$("secret").value.trim()};toast("اتحفظت الإعدادات");sync()};
+function tab(which){
+  $("screen-new").hidden=which!=="new";$("screen-queue").hidden=which!=="queue";
+  $("tab-new").classList.toggle("sel",which==="new");$("tab-queue").classList.toggle("sel",which==="queue");
+  document.querySelector(".save").style.display=which==="new"?"block":"none";
+}
+$("tab-new").onclick=()=>tab("new");$("tab-queue").onclick=()=>tab("queue");
+window.addEventListener("online",()=>{banner();renderQueue();sync()});
+window.addEventListener("offline",()=>{banner();renderQueue()});
+chips($("types"),TYPES,"type",t=>{$("necWrap").style.visibility=t.startsWith("مصروف")?"visible":"hidden"});
+chips($("cats"),QUICK_CATS,"cat",c=>{$("catAll").value=c});
+fillSelect($("catAll"),CATS,sel.cat);
+$("catAll").onchange=e=>{sel.cat=e.target.value;chips($("cats"),QUICK_CATS,"cat",c=>{$("catAll").value=c})};
+chips($("accounts"),ACCOUNTS,"account",a=>{$("counterpart").value=a;$("pay").value=PAYMAP[a]});
+fillSelect($("counterpart"),ACCOUNTS,sel.account);
+fillSelect($("pay"),PAYS,PAYMAP[sel.account]);
+$("date").value=new Date().toISOString().slice(0,10);
+const s=store.settings;$("endpoint").value=s.endpoint||"";$("secret").value=s.secret||"";
+renderQueue();banner();sync();
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js");
+</script>
+</body>
+</html>
