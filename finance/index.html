@@ -8,77 +8,144 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg">
 <style>
-:root{--green:#12805f;--green2:#0b6b4f;--bg:#f4f8f5;--card:#fff;--ink:#17352b;--muted:#6b7f76;--line:#dce8df;--warn:#fff4e0;--warnink:#8a5a00;--red:#c0392b}
-*{box-sizing:border-box}body{margin:0;font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;background:var(--bg);color:var(--ink)}
-.wrap{max-width:520px;margin:0 auto;padding:14px 14px 96px}
-.banner{border-radius:14px;padding:10px 14px;font-size:14px;margin-bottom:12px;display:none}
-.banner.off{display:block;background:var(--warn);color:var(--warnink)}
-.banner.on{display:block;background:#e3f4ea;color:var(--green2)}
-h1{font-size:22px;margin:4px 0 2px}.sub{color:var(--muted);font-size:13px;margin-bottom:14px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:14px}
-.amount{display:flex;align-items:baseline;justify-content:center;gap:8px}
-.amount input{width:180px;font-size:52px;font-weight:800;text-align:center;border:none;outline:none;color:var(--ink);background:transparent}
-.amount span{font-size:18px;color:var(--green);font-weight:700}
-label.t{display:block;font-weight:700;margin:14px 0 8px}
-.chips{display:flex;flex-wrap:wrap;gap:8px}
-.chip{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:9px 14px;font-size:15px;cursor:pointer}
-.chip.sel{border-color:var(--green);background:#e3f4ea;font-weight:700}
-select,input[type=text],input[type=date],input[type=url],input[type=password]{width:100%;padding:12px;border:1.5px solid var(--line);border-radius:12px;font-size:16px;background:#fff}
-.row{display:flex;gap:10px}.row>*{flex:1}
-.save{position:fixed;bottom:0;right:0;left:0;padding:12px 14px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 30%)}
-.save button{width:100%;max-width:492px;margin:0 auto;display:block;background:var(--green);color:#fff;border:none;border-radius:16px;padding:16px;font-size:18px;font-weight:800;cursor:pointer}
-.save button:active{background:var(--green2)}
-.tabs{display:flex;gap:8px;margin-bottom:14px}
-.tabs button{flex:1;padding:11px;border-radius:12px;border:1.5px solid var(--line);background:#fff;font-size:15px;cursor:pointer}
-.tabs button.sel{background:var(--green);color:#fff;border-color:var(--green);font-weight:700}
-.item{display:flex;justify-content:space-between;align-items:center;padding:12px 4px;border-bottom:1px solid var(--line)}
-.item:last-child{border-bottom:none}
-.amt{font-weight:800;font-size:17px}.meta{color:var(--muted);font-size:13px}
-.pill{background:var(--warn);color:var(--warnink);border-radius:999px;padding:3px 10px;font-size:12px}
-.del{background:none;border:none;color:var(--red);font-size:14px;cursor:pointer}
-.syncbtn{width:100%;padding:13px;border-radius:14px;border:none;background:var(--green);color:#fff;font-size:16px;font-weight:700;cursor:pointer}
-.syncbtn:disabled{background:#b9cdc2}
-.toast{position:fixed;bottom:92px;right:50%;transform:translateX(50%);background:var(--ink);color:#fff;padding:11px 18px;border-radius:999px;font-size:14px;display:none;z-index:9;white-space:nowrap}
-details summary{cursor:pointer;font-weight:700}
+:root{--green:#12805f;--green2:#0b6b4f;--bg:#f2f7f3;--card:#fff;--ink:#17352b;--muted:#71857b;--line:#e2ede4;--warn:#fff3df;--warnink:#96660a;--red:#d64545;--blue:#3b82c4;--purple:#8b5cf6;--orange:#f59e0b;--pink:#ec7fa5}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;background:linear-gradient(180deg,#eaf5ee,#f7faf7 220px);color:var(--ink)}
+.wrap{max-width:520px;margin:0 auto;padding:14px 14px 150px}
+.banner{border-radius:16px;padding:12px 16px;font-size:14px;font-weight:600;margin-bottom:14px;display:none;align-items:center;gap:8px}
+.banner.off{display:flex;background:var(--warn);color:var(--warnink);border:1px solid #f3ddae}
+.banner.on{display:flex;background:#e2f4e9;color:var(--green2);border:1px solid #bfe6cf}
+.head{display:flex;align-items:center;gap:12px;margin:2px 2px 16px}
+.logo{width:52px;height:52px;border-radius:16px;background:linear-gradient(145deg,#17a374,#0b6b4f);display:flex;align-items:center;justify-content:center;font-size:26px;box-shadow:0 6px 16px rgba(18,128,95,.28)}
+h1{font-size:24px;margin:0;line-height:1.15}.sub{color:var(--muted);font-size:13px;margin-top:2px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:18px;margin-bottom:14px;box-shadow:0 4px 18px rgba(23,53,43,.05)}
+.amount-card{text-align:center;padding:22px 18px 16px}
+.amount-label{color:var(--muted);font-size:14px;font-weight:600}
+.amount{display:flex;align-items:baseline;justify-content:center;gap:8px;margin-top:2px}
+.amount input{width:190px;font-size:58px;font-weight:800;text-align:center;border:none;outline:none;color:var(--ink);background:transparent;padding:0}
+.amount span{font-size:19px;color:var(--green);font-weight:800}
+.datepill{display:inline-flex;margin-top:8px;background:#eef6f0;border-radius:999px;padding:5px 6px 5px 14px;align-items:center;gap:6px;font-size:14px;color:var(--muted)}
+.datepill input{border:none;background:transparent;font-size:14px;color:var(--ink);outline:none;font-family:inherit}
+label.t{display:flex;justify-content:space-between;align-items:center;font-weight:800;font-size:17px;margin:20px 2px 10px}
+label.t small{color:var(--green);font-weight:600;font-size:13px}
+.seg{display:flex;gap:8px;flex-wrap:wrap}
+.seg .chip{flex:1 1 28%;border:1.5px solid var(--line);background:#fff;border-radius:14px;padding:12px 6px;font-size:15px;font-weight:600;cursor:pointer;text-align:center}
+.seg .chip.sel[data-v="مصروف"]{background:#fdecec;border-color:#f3b8b8;color:var(--red)}
+.seg .chip.sel[data-v="دخل"]{background:#e2f4e9;border-color:#a9dcbf;color:var(--green2)}
+.seg .chip.sel[data-v="تحويل"]{background:#e8f1fa;border-color:#b3d2ee;color:var(--blue)}
+.seg .chip.sel{background:#e2f4e9;border-color:#a9dcbf;color:var(--green2)}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
+.tile{border:1.5px solid transparent;border-radius:18px;padding:13px 4px 11px;text-align:center;cursor:pointer;font-size:13.5px;font-weight:700;color:var(--ink)}
+.tile .ic{display:flex;align-items:center;justify-content:center;width:42px;height:42px;margin:0 auto 7px;border-radius:50%;background:rgba(255,255,255,.75);font-size:21px}
+.tile.sel{border-color:var(--green);box-shadow:0 0 0 2px rgba(18,128,95,.18)}
+.accts{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+.acct{border:1.5px solid var(--line);background:#fff;border-radius:18px;padding:13px 4px 11px;text-align:center;cursor:pointer;font-size:13.5px;font-weight:700;position:relative}
+.acct .ic{display:flex;align-items:center;justify-content:center;width:42px;height:42px;margin:0 auto 7px;border-radius:50%;background:#eef6f0;font-size:21px}
+.acct.sel{border-color:var(--green);background:#f0faf3}
+.acct.sel::after{content:"✓";position:absolute;top:7px;inset-inline-start:7px;width:20px;height:20px;border-radius:50%;background:var(--green);color:#fff;font-size:12px;line-height:20px}
+select,input[type=text],input[type=url],input[type=password]{width:100%;padding:13px;border:1.5px solid var(--line);border-radius:14px;font-size:16px;background:#fff;font-family:inherit}
+.row{display:flex;gap:10px}.row>*{flex:1;min-width:0}
+.save{position:fixed;bottom:74px;right:0;left:0;padding:10px 14px;background:linear-gradient(transparent,var(--bg) 35%);z-index:5}
+.save button{width:100%;max-width:492px;margin:0 auto;display:block;background:linear-gradient(145deg,#17a374,#0b6b4f);color:#fff;border:none;border-radius:18px;padding:17px;font-size:19px;font-weight:800;cursor:pointer;box-shadow:0 8px 20px rgba(18,128,95,.3)}
+.nav{position:fixed;bottom:0;right:0;left:0;background:rgba(255,255,255,.96);border-top:1px solid var(--line);display:flex;padding:8px 10px calc(8px + env(safe-area-inset-bottom));z-index:6}
+.nav button{flex:1;background:none;border:none;font-size:12.5px;color:var(--muted);cursor:pointer;padding:5px 0;border-radius:14px;font-family:inherit}
+.nav button .nic{display:block;font-size:21px;margin-bottom:2px}
+.nav button.sel{color:var(--green2);font-weight:800;background:#e9f6ee}
+.item{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-radius:18px;padding:15px;margin-bottom:11px;box-shadow:0 3px 12px rgba(23,53,43,.04)}
+.item .left{display:flex;align-items:center;gap:12px}
+.item .ic{width:50px;height:50px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:24px;flex:none}
+.item .ttl{font-weight:800;font-size:16px}
+.meta{color:var(--muted);font-size:13px;margin-top:3px}
+.amt{font-weight:800;font-size:18px;text-align:left;white-space:nowrap}
+.pill{display:inline-block;background:var(--warn);color:var(--warnink);border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;margin-top:5px}
+.del{background:none;border:none;color:var(--red);font-size:13px;cursor:pointer;display:block;margin-top:5px;padding:0}
+.syncbtn{width:100%;padding:15px;border-radius:16px;border:none;background:linear-gradient(145deg,#17a374,#0b6b4f);color:#fff;font-size:16px;font-weight:800;cursor:pointer}
+.syncbtn:disabled{background:#c4d8ca;box-shadow:none}
+.hero{text-align:center;padding:28px 18px 22px;background:linear-gradient(160deg,#e7f7ec,#fff 75%)}
+.bigcheck{width:92px;height:92px;margin:0 auto 14px;border-radius:50%;background:linear-gradient(145deg,#1db57e,#0b6b4f);color:#fff;font-size:50px;line-height:92px;box-shadow:0 0 0 14px rgba(29,181,126,.14),0 10px 24px rgba(18,128,95,.3)}
+.hero h2{margin:0 0 6px;font-size:23px}.hero p{margin:0;color:var(--muted);font-size:14px}
+.sumgrid{display:grid;grid-template-columns:1fr 1fr;gap:11px;margin-bottom:14px}
+.sum{background:#fff;border:1px solid var(--line);border-radius:20px;padding:16px;box-shadow:0 3px 12px rgba(23,53,43,.04)}
+.sum .ic{width:44px;height:44px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:22px;margin-bottom:9px}
+.sum .lab{color:var(--muted);font-size:13px;font-weight:600}
+.sum .val{font-size:24px;font-weight:800;margin-top:2px}
+.sum.wide{grid-column:1/-1;display:flex;align-items:center;gap:14px}
+.sum.wide .ic{margin:0}
+.toast{position:fixed;bottom:160px;right:50%;transform:translateX(50%);background:var(--ink);color:#fff;padding:11px 18px;border-radius:999px;font-size:14px;display:none;z-index:9;white-space:nowrap;box-shadow:0 8px 20px rgba(0,0,0,.2)}
+details summary{cursor:pointer;font-weight:800;font-size:16px}
 small{color:var(--muted)}
+.qhead{font-size:21px;font-weight:800;margin:2px 2px 4px}
+.qsub{color:var(--muted);font-size:13.5px;margin:0 2px 14px}
 </style>
 </head>
 <body>
 <div class="wrap">
   <div id="banner" class="banner"></div>
-  <h1>نظامي المالي</h1>
-  <div class="sub">تسجيل سريع — بيتحفظ على الموبايل ويتزامن في الشيت لما النت يرجع</div>
-  <div class="tabs">
-    <button id="tab-new" class="sel">حركة جديدة</button>
-    <button id="tab-queue">المستنية (<span id="qcount">0</span>)</button>
+  <div class="head">
+    <div class="logo">📈</div>
+    <div><h1>نظامي المالي</h1><div class="sub" id="headSub">حركة جديدة</div></div>
   </div>
 
   <section id="screen-new">
-    <div class="card">
+    <div class="card amount-card">
+      <div class="amount-label">المبلغ</div>
       <div class="amount"><input id="amount" inputmode="decimal" placeholder="0"><span>جنيه</span></div>
-      <label class="t">نوع الحركة</label>
-      <div class="chips" id="types"></div>
-      <label class="t">التصنيف</label>
-      <div class="chips" id="cats"></div>
-      <select id="catAll" style="margin-top:10px"></select>
-      <label class="t">الحساب</label>
-      <div class="chips" id="accounts"></div>
-      <div class="row">
-        <div><label class="t">خدها/بعتها إزاي</label><select id="counterpart"></select></div>
-        <div><label class="t">طريقة الدفع</label><select id="pay"></select></div>
-      </div>
-      <div class="row">
-        <div><label class="t">التاريخ</label><input type="date" id="date"></div>
-        <div id="necWrap"><label class="t">ضرورية؟</label><select id="nec"><option>نعم</option><option>لا</option></select></div>
-      </div>
-      <label class="t">من/إلى (اختياري)</label>
-      <input type="text" id="party" placeholder="اسم الشخص أو الجهة">
-      <label class="t">ملاحظة (اختياري)</label>
-      <input type="text" id="note" placeholder="أي تفصيلة تفتكرها بيها">
+      <div class="datepill">📅 <input type="date" id="date"></div>
     </div>
+    <label class="t">نوع الحركة</label>
+    <div class="seg" id="types"></div>
+    <label class="t">التصنيف <small>المزيد ›</small></label>
+    <div class="tiles" id="cats"></div>
+    <select id="catAll" style="margin-top:10px"></select>
+    <label class="t">الحساب</label>
+    <div class="accts" id="accounts"></div>
+    <div class="row">
+      <div><label class="t">خدها/بعتها إزاي</label><select id="counterpart"></select></div>
+      <div><label class="t">طريقة الدفع</label><select id="pay"></select></div>
+    </div>
+    <div class="row">
+      <div id="necWrap"><label class="t">ضرورية؟</label><select id="nec"><option>نعم</option><option>لا</option></select></div>
+      <div><label class="t">من/إلى</label><input type="text" id="party" placeholder="اختياري"></div>
+    </div>
+    <label class="t">ملاحظة</label>
+    <input type="text" id="note" placeholder="ملاحظة (اختياري)… ✏️">
+  </section>
+
+  <section id="screen-queue" hidden>
+    <div class="qhead">حركات مستنية المزامنة</div>
+    <p class="qsub">محفوظة أوفلاين على جهازك وهتتزامن عند عودة الاتصال ☁️</p>
+    <div id="qlist"></div>
+    <div class="card" id="qempty"><small>مفيش حركات مستنية. كله متزامن ✅</small></div>
+    <div class="card" style="background:#eef8f1;border-color:#cdeeda">
+      <b>🛡️ بياناتك محفوظة محليًا</b>
+      <div class="meta">لن تضيع أي حركة حتى لو أغلقت التطبيق.</div>
+    </div>
+    <button class="syncbtn" id="syncNow">☁️ زامن دلوقتي</button>
+    <p class="qsub" id="lastSync" style="text-align:center;margin-top:12px"></p>
+  </section>
+
+  <section id="screen-home" hidden>
+    <div class="card hero">
+      <div class="bigcheck">✓</div>
+      <h2 id="heroTitle">كله متزامن</h2>
+      <p id="heroSub">تمت المزامنة بنجاح مع Google Sheets</p>
+    </div>
+    <label class="t">ملخص سريع</label>
+    <div class="sumgrid">
+      <div class="sum wide"><div class="ic" style="background:#e2f4e9">👛</div><div><div class="lab">حركات مستنية المزامنة</div><div class="val" id="sumQueue">0</div></div></div>
+      <div class="sum"><div class="ic" style="background:#fdecec">🧾</div><div class="lab">اتزامنت من التطبيق</div><div class="val" id="sumSynced">0</div></div>
+      <div class="sum"><div class="ic" style="background:#fff3df">🕐</div><div class="lab">آخر مزامنة</div><div class="val" id="sumLast" style="font-size:17px;padding-top:6px">—</div></div>
+    </div>
+    <button class="syncbtn" id="goNew">＋ سجل حركة جديدة</button>
+    <label class="t">آخر الحركات المتزامنة</label>
+    <div id="recent"></div>
+    <div class="card" id="recentEmpty"><small>لسه ما سجلتش حركات من التطبيق.</small></div>
+  </section>
+
+  <section id="screen-settings" hidden>
     <div class="card">
-      <details>
-        <summary>إعدادات المزامنة</summary>
+      <details open>
+        <summary>⚙️ إعدادات المزامنة</summary>
         <label class="t">رابط الويب آب</label>
         <input type="url" id="endpoint" placeholder="https://script.google.com/macros/s/.../exec">
         <label class="t">المفتاح السري</label>
@@ -88,24 +155,27 @@ small{color:var(--muted)}
       </details>
     </div>
   </section>
-
-  <section id="screen-queue" hidden>
-    <div class="card">
-      <div id="qlist"></div>
-      <p id="qempty"><small>مفيش حركات مستنية. كله متزامن.</small></p>
-      <button class="syncbtn" id="syncNow">زامن دلوقتي</button>
-    </div>
-  </section>
 </div>
-<div class="save"><button id="save">احفظ الحركة</button></div>
+
+<div class="save" id="saveBar"><button id="save">احفظ ✓</button></div>
+<nav class="nav">
+  <button id="nav-home"><span class="nic">🏠</span>الرئيسية</button>
+  <button id="nav-queue"><span class="nic">☰</span>الحركات (<span id="qcount">0</span>)</button>
+  <button id="nav-new" class="sel"><span class="nic">＋</span>جديدة</button>
+  <button id="nav-settings"><span class="nic">⚙️</span>الإعدادات</button>
+</nav>
 <div class="toast" id="toast"></div>
 
 <script>
 "use strict";
 const TYPES=["مصروف","دخل","تحويل","دين لي","دين عليّ","سداد دين علي","تحصيل دين لي","تخصيص للتحويش","سحب من التحويش","تسوية"];
+const TYPE_ICON={"مصروف":"↘","دخل":"↗","تحويل":"⇄"};
 const CATS=["مواصلات","اكل وشرب","اشتراك جيم","جيم ورياضه","تبرعات","فلوس تبرعات","تعليم وكورسات","مصاريف شخصية","مصاريف منزلية","ملابس","ترفيه","اكل ترفية مش احتياج","مواصلات لي صحابي","مجاملة","هدايا","تسوق","فواتير","رسوم خدمات","صحه وعلاج","طوارئ","استثمار","ادخار","جمعية","براند الاحذية","معرفش راحو فين","اخري"];
-const QUICK_CATS=["مواصلات","اكل وشرب","اشتراك جيم","تبرعات","مصاريف شخصية","تعليم وكورسات"];
+const CAT_STYLE={"مواصلات":["🚌","#e3eefb"],"اكل وشرب":["🍔","#fdeeda"],"اشتراك جيم":["🏋️","#efe7fd"],"جيم ورياضه":["💪","#efe7fd"],"تبرعات":["💗","#fde7ef"],"فلوس تبرعات":["🤲","#fde7ef"],"تعليم وكورسات":["🎓","#e2f4e9"],"مصاريف شخصية":["🧍","#eef2f0"],"مصاريف منزلية":["🏠","#fdf3d8"],"ملابس":["👕","#e3eefb"],"ترفيه":["🎬","#fde7ef"],"هدايا":["🎁","#fdeeda"],"تسوق":["🛒","#e2f4e9"],"فواتير":["🧾","#fdf3d8"],"صحه وعلاج":["💊","#fdecec"],"طوارئ":["🚨","#fdecec"],"استثمار":["📈","#e2f4e9"],"ادخار":["🐷","#fde7ef"],"جمعية":["👥","#e3eefb"],"براند الاحذية":["👟","#efe7fd"]};
+const QUICK_CATS=["مواصلات","اكل وشرب","اشتراك جيم","تبرعات","تعليم وكورسات","مصاريف شخصية","ترفيه","تسوق"];
 const ACCOUNTS=["كاش","محفظه الكترونية","ميزه بنكيه فوري","ميزة بنكية QNB","ميزه البنك الاهلي"];
+const ACCT_ICON={"كاش":"💵","محفظه الكترونية":"👛","ميزه بنكيه فوري":"⚡","ميزة بنكية QNB":"💳","ميزه البنك الاهلي":"🏦"};
+const ACCT_SHORT={"كاش":"كاش","محفظه الكترونية":"محفظة","ميزه بنكيه فوري":"ميزة فوري","ميزة بنكية QNB":"ميزة QNB","ميزه البنك الاهلي":"ميزة الأهلي"};
 const PAYMAP={"كاش":"كاش / نقدي","محفظه الكترونية":"محفظة الكترونية","ميزه بنكيه فوري":"بطاقة بنكية فوري","ميزة بنكية QNB":"بطاقه بنكيه QNB","ميزه البنك الاهلي":"ميزه البنك الاهلي"};
 const PAYS=[...new Set(Object.values(PAYMAP))];
 let sel={type:"مصروف",cat:"مواصلات",account:"كاش"};
@@ -114,30 +184,57 @@ const store={
   get queue(){try{return JSON.parse(localStorage.getItem("fq")||"[]")}catch(e){return[]}},
   set queue(v){localStorage.setItem("fq",JSON.stringify(v))},
   get settings(){try{return JSON.parse(localStorage.getItem("fs")||"{}")}catch(e){return{}}},
-  set settings(v){localStorage.setItem("fs",JSON.stringify(v))}
+  set settings(v){localStorage.setItem("fs",JSON.stringify(v))},
+  get synced(){try{return JSON.parse(localStorage.getItem("fsynced")||"[]")}catch(e){return[]}},
+  set synced(v){localStorage.setItem("fsynced",JSON.stringify(v.slice(-30)))},
+  get lastSync(){return localStorage.getItem("flast")||""},
+  set lastSync(v){localStorage.setItem("flast",v)}
 };
-function chips(el,items,key,onpick){
-  el.innerHTML="";
-  items.forEach(it=>{
-    const b=document.createElement("button");b.className="chip"+(sel[key]===it?" sel":"");b.textContent=it;
-    b.onclick=()=>{sel[key]=it;chips(el,items,key,onpick);if(onpick)onpick(it)};
-    el.appendChild(b);
-  });
+function esc(s){return String(s||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+function typeChips(){
+  $("types").innerHTML=TYPES.map(t=>`<button class="chip${sel.type===t?" sel":""}" data-v="${t}">${TYPE_ICON[t]?TYPE_ICON[t]+" ":""}${t}</button>`).join("");
+  document.querySelectorAll("#types .chip").forEach(b=>b.onclick=()=>{sel.type=b.dataset.v;typeChips();$("necWrap").style.visibility=sel.type.startsWith("مصروف")?"visible":"hidden"});
+}
+function catTiles(){
+  $("cats").innerHTML=QUICK_CATS.map(c=>{const s=CAT_STYLE[c]||["📌","#eef2f0"];return `<button class="tile${sel.cat===c?" sel":""}" data-v="${c}" style="background:${s[1]}"><span class="ic">${s[0]}</span>${c}</button>`}).join("");
+  document.querySelectorAll("#cats .tile").forEach(b=>b.onclick=()=>{sel.cat=b.dataset.v;$("catAll").value=sel.cat;catTiles()});
+}
+function acctCards(){
+  $("accounts").innerHTML=ACCOUNTS.slice(0,3).map(a=>`<button class="acct${sel.account===a?" sel":""}" data-v="${a}"><span class="ic">${ACCT_ICON[a]}</span>${ACCT_SHORT[a]}</button>`).join("");
+  document.querySelectorAll("#accounts .acct").forEach(b=>b.onclick=()=>{sel.account=b.dataset.v;$("counterpart").value=sel.account;$("pay").value=PAYMAP[sel.account];acctCards()});
 }
 function fillSelect(el,items,val){el.innerHTML=items.map(i=>`<option${i===val?" selected":""}>${i}</option>`).join("")}
-function toast(msg){const t=$("toast");t.textContent=msg;t.style.display="block";setTimeout(()=>t.style.display="none",2600)}
+function toast(msg){const t=$("toast");t.textContent=msg;t.style.display="block";setTimeout(()=>t.style.display="none",2800)}
 function banner(){
   const b=$("banner"),n=store.queue.length;
-  if(!navigator.onLine){b.className="banner off";b.textContent=`غير متصل — ${n} حركة مستنية، هتتزامن لما النت يرجع`}
-  else if(n){b.className="banner on";b.textContent=`متصل — ${n} حركة مستنية المزامنة`}
-  else{b.className="banner on";b.textContent="متصل — كله متزامن"}
+  if(!navigator.onLine){b.className="banner off";b.textContent=`🕐 غير متصل — هيتزامن لما النت يرجع${n?" ("+n+" مستنية)":""}`}
+  else if(n){b.className="banner on";b.textContent=`☁️ متصل — ${n} حركة مستنية المزامنة`}
+  else{b.className="banner on";b.textContent="✅ متصل — كله متزامن"}
+}
+function itemHtml(m,i,pending){
+  const s=CAT_STYLE[m.category]||["📌","#eef2f0"];
+  const when=new Date(m.enteredAt||m.date).toLocaleString("ar-EG",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"});
+  return `<div class="item"><div class="left"><div class="ic" style="background:${s[1]}">${s[0]}</div><div><div class="ttl">${esc(m.category)}</div><div class="meta">${esc(ACCT_SHORT[m.account]||m.account)} · ${when}${m.note?" · "+esc(m.note):""}</div></div></div><div><div class="amt">${m.amount} جنيه</div>${pending?`<span class="pill">🕐 بانتظار المزامنة</span><button class="del" data-i="${i}">احذف</button>`:`<span class="pill" style="background:#e2f4e9;color:var(--green2)">✓ اتزامنت</span>`}</div></div>`;
 }
 function renderQueue(){
   const q=store.queue;$("qcount").textContent=q.length;$("qempty").hidden=q.length>0;
-  $("qlist").innerHTML=q.map((m,i)=>`<div class="item"><div><div>${m.category} — ${m.type}</div><div class="meta">${m.date} · ${m.account}${m.note?" · "+m.note:""}</div></div><div style="text-align:left"><div class="amt">${m.amount} جنيه</div><span class="pill">بانتظار المزامنة</span> <button class="del" data-i="${i}">احذف</button></div></div>`).join("");
-  document.querySelectorAll(".del").forEach(b=>b.onclick=()=>{const q=store.queue;q.splice(+b.dataset.i,1);store.queue=q;renderQueue();banner()});
+  $("qlist").innerHTML=q.map((m,i)=>itemHtml(m,i,true)).join("");
+  document.querySelectorAll(".del").forEach(b=>b.onclick=()=>{const q=store.queue;q.splice(+b.dataset.i,1);store.queue=q;renderAll()});
   $("syncNow").disabled=!q.length||!navigator.onLine;
+  $("lastSync").textContent=store.lastSync?("آخر مزامنة: "+new Date(store.lastSync).toLocaleString("ar-EG")):"";
 }
+function renderHome(){
+  const q=store.queue,sy=store.synced;
+  $("heroTitle").textContent=q.length?`${q.length} حركة مستنية المزامنة`:"كله متزامن";
+  $("heroSub").textContent=q.length?"هتتزامن في الشيت أول ما النت يرجع":"تمت المزامنة بنجاح مع Google Sheets";
+  $("sumQueue").textContent=q.length;
+  $("sumSynced").textContent=sy.length;
+  $("sumLast").textContent=store.lastSync?new Date(store.lastSync).toLocaleTimeString("ar-EG",{hour:"numeric",minute:"2-digit"}):"—";
+  const rec=sy.slice(-5).reverse();
+  $("recent").innerHTML=rec.map(m=>itemHtml(m,0,false)).join("");
+  $("recentEmpty").hidden=rec.length>0;
+}
+function renderAll(){renderQueue();renderHome();banner()}
 function uid(){return "TX-APP-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,8)}
 $("save").onclick=()=>{
   const amount=parseFloat($("amount").value.replace(",","."));
@@ -149,11 +246,11 @@ $("save").onclick=()=>{
     note:$("note").value.trim(),enteredAt:new Date().toISOString()};
   const q=store.queue;q.push(m);store.queue=q;
   $("amount").value="";$("note").value="";$("party").value="";
-  renderQueue();banner();toast(navigator.onLine?"اتحفظت — بنزامن":"اتحفظت على الموبايل");
+  renderAll();toast(navigator.onLine?"اتحفظت — بنزامن ☁️":"اتحفظت على الموبايل 🕐");
   sync();
 };
 async function sync(){
-  const s=store.settings;let q=store.queue;
+  const s=store.settings;const q=store.queue;
   if(!q.length||!navigator.onLine)return;
   if(!s.endpoint||!s.secret){toast("حط رابط المزامنة والمفتاح في الإعدادات");return}
   try{
@@ -162,31 +259,37 @@ async function sync(){
     const data=await res.json();
     if(!data.ok)throw new Error(data.error||"sync failed");
     const done=new Set(data.done||[]);
+    const moved=store.queue.filter(m=>done.has(m.id));
     store.queue=store.queue.filter(m=>!done.has(m.id));
-    renderQueue();banner();
-    if(done.size)toast(`اتزامنت ${done.size} حركة في الشيت`);
+    if(moved.length){store.synced=store.synced.concat(moved);store.lastSync=new Date().toISOString()}
+    renderAll();
+    if(done.size)toast(`اتزامنت ${done.size} حركة في الشيت ✅`);
   }catch(e){toast("المزامنة فشلت — الحركات لسه محفوظة على الموبايل")}
 }
 $("syncNow").onclick=sync;
-$("saveSettings").onclick=()=>{store.settings={endpoint:$("endpoint").value.trim(),secret:$("secret").value.trim()};toast("اتحفظت الإعدادات");sync()};
+$("saveSettings").onclick=()=>{store.settings={endpoint:$("endpoint").value.trim(),secret:$("secret").value.trim()};toast("اتحفظت الإعدادات ✅");sync()};
+const SCREENS={home:"الرئيسية",queue:"الحركات",new:"حركة جديدة",settings:"الإعدادات"};
 function tab(which){
-  $("screen-new").hidden=which!=="new";$("screen-queue").hidden=which!=="queue";
-  $("tab-new").classList.toggle("sel",which==="new");$("tab-queue").classList.toggle("sel",which==="queue");
-  document.querySelector(".save").style.display=which==="new"?"block":"none";
+  Object.keys(SCREENS).forEach(k=>{
+    $("screen-"+k).hidden=k!==which;
+    $("nav-"+k).classList.toggle("sel",k===which);
+  });
+  $("headSub").textContent=SCREENS[which];
+  $("saveBar").style.display=which==="new"?"block":"none";
+  window.scrollTo(0,0);
 }
-$("tab-new").onclick=()=>tab("new");$("tab-queue").onclick=()=>tab("queue");
-window.addEventListener("online",()=>{banner();renderQueue();sync()});
-window.addEventListener("offline",()=>{banner();renderQueue()});
-chips($("types"),TYPES,"type",t=>{$("necWrap").style.visibility=t.startsWith("مصروف")?"visible":"hidden"});
-chips($("cats"),QUICK_CATS,"cat",c=>{$("catAll").value=c});
+Object.keys(SCREENS).forEach(k=>$("nav-"+k).onclick=()=>tab(k));
+$("goNew").onclick=()=>tab("new");
+window.addEventListener("online",()=>{renderAll();sync()});
+window.addEventListener("offline",renderAll);
+typeChips();catTiles();acctCards();
 fillSelect($("catAll"),CATS,sel.cat);
-$("catAll").onchange=e=>{sel.cat=e.target.value;chips($("cats"),QUICK_CATS,"cat",c=>{$("catAll").value=c})};
-chips($("accounts"),ACCOUNTS,"account",a=>{$("counterpart").value=a;$("pay").value=PAYMAP[a]});
+$("catAll").onchange=e=>{sel.cat=e.target.value;catTiles()};
 fillSelect($("counterpart"),ACCOUNTS,sel.account);
 fillSelect($("pay"),PAYS,PAYMAP[sel.account]);
 $("date").value=new Date().toISOString().slice(0,10);
 const s=store.settings;$("endpoint").value=s.endpoint||"";$("secret").value=s.secret||"";
-renderQueue();banner();sync();
+renderAll();sync();
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js");
 </script>
 </body>
